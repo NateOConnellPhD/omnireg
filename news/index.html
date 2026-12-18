@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">omnireg</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,9 +39,9 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.9.0" id="omnireg-090">omnireg 0.9.0<a class="anchor" aria-label="anchor" href="#omnireg-090"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.0.0" id="omnireg-100">omnireg 1.0.0<a class="anchor" aria-label="anchor" href="#omnireg-100"></a></h2>
 <div class="section level3">
-<h3 id="penalized-regression-0-9-0">Penalized regression<a class="anchor" aria-label="anchor" href="#penalized-regression-0-9-0"></a></h3>
+<h3 id="penalized-regression-1-0-0">Penalized regression<a class="anchor" aria-label="anchor" href="#penalized-regression-1-0-0"></a></h3>
 <ul><li>
 <code>reg(..., penalty = lasso())</code> and <code><a href="../reference/reg_penalties.html">elastic_net()</a></code>, <code><a href="../reference/reg_penalties.html">ridge()</a></code>, <code><a href="../reference/reg_penalties.html">mcp()</a></code>, <code><a href="../reference/reg_penalties.html">scad()</a></code>, <code><a href="../reference/reg_penalties.html">group_lasso()</a></code> (lasso, MCP or SCAD of the group norm), <code><a href="../reference/reg_penalties.html">sparse_group_lasso()</a></code> and <code><a href="../reference/reg_penalties.html">adaptive_lasso()</a></code>, for gaussian, binomial, Poisson and other GLM families, multinomial (grouped or not), several gaussian responses and Cox models (Breslow or Efron, strata, counting-process data); <code><a href="../reference/reg_penalized.html">reg_penalized()</a></code> for matrices and sparse matrices. Formula terms are the default groups of the group penalties.</li>
 <li>A new C++ engine written from the published algorithms (coordinate descent with strong rules and bound-based optimality checks, IRLS with step halving, exact-Hessian Newton steps for Cox models). Paths agree with glmnet, ncvreg and grpreg at strict thresholds; MCP and SCAD fits of binomial and Poisson models meet the stated optimality conditions, which ncvreg’s and grpreg’s adaptively rescaled fits do not.</li>
