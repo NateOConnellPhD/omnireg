@@ -10,6 +10,32 @@
   where it is fixed (binomial, Poisson). These are the definitions stats
   uses from R 4.6; earlier R (and omnireg before this) used deviance
   residuals and a leave-one-out scale for every family.
+- Every argument given to
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  now acts on the fit: an argument the chosen kind of model cannot use
+  is an error instead of being silently dropped (for example `offset`
+  was dropped, and `method = "bayes"`, `weights`, `correlation` and the
+  like were ignored, with `design = svy_design(...)`; `REML` with Cox
+  models; `prior` or `chains` without `method = "bayes"`). Defaults and
+  settings of the computation (`start`, `control`, `factorization`) are
+  accepted.
+- Survey designs use an `offset` argument (validated against
+  [`survey::svyglm`](https://rdrr.io/pkg/survey/man/svyglm.html), also
+  in domains).
+- Piecewise-exponential models
+  ([`pw_exp()`](https://nateoconnellphd.github.io/omnireg/reference/pw_exp.md))
+  expand per-subject `weights` and `offset` to the split intervals
+  (validated against `glm` on `survSplit` data).
+- Tests that compared optima one-sidedly (“omnireg’s is at least as
+  good”) now also check that the objectives agree at the same
+  parameters: lme4’s and glmer’s deviance functions at omnireg’s
+  estimates and the reverse, mgcv’s REML criterion at omnireg’s
+  smoothing parameters, and an independent Laplace evaluation of the Cox
+  random-slope likelihood that reproduces both omnireg and coxme. This
+  showed that glmer’s reported deviance sits up to 1e-3 above its
+  converged value at its default inner tolerance, and that for one
+  nested smooth model (a near-zero `te()` penalty) omnireg’s and mgcv’s
+  REML criteria differ by 2e-6 relative.
 - Windows: penalized cross-validation for binomial and Poisson models no
   longer crashes R. Its worker threads kept scratch vectors in
   `thread_local` storage, which MinGW-w64 frees before running their

@@ -246,3 +246,10 @@ reg(
 
   a complex survey design from svy_design(): design-weighted estimates
   with linearization standard errors
+
+## Details
+
+Every argument that is given acts on the fit: an argument the chosen
+kind of model cannot use is an error rather than silently ignored.
+Arguments at their defaults, and \`start\`, \`control\` and
+\`factorization\`, are always accepted.

@@ -96,7 +96,7 @@
 <div class="section level2">
 <h2 id="models">Models<a class="anchor" aria-label="anchor" href="#models"></a>
 </h2>
-<p><code>reg(formula, data, family, ...)</code> fits all of them.</p>
+<p><code>reg(formula, data, family, ...)</code> fits all of them. Every argument given to <code><a href="reference/reg.html">reg()</a></code> acts on the fit: one the chosen kind of model cannot use (a <code>correlation</code> with GEE, <code>REML</code> with a Cox model, <code>prior</code> without <code>method = "bayes"</code>) is an error, not silently dropped; arguments at their default values and settings of the computation (<code>start</code>, <code>control</code>) are accepted.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -594,7 +594,7 @@
 <td>LMM REML/ML, nested, crossed, slopes, <code>\|\|</code>
 </td>
 <td>lme4</td>
-<td>deviance within 1e-5, never worse</td>
+<td>deviance within 1e-5, never worse; at the same parameters (lme4’s deviance function at omnireg’s estimates, and the reverse) 1e-10</td>
 </tr>
 <tr>
 <td>prior weights</td>
@@ -617,7 +617,7 @@
 <tr>
 <td>binomial logit, Poisson, offsets</td>
 <td>glmer</td>
-<td>logLik equal or higher (glmer stops early by up to 0.24)</td>
+<td>logLik equal or higher (glmer stops early by up to 0.24); at the same parameters the Laplace deviances agree to 1e-9 with glmer’s inner tolerance tightened (at its default, 1e-7, glmer’s own deviance at a point sits up to 1e-3 above the converged value, which an exact per-group Laplace calculation confirms)</td>
 </tr>
 <tr>
 <td>probit, cloglog, NB2, Gamma, beta</td>
@@ -632,7 +632,7 @@
 <tr>
 <td>continuation ratio</td>
 <td>glmer on the expanded data</td>
-<td>logLik higher by 1e-4</td>
+<td>logLik higher by 1e-4; the same deviance at the same parameters 1e-9</td>
 </tr>
 <tr>
 <td>AGQ</td>
@@ -666,12 +666,12 @@
 <code>te()</code>, <code>ti()</code>, <code>t2()</code> (gaussian and Poisson), with and without random effects</td>
 <td>mgcv <code>gam(method = "REML")</code>
 </td>
-<td>REML criterion equal or better (to 1e-5 where the optimum is interior); fitted values 1e-6, prediction SEs 1e-4</td>
+<td>REML criterion equal or better (to 1e-5 where the optimum is interior), and equal at the same smoothing parameters (1e-10); fitted values 1e-6, prediction SEs 1e-4</td>
 </tr>
 <tr>
 <td>nested smooths <code>s(x) + te(x, z)</code> (side constraints)</td>
 <td>mgcv</td>
-<td>REML criterion within 0.01 or better; edf and tests of the non-nested terms 1e-3</td>
+<td>REML criterion within 0.01 or better; at the same smoothing parameters the criteria agree to 1e-10 in one test model and to 2e-6 (fitted values 1e-5) in one with a near-zero <code>te()</code> penalty; edf and tests of the non-nested terms 1e-3</td>
 </tr>
 <tr>
 <td>smooth tables: edf, Ref.df, F / chi-square, p</td>
@@ -683,7 +683,7 @@
 <td><code>select = TRUE</code></td>
 <td>mgcv <code>select = TRUE</code>
 </td>
-<td>REML criterion equal or better, fitted values 1e-4, p-values of interior terms 1e-4</td>
+<td>REML criterion equal or better, and equal at the same smoothing parameters (1e-10); fitted values 1e-4, p-values of interior terms 1e-4</td>
 </tr>
 <tr>
 <td>smooth partial effects and SEs on a grid; first derivatives</td>
@@ -1044,7 +1044,7 @@
 <tr>
 <td>Cox with a random slope</td>
 <td>coxme</td>
-<td>omnireg reaches a higher integrated likelihood (coxme stops early); at coxme’s estimates the likelihoods agree</td>
+<td>omnireg reaches a higher integrated likelihood (coxme stops early); an independent Laplace evaluation of the integrated partial likelihood reproduces both packages at their own estimates (1e-10)</td>
 </tr>
 <tr>
 <td>Fine-Gray</td>
@@ -1099,7 +1099,7 @@
 <tr>
 <td>multinomial with a random intercept (two categories)</td>
 <td>glmer</td>
-<td>3e-5 (omnireg higher)</td>
+<td>3e-5 (omnireg higher); the same deviance at the same parameters 1e-9</td>
 </tr>
 <tr>
 <td>adjacent-category logit, parallel and non-parallel</td>
