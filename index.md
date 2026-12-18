@@ -3,21 +3,20 @@
 [![R-CMD-check](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml)
 
 **Disclosure.** The code in this package was largely written by Claude
-(Anthropic) at my direction, particularly including the C++ engine. The
-methods are implemented from their published descriptions in the
-literature. Established R packages that implement the same methods serve
-as benchmarks, not sources. Before release the R code was screened for
-overlap with those packages’ sources, and the pieces that followed
-another package’s implementation were rewritten from the papers. Every
-result is benchmarked against the established, validated R package that
-implements the same method (lme4, glmmTMB, mgcv, nlme, lmerTest,
-pbkrtest, emmeans, ordinal, gee, geepack, sandwich, GLMMadaptive, MASS,
-survival, coxme, mmrm, quantreg, nnet, VGAM, car, DHARMa, rms, loo,
-marginaleffects, mice, effectsize, broom, cmprsk, riskRegression,
-flexsurv, icenReg, robustbase, survey, WeightIt, mediation, JMbayes2,
-glmnet, ncvreg, grpreg and others), most to a tolerance of 1e-5 or
-tighter. The [Validation](#validation) section lists each comparison and
-its tolerance, and the test suite checks them.
+(Anthropic) at my direction. The methods are implemented from their
+published descriptions in the literature. Established R packages that
+implement the same methods serve as benchmarks, not sources. Before
+release the R code was screened for overlap with those packages’
+sources, and the pieces that followed another package’s implementation
+were rewritten from the papers. Every result is benchmarked against the
+established, validated R package that implements the same method (lme4,
+glmmTMB, mgcv, nlme, lmerTest, pbkrtest, emmeans, ordinal, gee, geepack,
+sandwich, GLMMadaptive, MASS, survival, coxme, mmrm, quantreg, nnet,
+VGAM, car, DHARMa, rms, loo, marginaleffects, mice, effectsize, broom,
+cmprsk, riskRegression, flexsurv, icenReg, robustbase, survey, WeightIt,
+mediation, JMbayes2, glmnet, ncvreg, grpreg and others), most to a
+tolerance of 1e-5 or tighter. The [Validation](#validation) section
+lists each comparison and its tolerance, and the test suite checks them.
 
 Regression in one package, with or without random effects: likelihood
 fits (ML, REML, Laplace, quadrature), generalized estimating equations,
