@@ -1078,18 +1078,17 @@
 </tr>
 <tr>
 <td>
-<code>corSymm</code> (with <code>varIdent</code>), <code>corARMA</code>, <code>varComb</code>, <code>corExp</code> / <code>corGaus</code> / <code>corSpher</code> with nugget</td>
+<code>corSymm</code> (with <code>varIdent</code>), <code>corARMA</code>, <code>varComb</code>, <code>corExp</code> / <code>corGaus</code> with nugget</td>
 <td>nlme <code>gls</code>
 </td>
 <td>1e-9</td>
 </tr>
 <tr>
 <td>
-<code>varConstPower</code>, <code>corRatio</code>, <code>corLin</code>
-</td>
+<code>varConstPower</code>, <code>corRatio</code>, <code>corLin</code>, <code>corSpher</code> with nugget</td>
 <td>nlme <code>gls</code>
 </td>
-<td>omnireg finds a higher optimum; the likelihoods agree at the same parameters</td>
+<td>omnireg finds a higher optimum (for <code>corSpher</code>, on macOS arm64; elsewhere they are equal); the likelihoods agree at the same parameters (1e-8)</td>
 </tr>
 <tr>
 <td>multinomial logit</td>
