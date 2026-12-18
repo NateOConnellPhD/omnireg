@@ -2,6 +2,20 @@
 
 ## omnireg 1.0.0
 
+### Fixes for the first release
+
+- [`reg_influence()`](https://nateoconnellphd.github.io/omnireg/reference/reg_influence.md)
+  for GLMs: DFBETA is the one-step change from deleting a case, from the
+  working residuals and weights, and DFBETAS use the model’s dispersion
+  where it is fixed (binomial, Poisson). These are the definitions stats
+  uses from R 4.6; earlier R (and omnireg before this) used deviance
+  residuals and a leave-one-out scale for every family.
+- Builds on macOS with Apple clang (`lgamma_r` is declared where the
+  system headers leave it out), and compiles there without warnings.
+- The marginal-effects test against marginaleffects uses data without
+  separation; the mtcars model it used before has no finite maximum
+  likelihood estimate, so its standard errors are not defined.
+
 ### Penalized regression
 
 - `reg(..., penalty = lasso())` and

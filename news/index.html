@@ -41,6 +41,13 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.0" id="omnireg-100">omnireg 1.0.0<a class="anchor" aria-label="anchor" href="#omnireg-100"></a></h2>
 <div class="section level3">
+<h3 id="fixes-for-the-first-release-1-0-0">Fixes for the first release<a class="anchor" aria-label="anchor" href="#fixes-for-the-first-release-1-0-0"></a></h3>
+<ul><li>
+<code><a href="../reference/reg_influence.html">reg_influence()</a></code> for GLMs: DFBETA is the one-step change from deleting a case, from the working residuals and weights, and DFBETAS use the model’s dispersion where it is fixed (binomial, Poisson). These are the definitions stats uses from R 4.6; earlier R (and omnireg before this) used deviance residuals and a leave-one-out scale for every family.</li>
+<li>Builds on macOS with Apple clang (<code>lgamma_r</code> is declared where the system headers leave it out), and compiles there without warnings.</li>
+<li>The marginal-effects test against marginaleffects uses data without separation; the mtcars model it used before has no finite maximum likelihood estimate, so its standard errors are not defined.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="penalized-regression-1-0-0">Penalized regression<a class="anchor" aria-label="anchor" href="#penalized-regression-1-0-0"></a></h3>
 <ul><li>
 <code>reg(..., penalty = lasso())</code> and <code><a href="../reference/reg_penalties.html">elastic_net()</a></code>, <code><a href="../reference/reg_penalties.html">ridge()</a></code>, <code><a href="../reference/reg_penalties.html">mcp()</a></code>, <code><a href="../reference/reg_penalties.html">scad()</a></code>, <code><a href="../reference/reg_penalties.html">group_lasso()</a></code> (lasso, MCP or SCAD of the group norm), <code><a href="../reference/reg_penalties.html">sparse_group_lasso()</a></code> and <code><a href="../reference/reg_penalties.html">adaptive_lasso()</a></code>, for gaussian, binomial, Poisson and other GLM families, multinomial (grouped or not), several gaussian responses and Cox models (Breslow or Efron, strata, counting-process data); <code><a href="../reference/reg_penalized.html">reg_penalized()</a></code> for matrices and sparse matrices. Formula terms are the default groups of the group penalties.</li>
