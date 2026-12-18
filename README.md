@@ -537,7 +537,7 @@ simulation-based calibration, which was run separately.
 | Type I and II tests (lm); Type II (glm) | `anova`, car `Anova` | to machine precision; 1e-5 |
 | Type I, II and III tests (LMM) | lmerTest | 1e-4 |
 | GLMM fixed-effect covariance | glmmTMB (exact Hessian) | 1e-7 (lme4's `vcov` differs by about 1%, from its approximate Hessian) |
-| influence: leverage, Cook's distance, DFBETAS (lm; glm) | `lm.influence`, `cooks.distance` | 1e-12; 1e-8 |
+| influence: leverage, Cook's distance, DFBETAS (lm; glm) | `lm.influence`, `cooks.distance`, `dfbetas` (GLM DFBETAS as defined from R 4.6: one-step, from the working residuals) | 1e-12; 1e-8 |
 | cluster-deletion influence (LMM) | lme4 `influence()` | Cook's distance 1e-6, DFBETAS 2e-5 |
 | VIF / GVIF | car `vif` | to machine precision |
 | simulation residuals: dispersion and zero-inflation tests | DHARMa on the same simulations | equal |

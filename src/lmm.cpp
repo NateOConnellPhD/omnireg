@@ -34,7 +34,11 @@
 static int g_omni_threads = 1;
 static const int OMNI_PAR_MIN = 20000;
 int omni_threads_get() { return g_omni_threads; }
-// lgamma without the global sign variable (std::lgamma writes signgam, which serializes threads)
+// lgamma without the global sign variable (std::lgamma writes signgam, which serializes threads).
+// macOS's libm has lgamma_r but its headers declare it only under some feature settings.
+#if defined(__APPLE__)
+extern "C" double lgamma_r(double, int *);
+#endif
 static inline double lgam_ts(double x) {
 #if defined(_WIN32)
   return std::lgamma(x);
@@ -256,7 +260,7 @@ template <class JT> inline JT tweedie_ll(const JT& mu, const JT& ell, const JT& 
   if (cache && cache[0] == val(ell) && cache[1] == val(s1) && (JT::ND == 1 || cache[5] > 0)) { la = cache[2]; de = cache[3]; ds = cache[4]; }
   else { tweedie_series(y, val(ell), val(s1), JT::ND > 1, la, de, ds);      // the series depends on (phi, p) only: kept per observation
     if (cache) { cache[0] = val(ell); cache[1] = val(s1); cache[2] = la; cache[3] = de; cache[4] = ds; cache[5] = JT::ND > 1; } }
-  JT A = cst<JT>(la); if (JT::ND > 1) { A.c[0][1] = de; A.c[0][2] = ds; }
+  JT A = cst<JT>(la); if constexpr (JT::ND > 1) { A.c[0][1] = de; A.c[0][2] = ds; }
   return A + (y * theta - kappa) / phi;
 }
 

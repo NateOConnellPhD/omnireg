@@ -17,7 +17,7 @@ static double step_bound(const Vec& x, const Vec& dx) {
 }
 
 static Vec fnb(const Mat& X, const Vec& yobs, double tau, const Vec& w, int maxit, double tol, int& iters) {
-  const int n = X.rows(), p = X.cols();
+  const int n = X.rows();
   const double beta = 0.99995;
   // weighted problem: rows scaled by w (weights multiply the check loss)
   Mat A = (X.array().colwise() * w.array()).matrix().transpose();   // p x n

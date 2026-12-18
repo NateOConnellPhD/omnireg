@@ -301,7 +301,7 @@ List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, Eigen::SparseMatr
   };
   CoxOut o; Vec G; Mat I;
   double ppl = evalAt(beta, u, true, o, G, I);
-  int it = 0; bool conv = false; int halvings = 0;
+  int it = 0; bool conv = false;
   for (it = 1; it <= maxit; ++it) {
     Eigen::LLT<Mat> llt(I);
     Vec step;
@@ -313,7 +313,7 @@ List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, Eigen::SparseMatr
       CoxOut o2; Vec G2; Mat I2;
       pn = evalAt(bn, un, false, o2, G2, I2);
       if (std::isfinite(pn) && pn >= ppl - 1e-12 * (1 + std::fabs(ppl))) break;
-      a *= 0.5; ++halvings;
+      a *= 0.5;
     }
     if (!std::isfinite(pn)) break;
     const double dec = pn - ppl;

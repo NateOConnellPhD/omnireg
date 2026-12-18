@@ -1,6 +1,10 @@
 test_that("average predictions, comparisons and slopes match marginaleffects", {
   skip_if_not_installed("marginaleffects")
-  d <- mtcars; d$cyl <- factor(d$cyl)
+  # simulated data without separation (in mtcars, vs is 0 for every 8-cylinder car, so the fit drifts
+  # with each algorithm's stopping rule and the standard errors are not defined)
+  set.seed(42); n <- 300
+  d <- data.frame(wt = rnorm(n, 3, 0.8), hp = rnorm(n, 150, 50), cyl = factor(sample(c(4, 6, 8), n, TRUE)))
+  d$vs <- rbinom(n, 1, plogis(1 - 0.8 * (d$wt - 3) - 0.01 * (d$hp - 150) + c(0, -0.5, -1)[as.integer(d$cyl)]))
   g <- glm(vs ~ wt + hp + cyl, d, family = binomial); f <- reg(vs ~ wt + hp + cyl, d, family = binomial())
   a <- reg_avg_predictions(f); b <- marginaleffects::avg_predictions(g)
   expect_equal(a$estimate, b$estimate, tolerance = 1e-7); expect_equal(a$std.error, b$std.error, tolerance = 1e-5)

@@ -93,7 +93,10 @@ plot.reg_simres <- function(x, ...) {
 #' Influence diagnostics
 #'
 #' For models without random effects: leverages (hat values), Cook's distances and DFBETAS from the
-#' weighted design, as stats' influence measures for lm / glm. With random effects: the model is refitted
+#' weighted design, as stats' influence measures for lm / glm. For GLMs, DFBETA is the one-step change
+#' from deleting a case, from the working residuals, and DFBETAS scale it by the model's dispersion where
+#' that is fixed (binomial, Poisson): the definitions stats uses from R 4.6 (earlier versions used
+#' deviance residuals and a leave-one-out scale for every family). With random effects: the model is refitted
 #' without each level of a grouping factor (`groups`, default the first) and Cook's distance and the
 #' DFBETAS of the fixed effects are computed from the refits, as lme4's influence() / car.
 #' @param fit a fitted model
@@ -145,13 +148,18 @@ influence_closed <- function(fit) {
   Xw <- X * sqrt(w); Q <- qr.Q(qr(Xw)); h <- rowSums(Q^2)
   cooks <- rp^2 * h / (phi * p * (1 - h)^2)
   XtWXi <- chol2inv(qr.R(qr(Xw)))
-  # DFBETA as stats (lm.influence on the final weighted fit): (X'WX)^{-1} x_i w_i r_i / (1 - h_i), r the working residual
-  if (fit$type == "lm") { rw <- fit$y - fit$fitted; e <- rw * sqrt(w) }
-  else { rw <- (yy - mu) / me
-    dres <- tryCatch(as.numeric(stats::residuals(fit, type = "deviance")), error = function(e) rp)
-    e <- dres }
-  db <- if (fit$type == "lm") (X * (w * rw / (1 - h))) %*% XtWXi else (X * (sqrt(w) * e / (1 - h))) %*% XtWXi
-  s_i <- sqrt((sum(e^2) - e^2 / (1 - h)) / (n - p - 1))
+  # DFBETA, the one-step change from deleting case i (Pregibon 1981): (X'WX)^{-1} x_i w_i r_i / (1 - h_i),
+  # r the working residual; for a GLM w_i r_i is the case's score, so this is the step of one Newton
+  # iteration without it. DFBETAS scale it by the coefficient's standard error: with the leave-one-out
+  # scale estimate (from the weighted working, i.e. Pearson, residuals) where the dispersion is estimated,
+  # with the model's dispersion where it is fixed (binomial, Poisson). R's stats uses the same definitions
+  # for GLMs from version 4.6 (earlier versions used deviance residuals).
+  rw <- if (fit$type == "lm") fit$y - fit$fitted else (yy - mu) / me
+  e <- rw * sqrt(w)
+  omh <- ifelse(h >= 1 - 10 * .Machine$double.eps, Inf, 1 - h)
+  db <- (X * (w * rw / omh)) %*% XtWXi
+  fixed <- fit$type == "glm" && fam$family %in% c("binomial", "poisson")
+  s_i <- if (fixed) rep(1, n) else sqrt((sum(e^2) - e^2 / omh) / (n - p - 1))
   dfbetas <- db / outer(s_i, sqrt(diag(XtWXi)))
   colnames(dfbetas) <- colnames(X)
   structure(list(hat = h, cooks = cooks, dfbetas = dfbetas), class = "reg_influence")

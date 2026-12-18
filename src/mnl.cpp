@@ -178,7 +178,7 @@ NumericMatrix mnl_probs(SEXP ptr, NumericVector coef, NumericVector b) {
 // [[Rcpp::export]]
 List mnl_lap_grad(SEXP ptr, NumericVector coef, NumericVector u0, Eigen::SparseMatrix<double> Lam, List dLam) {
   XPtr<MnlData> dp(ptr); const MnlData& d = *dp;
-  const int K1 = d.K - 1, nr = d.n * K1, P = d.P, q = d.q, J = dLam.size();
+  const int K1 = d.K - 1, nr = d.n * K1, q = d.q, J = dLam.size();
   Vec c = as<Vec>(coef), u = as<Vec>(u0);
   // Z as a sparse matrix (nr x q)
   std::vector<Eigen::Triplet<double>> tr; tr.reserve(d.zx.size());

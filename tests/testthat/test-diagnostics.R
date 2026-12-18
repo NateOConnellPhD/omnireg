@@ -5,7 +5,12 @@ test_that("influence, VIF, performance and simulation tests match stats, car, lm
   expect_equal(unname(i1$dfbetas), unname(dfbetas(m1)), tolerance = 1e-10)
   m2 <- glm(am ~ wt + hp, mtcars, family = binomial); f2 <- reg(am ~ wt + hp, mtcars, family = binomial()); i2 <- reg_influence(f2)
   expect_equal(unname(i2$cooks), unname(cooks.distance(m2)), tolerance = 1e-6)
-  expect_equal(unname(i2$dfbetas), unname(dfbetas(m2)), tolerance = 1e-5)
+  # one-step DFBETA from the working residuals and weights, scaled by the fixed dispersion (R >= 4.6's
+  # definition; earlier R used deviance residuals), computed here from glm's own pieces
+  X2 <- model.matrix(m2); V2 <- summary(m2)$cov.unscaled; h2 <- hatvalues(m2)
+  db2 <- (X2 * (m2$weights * m2$residuals / (1 - h2))) %*% V2
+  expect_equal(unname(i2$dfbetas), unname(db2 / rep(sqrt(diag(V2)), each = nrow(X2))), tolerance = 1e-5)
+  if (getRversion() >= "4.6.0") expect_equal(unname(i2$dfbetas), unname(dfbetas(m2)), tolerance = 1e-5)
   skip_if_not_installed("lme4")
   fm <- lme4::lmer(Reaction ~ Days + (Days | Subject), lme4::sleepstudy); ff <- reg(Reaction ~ Days + (Days | Subject), lme4::sleepstudy)
   im <- influence(fm, groups = "Subject"); io <- reg_influence(ff, groups = "Subject")
