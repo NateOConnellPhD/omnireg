@@ -1,0 +1,14 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+src/*.o
+src/*.so
+src/*.dll
+*.Rcheck/
+*.tar.gz
+docs/
+inst/doc/
+vignettes/*.html
+vignettes/*.R

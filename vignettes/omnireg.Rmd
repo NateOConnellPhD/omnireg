@@ -1,0 +1,80 @@
+---
+title: "Getting started with omnireg"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with omnireg}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4)
+options(omnireg.threads = 1)
+```
+
+`reg()` fits every model in the package. The formula and the family decide the model; random-effects
+terms use lme4's syntax. The fit has the usual methods (`summary()`, `anova()`, `confint()`,
+`predict()`, `simulate()`, `plot()`) and the package's own functions for contrasts, effect sizes,
+diagnostics and tables.
+
+```{r}
+library(omnireg)
+set.seed(1)
+G <- 30
+d <- expand.grid(subj = factor(1:G), day = 0:7)
+d$trt <- factor(ifelse(as.integer(d$subj) <= G / 2, "control", "active"), levels = c("control", "active"))
+u <- rnorm(G, 0, 25); s <- rnorm(G, 0, 6)
+d$y <- 250 + 10 * d$day + 5 * d$day * (d$trt == "active") + u[d$subj] + s[d$subj] * d$day + rnorm(nrow(d), 0, 20)
+```
+
+## A linear mixed model
+
+```{r}
+fit <- reg(y ~ day * trt + (day | subj), d)
+summary(fit)                     # REML, Satterthwaite df
+anova(fit, ddf = "Kenward-Roger")
+```
+
+Slopes by group and their difference, with the df method of the fit:
+
+```{r}
+reg_slopes(fit, "day", by = "trt")
+```
+
+Marginal means, simple effects and interaction contrasts come from `effects()`:
+
+```{r}
+e <- effects(fit, ~ trt, at = list(day = c(0, 7)))
+e
+```
+
+## Generalized and other families
+
+```{r}
+d$event <- rbinom(nrow(d), 1, plogis(-3 + 0.01 * d$y))
+g <- reg(event ~ day + trt + (1 | subj), d, family = binomial())
+summary(g)
+reg_avg_comparisons(g, variables = "trt", comparison = "ratio")   # g-computation risk ratio
+```
+
+Counts with overdispersion, ordinal outcomes, multinomial outcomes, quantiles and censored data use
+the same call with another family: `nbinom2()`, `cumulative()`, `multinomial()`, `quantile_reg(tau)`,
+`aft("weibull")`, and a `Surv()` response gives a Cox model. `?reg_families` lists them.
+
+## Diagnostics and tables
+
+```{r, fig.height = 5}
+reg_check(fit)
+```
+
+```{r, results = "asis"}
+reg_table(fit, g, format = "markdown")
+```
+
+## Speed and threads
+
+The fitting engine is C++. Loops over observations in generalized mixed models, the joint-model and
+quantile-mixed-model likelihoods and the standardized survival influence functions use
+`options(omnireg.threads)` threads (default: the physical cores). Results do not depend on the number
+of threads. Refits (bootstrap, power simulation, cluster-deletion influence, multiple Bayesian chains)
+run in parallel under a `future` plan, e.g. `future::plan("multisession")`.

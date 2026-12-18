@@ -1,0 +1,153 @@
+# ---------------------------------------------------------------------------------------------
+# Basic accessors
+# ---------------------------------------------------------------------------------------------
+
+#' @export
+fixef.regfit <- function(object, ...) object$beta
+#' @export
+ranef.regfit <- function(object, ...) object$ranef
+#' @export
+VarCorr.regfit <- function(x, sigma = 1, ...) x$varcor
+#' @export
+vcov.regfit <- function(object, type = c("model", "CR0", "CR1", "CR2"), cluster = NULL, ...) {
+  if (identical(object$type, "bayes")) return(object$vcov)    # posterior covariance of the fixed effects
+  if (identical(object$type, "gee")) return(object$gee$V[[gee_vtype(if (missing(type)) NULL else type)]])
+  type <- match.arg(type)
+  if (type == "model") return(object$vcov)
+  vcov_robust(object, type = type, cluster = cluster)
+}
+#' @export
+sigma.regfit <- function(object, ...) object$sigma
+#' @export
+logLik.regfit <- function(object, ...) structure(object$logLik, df = object$npar, nobs = object$nobs, class = "logLik")
+#' @export
+nobs.regfit <- function(object, ...) object$nobs
+#' @export
+deviance.regfit <- function(object, ...) object$deviance
+#' @export
+formula.regfit <- function(x, ...) x$formula
+#' @export
+model.matrix.regfit <- function(object, ...) object$X
+#' @export
+df.residual.regfit <- function(object, ...) object$nobs - length(object$beta) - (if (object$family$code == 0) 0 else 0)
+#' @export
+coef.regfit <- function(object, ...) {
+  if (object$nore || !length(object$ranef)) return(object$beta)
+  lapply(object$ranef, function(R) {
+    B <- matrix(object$beta, nrow(R), length(object$beta), byrow = TRUE, dimnames = list(rownames(R), names(object$beta)))
+    for (cn in colnames(R)) if (cn %in% colnames(B)) B[, cn] <- B[, cn] + R[, cn]
+    as.data.frame(B, check.names = FALSE)
+  })
+}
+#' @export
+fitted.regfit <- function(object, ...) {
+  f <- object$fitted
+  if (object$family$ordinal) return(stats::predict(object, type = "mean"))
+  f
+}
+
+# SD / correlation display of a covariance matrix
+sdcor_mat <- function(S) {
+  out <- diag(sqrt(pmax(diag(S), 0)), nrow(S))
+  if (nrow(S) > 1) { R <- suppressWarnings(stats::cov2cor(S)); out[lower.tri(out)] <- R[lower.tri(R)]; out[upper.tri(out)] <- NA }
+  dimnames(out) <- dimnames(S); out
+}
+
+model_title <- function(x) {
+  if (identical(x$type, "bayes")) { y <- x; y$type <- x$bayes$base_type; y$REML <- FALSE; y$nAGQ <- 1L
+    lab <- model_title(y); lab <- sub(" fit by (REML|ML)$", "", lab); lab <- sub(", Laplace approximation$", "", lab)
+    return(sub("^(Linear|Generalized|Ordinal|Zero-inflated|Hurdle)", "Bayesian \\L\\1", lab, perl = TRUE)) }
+  fam <- x$family
+  if (identical(x$type, "gee")) return(sprintf("Generalized estimating equations (%s, %s link; %s working correlation)", fam$family, fam$link,
+                                               if (x$gee$corstr == "m-dependent") sprintf("%d-dependent", x$gee$Mv) else x$gee$corstr))
+  if (!is.null(x$nl)) return(if (is.null(x$nl$random)) "Nonlinear least squares" else
+    sprintf("Nonlinear mixed-effects model (Lindstrom-Bates) fit by %s", if (isTRUE(x$REML)) "REML" else "ML"))
+  if (identical(x$type, "categorical")) return(cat_title(x))
+  if (identical(x$type, "cox") && !is.null(x$cox$fine_gray)) return(sprintf("Fine-Gray subdistribution hazards model for cause '%s'%s (%s ties)",
+                                               x$cox$fine_gray$cause, if (x$nore) "" else " with random effects", x$cox$ties))
+  if (identical(x$type, "rglm")) return(sprintf("Robust generalized linear model (%s, %s link; Huber quasi-likelihood, c = %g)", fam$family, fam$link, x$robust$tuning))
+  if (identical(x$type, "rlm")) return(if (x$robust$method == "MM") "Robust linear regression, MM-estimator (bisquare, 50% breakdown, 95% efficiency)"
+                                        else sprintf("Robust linear regression, M-estimator (%s psi, MAD scale)", x$robust$psi))
+  if (identical(x$type, "rp")) return(sprintf("Flexible parametric survival model (Royston-Parmar, %s scale, %d internal knots)",
+                                              x$rp$scale, length(x$rp$knots) - 2L))
+  if (identical(x$type, "ic_cox")) return(sprintf("Proportional hazards model for interval-censored data (NPMLE baseline on %d Turnbull intervals; %s SE)",
+                                                  x$iccox$nint, if (identical(x$iccox$vcov_type, "boot")) sprintf("bootstrap, B = %d", x$iccox$B) else "information"))
+  if (identical(x$type, "cox") && identical(x$family$family, "clogit"))
+    return(sprintf("Conditional logistic regression (%s likelihood)%s", if (x$cox$ties == "exact") "exact conditional" else paste(x$cox$ties, "approximation to the conditional"),
+                   if (x$nore) "" else " with random effects"))
+  if (identical(x$type, "cox")) return(sprintf("%s (%s ties)%s", if (x$nore) "Cox proportional hazards model" else "Mixed-effects Cox model",
+                                               x$cox$ties, if (x$nore) "" else ", Laplace approximation of the partial likelihood"))
+  if (!is.null(x$svy)) { y <- x; y$svy <- NULL; return(paste0(model_title(y), ", complex survey design")) }
+  lab <- switch(x$type,
+    lm = "Linear model", gls = "Generalized least squares (REML)", lmm = sprintf("Linear mixed model fit by %s", if (x$REML) "REML" else "ML"),
+    glm = sprintf("Generalized linear model (%s, %s link)", fam$family, fam$link),
+    glmm = sprintf("Generalized linear mixed model (%s, %s link), %s", fam$family, fam$link,
+                   if (!is.null(x$pql)) sprintf("penalized quasi-likelihood (%s working model)", if (isTRUE(x$REML)) "REML" else "ML")
+                   else if (x$nAGQ > 1) sprintf("adaptive Gauss-Hermite, %d points", x$nAGQ) else "Laplace approximation"))
+  if (isTRUE(fam$aft)) {
+    dn <- switch(as.character(fam$code), `42` = "Weibull", `43` = "Lognormal", `44` = "Log-logistic", `47` = "Exponential", `45` = "Gaussian", `46` = "Logistic")
+    lab <- sub("^Generalized linear (mixed )?model \\([^)]*\\)", if (!is.null(fam$tobit)) "Tobit (censored normal) \\1model"
+               else if (fam$code %in% c(45L, 46L)) paste0(dn, " censored-response \\1model") else paste0(dn, " accelerated failure time \\1model"), lab)
+  }
+  if (fam$family == "cumulative") lab <- sub("Generalized linear", "Ordinal cumulative-link", lab)
+  if (fam$family == "cratio") lab <- sub("Generalized linear", "Ordinal continuation-ratio", lab)
+  if (identical(x$penalty, "firth")) lab <- paste(lab, "with Firth penalty")
+  zl <- if (fam$zero == "hurdle") "Hurdle" else "Zero-inflated"
+  if (!is.null(x$zi)) lab <- sub("(Generalized linear( mixed)? model \\()", paste0(zl, " \\1"), lab)
+  if (!is.null(x$zi)) lab <- sub(paste0("^", zl, " Generalized"), paste0(zl, " generalized"), lab)
+  lab
+}
+
+#' @export
+print.regfit <- function(x, digits = 4, ...) {
+  if (identical(x$type, "bayes")) return(invisible(print_bayes(x, FALSE, digits = digits)))
+  if (identical(x$type, "cox")) return(invisible(print_cox(x, digits)))
+  if (identical(x$type, "categorical")) return(invisible(print_categorical(x, NULL, digits)))
+  if (identical(x$type, "clm")) return(invisible(print_clm(x, FALSE, digits)))
+  if (identical(x$type, "lqmm")) return(invisible(print_lqmm(x, NULL, digits)))
+  if (identical(x$type, "rq")) { cat(sprintf("Quantile regression, tau = %g [omnireg]\nFormula: %s\n\nCoefficients:\n", x$rq$tau, paste(deparse(x$formula, width.cutoff = 500L), collapse = " ")))
+    print(round(x$beta, digits)); return(invisible(x)) }
+  if (identical(x$type, "gee")) {
+    cat(model_title(x), " [omnireg]\n", sep = "")
+    cat("Formula:", paste(deparse(x$formula, width.cutoff = 500L), collapse = " "), "\n")
+    gee_header(x, digits)
+    cat("\nCoefficients:\n"); print(round(x$beta, digits))
+    return(invisible(x))
+  }
+  cat(model_title(x), " [omnireg]\n", sep = "")
+  cat("Formula:", paste(deparse(x$formula, width.cutoff = 500L), collapse = " "), "\n")
+  if (identical(x$type, "rlm")) cat(sprintf("robust residual scale %.4g   n = %d\n", x$sigma, x$nobs))
+  else if (identical(x$type, "rglm")) cat(sprintf("n = %d\n", x$nobs))
+  else cat(sprintf("%s %.4f   logLik %.4f   AIC %.2f   n = %d\n", if (x$REML) "REML criterion" else "deviance",
+              x$deviance, x$logLik, -2 * x$logLik + 2 * x$npar, x$nobs))
+  if (length(x$varcor)) {
+    cat("\nRandom effects (SD on the diagonal, correlations below):\n")
+    for (g in names(x$varcor)) {
+      st <- x$structs[[which(vapply(x$re, function(r) r$group == g && r$kind == "term", NA))[1]]]
+      if (isTRUE(st$spatial)) { p <- x$psi[[g]]
+        cat(sprintf("  %s: %s, %d positions, SD %.*f, range %.*g%s\n", g, st$type, st$k, digits, p[1] * (if (x$family$code == 0) x$sigma else 1),
+                    digits, exp(p[2]), if (st$type == "mat") sprintf(", smoothness %.*g", digits, exp(p[3])) else ""))
+        next }
+      cat(" ", g, "\n"); print(round(sdcor_mat(x$varcor[[g]]), digits), na.print = "") }
+  }
+  if (x$family$code == 0) cat(sprintf("  Residual SD: %.*f\n", digits, x$sigma))
+  if (length(x$smooth_var)) { se <- tryCatch(smooth_edf(x), error = function(e) NULL)
+    if (!is.null(se)) cat(sprintf("Smooth terms: %s\n", paste(sprintf("%s (edf %.2f)", names(se$edf), se$edf), collapse = ", "))) }
+  cat("\nFixed effects:\n"); print(round(x$beta, digits))
+  if (!is.null(x$thresholds)) { cat("Thresholds:\n"); print(round(x$thresholds, digits)) }
+  if (!is.null(x$zi)) { cat(if (x$family$zero == "hurdle") "Hurdle, P(y = 0) (logit):\n" else "Zero-inflation (logit):\n"); print(round(x$zi, digits)) }
+  if (isTRUE(x$aux$user_disp)) { cat(sprintf("Dispersion model (log %s):\n", x$family$disp_name)); print(round(x$disp_coef, digits)) }
+  if (!is.null(x$dispersion)) cat(sprintf("%s: %.4g\n", x$family$disp_name, x$dispersion[1]))
+  if (!is.null(x$family_params)) cat(sprintf("%s: %.4g\n", names(x$family_params$estimate), x$family_params$estimate), sep = "")
+  invisible(x)
+}
+
+gee_header <- function(x, digits = 4) {
+  g <- x$gee; cs <- g$cluster_sizes
+  cat(sprintf("n = %d in %d clusters (size %d to %d, mean %.1f) | scale%s %.*g | %s\n", x$nobs, g$clusters, as.integer(cs["min"]), as.integer(cs["max"]),
+              cs["mean"], if (g$scale.fix) " (fixed)" else "", digits, g$phi, if (identical(x$convergence, 0L)) sprintf("converged in %d iterations", g$iterations) else "NOT converged"))
+  if (g$corstr %in% c("exchangeable", "ar1")) cat(sprintf("Working correlation (%s): alpha = %.*f\n", g$corstr, digits, g$alpha))
+  if (g$corstr == "m-dependent") cat(sprintf("Working correlation (m-dependent): %s\n", paste(sprintf("lag %d: %.*f", seq_along(g$alpha), digits, g$alpha), collapse = ", ")))
+  if (g$corstr == "unstructured") { cat("Working correlation (unstructured):\n"); print(round(g$R_unstructured, digits)) }
+  cat(sprintf("QIC %.2f | QICu %.2f\n", g$qic["QIC"], g$qic["QICu"]))
+}

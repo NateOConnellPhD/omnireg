@@ -1,0 +1,32 @@
+test_that("predictions match lme4; spline knots and smooths carry into new data", {
+  skip_if_not_installed("lme4")
+  data(sleepstudy, package = "lme4")
+  f <- reg(Reaction ~ Days + (Days | Subject), sleepstudy); r <- lme4::lmer(Reaction ~ Days + (Days | Subject), sleepstudy)
+  nd <- data.frame(Days = c(0, 5, 9), Subject = factor(c("308", "335", "999")))
+  expect_equal(predict(f, nd), unname(predict(r, nd, allow.new.levels = TRUE)), tolerance = 1e-5)
+  expect_equal(predict(f, nd, re.form = NA), unname(predict(r, nd, re.form = NA)), tolerance = 1e-7)
+  rc <- reg_ranef(f)$Subject; rv <- as.data.frame(lme4::ranef(r, condVar = TRUE))
+  expect_equal(rc$cond.sd, rv$condsd, tolerance = 1e-4)
+  set.seed(1); n <- 400; d <- data.frame(x = runif(n, 0, 10), g = factor(sample(c("A", "B"), n, TRUE)), id = factor(sample(20, n, TRUE)))
+  d$y <- sin(d$x / 2) + (d$g == "B") * .5 + rnorm(20, 0, .3)[d$id] + rnorm(n, 0, .3)
+  for (fo in list(y ~ rcs(x, 4) * g + (1 | id), y ~ ns(x, 3) + g + (1 | id), y ~ s(x) + g + (1 | id))) {
+    m <- reg(fo, d); expect_equal(predict(m, d[1:7, ]), unname(m$fitted[1:7]), tolerance = 1e-8)
+  }
+  skip_if_not_installed("gamm4")
+  s1 <- reg(y ~ s(x, k = 10, bs = "cr") + (1 | id), d)
+  s2 <- tryCatch(gamm4::gamm4(y ~ s(x, k = 10, bs = "cr"), random = ~ (1 | id), data = d), error = function(e) NULL)
+  if (is.null(s2)) skip("gamm4 fails to run with the installed Matrix version")
+  expect_equal(s1$logLik, as.numeric(logLik(s2$mer)), tolerance = 1e-7)
+})
+
+test_that("plots return ggplot objects; simulate and residuals run", {
+  data(sleepstudy, package = "lme4")
+  f <- reg(Reaction ~ Days + (Days | Subject), sleepstudy)
+  expect_s3_class(plot(f), "ggplot"); expect_s3_class(plot(f, "ranef"), "ggplot"); expect_s3_class(plot(f, "curve", var = "Days"), "ggplot")
+  expect_s3_class(plot(f, "diagnostics"), "reg_plots")
+  sleepstudy$half <- factor(sleepstudy$Days > 4)
+  g <- reg(Reaction ~ Days + half + (1 | Subject), sleepstudy)
+  e <- effects(g, ~ half); expect_s3_class(plot(e), "ggplot"); expect_s3_class(plot(e, "contrasts"), "ggplot")
+  s <- simulate(f, 3, seed = 1); expect_equal(dim(s), c(180L, 3L))
+  expect_length(residuals(f, "pearson"), 180)
+})

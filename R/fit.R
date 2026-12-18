@@ -1,0 +1,980 @@
+# ---------------------------------------------------------------------------------------------
+# reg(): one entry point for linear, generalized linear, ordinal and beta regression, with or
+# without random effects. Linear mixed models: profiled ML/REML. Others: Laplace approximation
+# (adaptive Gauss-Hermite with nAGQ > 1 for a single scalar random effect). Models without random
+# effects are fitted by the same engine with a zero-variance dummy term, so every method applies.
+# ---------------------------------------------------------------------------------------------
+
+#' Fit a regression model, with or without random effects
+#'
+#' `reg()` fits linear, generalized linear, ordinal, beta and zero-inflated models, with or
+#' without random effects, by (RE)ML or Laplace/adaptive Gauss-Hermite quadrature.
+#'
+#' @param formula lme4-style formula. Random-effects terms: (1 | g), (1 + x | g), (x || g), nested
+#'   (1 | a/b) and crossed terms. Covariance structures wrap a term: diag(), homdiag(), cs(), homcs(),
+#'   ar1(), hetar1(), toep(), homtoep(), propto(term, K); us() is the default. Penalized smooths:
+#'   s(x), s(x, by = f), te(x, z) (mgcv bases, smoothing parameters by (RE)ML). Regression splines
+#'   ns(), bs(), poly() and rcs() can be used as fixed terms.
+#' @param data data frame
+#' @param family gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(),
+#'   cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio)
+#' @param REML restricted maximum likelihood. The default (NULL) is TRUE for linear mixed models (profiled REML)
+#'   and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in
+#'   the Laplace approximation (flat prior), as glmmTMB's REML = TRUE.
+#' @param weights prior weights (precision weights for gaussian; for binomial with a proportion
+#'   response, the number of trials), or an nlme variance function (varIdent, varPower, varExp)
+#' @param offset offset added to the linear predictor
+#' @param correlation residual correlation within clusters for linear mixed models: an nlme
+#'   corStruct (corAR1, corCAR1, corCompSymm), e.g. corAR1(form = ~ time | id)
+#' @param cov named list of custom covariance structures (reg_cov()) for random-effects terms, by
+#'   grouping-factor name
+#' @param ziformula one-sided formula for the zero-inflation probability (logit link; fixed effects),
+#'   e.g. ~ 1 or ~ x; Poisson and nbinom2 families. Default ~0 (none)
+#' @param dispformula one-sided formula for the log dispersion (NB2 size k, Gamma shape, beta precision);
+#'   default ~1 (constant)
+#' @param penalty "none", "firth" (Firth's bias-reduction penalty; binomial and Poisson models
+#'   without random effects), or a penalty for penalized regression: [lasso()], [elastic_net()],
+#'   [ridge()], [mcp()], [scad()], [group_lasso()], [sparse_group_lasso()], [adaptive_lasso()]
+#'   (fixed effects only; gaussian, binomial, Poisson and other GLM families, multinomial, several
+#'   gaussian responses (`cbind(y1, y2) ~ ...`) and Cox models). The penalty level is chosen as
+#'   `tune` says. Penalized fits give no standard errors.
+#' @param tune for penalized fits: how the penalty level is chosen, [reg_tune()] (default: O'Connell's
+#'   procedure for the lasso and elastic net, cross-validation otherwise)
+#' @param nAGQ number of adaptive Gauss-Hermite points (1 = Laplace); > 1 needs a single scalar
+#'   random-effects term
+#' @param contrasts contrasts for factors, as in model.matrix
+#' @param control list: factr, pgtol, maxit, m (L-BFGS-B settings)
+#' @param method "likelihood" (default: ML, REML or Laplace / quadrature) or "bayes" (posterior sampling of the same model
+#'   by NUTS; see prior, chains, iter). Gaussian models integrate the random effects out analytically.
+#' @param prior priors for method = "bayes", from reg_prior(); default flat on fixed effects, uniform on SDs, LKJ(1)
+#' @param chains,iter,warmup number of chains, iterations per chain (including warmup), warmup iterations
+#' @param adapt_delta target acceptance rate of the step-size adaptation (raise toward 0.95 after divergences)
+#' @param max_treedepth maximum NUTS tree depth
+#' @param seed random seed for the chains
+#' @param factorization sparse-matrix method: "auto", "sparse" or "block"
+#' @param select smooth-term selection (as mgcv's \code{select = TRUE}): each smooth also gets a penalty
+#'   on its null space, so the whole term can be shrunk out of the model
+#' @param discrete for large data with smooth terms (as mgcv's \code{bam(discrete = TRUE)}): the smooths'
+#'   covariates are rounded to an equal-spaced grid (1000 values for one-variable smooths, 200 per axis
+#'   for two-variable smooths, 40 for more; or a number of values given here), and the engine forms its
+#'   cross-products over the distinct basis rows instead of all observations. An approximation: the fit
+#'   is the model for the rounded covariates.
+#' @param map fix or tie parameters, as glmmTMB's map: a list with any of `beta` (fixed effects), `cov`
+#'   (covariance parameters, in the order of `fit$map$names`), `zi`, `disp` (zero-inflation and dispersion
+#'   coefficients) and `family` (family parameters). Each is a vector with one entry per parameter: NA fixes
+#'   the parameter at its value in `start` (`start$beta`, `start$psi`, `start$extra`; the default start
+#'   otherwise) and equal values tie parameters to one estimate.
+#' @param start optional list(psi = , beta = , extra = ) of starting values
+#' @param id cluster variable: giving it fits generalized estimating equations (GEE) instead of a
+#'   likelihood model. The formula then has no random-effects terms.
+#' @param corstr GEE working correlation: "independence" (default), "exchangeable", "ar1",
+#'   "m-dependent", "unstructured" or "fixed"
+#' @param waves GEE: position of each observation within its cluster (time); default the data order
+#' @param Mv GEE: number of lags for "m-dependent"
+#' @param R GEE: the working correlation matrix for corstr = "fixed" (one row per wave)
+#' @param scale.fix,scale.value GEE: fix the scale parameter at scale.value instead of estimating it
+#' @param pql fit binomial and poisson models by penalized quasi-likelihood (performance iteration, as
+#'   \code{mgcv::bam}): each step fits the weighted gaussian working model by REML (or ML), with the scale held at 1.
+#'   Much faster than the Laplace fit for large data; the estimates are PQL's, which can be biased for binary data
+#'   with large variance components. Every method then works on the fit as usual.
+#' @param design a complex survey design from svy_design(): design-weighted estimates with linearization standard errors
+#' @export
+reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL, offset = NULL, correlation = NULL,
+               cov = NULL, ziformula = ~0, dispformula = ~1, penalty = c("none", "firth"), tune = NULL, nAGQ = 1L, contrasts = NULL,
+               control = list(), method = c("likelihood", "bayes"), start = NULL,
+               id = NULL, corstr = "independence", waves = NULL, Mv = 1, R = NULL, scale.fix = FALSE, scale.value = 1,
+               prior = NULL, chains = 4, iter = 2000, warmup = floor(iter / 2), adapt_delta = 0.8, max_treedepth = 10, seed = NULL,
+               factorization = c("auto", "sparse", "block"), map = NULL, select = FALSE, discrete = FALSE, pql = FALSE, design = NULL) {
+  cl <- match.call()
+  if (!is.null(design)) return(fit_survey(formula, data, family, design, cl, parent.frame(), REML = REML, contrasts = contrasts, control = control))
+  formula <- expand_dot(formula, data)
+  method <- match.arg(method); factorization <- match.arg(factorization)
+  if (method == "bayes") {
+    REML <- NULL                                       # the sampler targets the likelihood; REML plays no part
+  }
+  w_val <- eval(substitute(weights), data, parent.frame())
+  o_val <- eval(substitute(offset), data, parent.frame())
+  id_val <- eval(substitute(id), data, parent.frame())
+  if (inherits(penalty, "coxph.penalty"))
+    stop("penalty: that ridge() is survival's (attached after omnireg); use omnireg::ridge() or penalty = \"ridge\"")
+  if (is.character(penalty) && length(penalty) == 1 &&
+      penalty %in% c("lasso", "ridge", "elastic_net", "mcp", "scad", "group_lasso", "sparse_group_lasso", "adaptive_lasso"))
+    penalty <- get(penalty, envir = asNamespace("omnireg"))()
+  if (inherits(penalty, "reg_penalty")) {
+    if (method == "bayes") stop("penalized fits are not sampled; for shrinkage priors use method = \"bayes\" with reg_prior()")
+    if (!is.null(id_val)) stop("penalized fits do not combine with GEE")
+    return(fit_penalized(formula, data, family, penalty, tune, w_val, o_val, contrasts, cl, parent.frame()))
+  }
+  fam_cox <- (is.list(family) && identical(family$family, "cox")) || (is.function(family) && identical(family, cox)) ||
+    (missing(family) && is_surv_lhs(formula))
+  if (isS4(family) && methods::is(family, "vglmff")) {
+    vf <- family@vfamily[1]
+    if (identical(vf, "multinomial")) family <- multinomial()
+    else stop("family is VGAM's ", vf, "(); for adjacent-category models use omnireg::acat(), for ordinal models cumulative()")
+  }
+  if (is.list(family) && isTRUE(family$family %in% c("multinomial", "acat")) || (is.function(family) && (identical(family, multinomial) || identical(family, acat)))) {
+    if (is.function(family)) family <- family()
+    f0 <- fit_categorical(formula, data, family, w_val, o_val, cov, control, contrasts, cl, parent.frame(), start = start)
+    if (method == "bayes") return(reg_bayes(f0, if (is.null(prior)) reg_prior() else prior, chains, iter, warmup, adapt_delta, max_treedepth, seed))
+    return(f0)
+  }
+  if (is.list(family) && identical(family$family, "clogit") || (is.function(family) && identical(family, clogistic))) {
+    if (method == "bayes") stop("method = 'bayes' is not available for conditional logistic regression")
+    if (is.function(family)) family <- family()
+    return(fit_clogit(formula, data, family, w_val, o_val, cov, control, contrasts, cl, parent.frame(), start = start))
+  }
+  if (is.list(family) && identical(family$family, "ic_cox") || (is.function(family) && identical(family, ic_cox))) {
+    if (method == "bayes") stop("method = 'bayes' is not available for interval-censored Cox models")
+    if (is.function(family)) family <- family()
+    return(fit_iccox(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
+  }
+  if (is.list(family) && identical(family$family, "robust") || (is.function(family) && identical(family, robust))) {
+    if (method == "bayes") stop("method = 'bayes' is not available for robust regression")
+    if (is.function(family)) family <- family()
+    return(fit_robust(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
+  }
+  if (is.list(family) && identical(family$family, "rp")) {
+    if (method == "bayes") stop("method = 'bayes' is not available for flexible parametric survival models")
+    return(fit_rp(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
+  }
+  if (is.list(family) && identical(family$family, "pwexp")) {
+    args <- as.list(cl)[-1]; nm <- names(args); if (is.null(nm)) nm <- rep("", length(args))
+    args <- args[nzchar(nm) & !nm %in% c("formula", "data", "family")]
+    args <- lapply(args, eval, parent.frame())
+    return(do.call(fit_pwexp, c(list(formula, data, family, cl, parent.frame()), args), quote = TRUE))
+  }
+  if (is.list(family) && identical(family$family, "quantile")) {
+    f0 <- fit_rq(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame())
+    if (method == "bayes") return(reg_bayes(f0, if (is.null(prior)) reg_prior() else prior, chains, iter, warmup, adapt_delta, max_treedepth, seed))
+    return(f0)
+  }
+  if (is.list(family) && identical(family$family, "cumulative") && (!is.null(family$nominal) || !is.null(family$scale))) {
+    if (method == "bayes") stop("method = 'bayes' is not available with nominal or scale effects")
+    return(fit_clm_ext(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
+  }
+  if (fam_cox) {
+    if (!is.null(id_val)) stop("Cox models: give cluster(id) in the formula for robust standard errors")
+    if (is.function(family)) family <- family()
+    if (missing(family)) family <- cox()
+    if (!is.null(map)) stop("map is not available for Cox models yet")
+    f0 <- fit_cox(formula, data, family, w_val, o_val, cov, control, contrasts, cl, parent.frame(), start = start)
+    if (method == "bayes") return(reg_bayes(f0, if (is.null(prior)) reg_prior() else prior, chains, iter, warmup, adapt_delta, max_treedepth, seed))
+    return(f0)
+  }
+  if (!is.null(id_val)) {
+    if (method == "bayes") stop("method = 'bayes' fits the likelihood model; GEE has no likelihood to sample")
+    wv_val <- eval(substitute(waves), data, parent.frame())
+    return(fit_gee(formula, data, family, w_val, o_val, id_val, wv_val, corstr, Mv, R, scale.fix, scale.value, control, contrasts,
+                   cl, parent.frame()))
+  }
+  fit0 <- fit_model(formula, data, family, REML, w_val, o_val, correlation, cov, match.arg(penalty), nAGQ, contrasts,
+         control, factorization, start, cl, parent.frame(), ziformula = ziformula, dispformula = dispformula, pmap = map, select = select, discrete = discrete,
+         pql = pql)
+  # what a refit to a new response needs (refit_fast): the resolved arguments; the model frame is kept in the fit
+  fit0$refit_args <- list(family = family, REML = REML, weights = if (inherits(w_val, "varFunc")) w_val else NULL, correlation = correlation, cov = cov,
+                          penalty = match.arg(penalty), nAGQ = nAGQ, contrasts = contrasts, control = control, factorization = factorization,
+                          ziformula = ziformula, dispformula = dispformula, map = map, select = select, discrete = discrete, pql = pql)
+  if (method == "likelihood") return(fit0)
+  fit_bayes(fit0, prior, chains = chains, iter = iter, warmup = warmup, adapt_delta = adapt_delta, max_treedepth = max_treedepth,
+            seed = seed, cl = cl)
+}
+
+fit_model <- function(formula, data, family, REML, weights, offset, correlation, cov, penalty, nAGQ, contrasts, control,
+                   factorization, start, cl, env, devFunOnly = FALSE, ziformula = ~0, dispformula = ~1, pmap = NULL, select = FALSE,
+                   discrete = FALSE, pql = FALSE, frame = NULL, y_new = NULL) {
+  omni_set_threads(omni_threads())
+  if (!is.null(pmap)) {
+    names(pmap)[names(pmap) == "theta"] <- "cov"; names(pmap)[names(pmap) == "betazi"] <- "zi"
+    names(pmap)[names(pmap) == "betadisp"] <- "disp"; names(pmap)[names(pmap) == "psi"] <- "family"
+    bad <- setdiff(names(pmap), c("beta", "cov", "zi", "disp", "family"))
+    if (length(bad)) stop("map: unknown parts ", paste(bad, collapse = ", "), " (use beta, cov, zi, disp, family)")
+  }
+  now <- function() as.numeric(Sys.time())
+  t0 <- now()
+  fam <- family_info(family)
+  ctrl <- utils::modifyList(list(factr = 1e5, pgtol = 0, maxit = 1000L, m = 5L), control)
+  mode <- match(factorization, c("auto", "sparse", "block")) - 1L
+  varfun <- NULL
+  if (inherits(weights, "varFunc")) { varfun <- weights; weights <- NULL }
+  if ((!is.null(correlation) || !is.null(varfun)) && fam$code != 0) stop("residual correlation / variance structures are for gaussian models")
+  xv <- c(if (inherits(correlation, "reg_resid")) c(all.vars(correlation$visit), all.vars(correlation$group))
+          else if (!is.null(correlation)) all.vars(stats::formula(correlation)), if (!is.null(varfun)) all.vars(stats::formula(varfun)),
+          all.vars(ziformula), all.vars(dispformula))
+  # frame: the model frame of an earlier fit to the same data (refits with a new response skip building it)
+  mf <- if (!is.null(frame)) frame else
+    build_frame(formula, data, fam, weights = weights, offset = offset, contrasts = contrasts, env = environment(formula), extra_vars = xv,
+                select = select, discrete = if (fam$code == 0 && (!is.null(weights) || !is.null(correlation))) FALSE else discrete)
+  n <- mf$n; X <- mf$X; yr <- mf$yr
+
+  # ---- response by family
+  trials <- NULL; pw <- NULL; ylev <- NULL; cr <- NULL
+  has_zi <- !(is.null(ziformula) || (length(attr(stats::terms(ziformula), "term.labels")) == 0 && attr(stats::terms(ziformula), "intercept") == 0))
+  if (fam$code == 0) { y <- as.numeric(yr); if (!is.null(mf$weights)) pw <- mf$weights }
+  else if (fam$trials) {
+    if (is.matrix(yr)) { trials <- as.numeric(yr[, 1] + yr[, 2]); y <- as.numeric(yr[, 1]) }
+    else if (is.factor(yr)) y <- as.numeric(yr != levels(yr)[1])
+    else if (is.logical(yr)) y <- as.numeric(yr)
+    else y <- as.numeric(yr)
+    if (!is.null(mf$weights)) {
+      if (is.null(trials) && all(y >= 0 & y <= 1)) {
+        yw <- y * mf$weights
+        if (all(abs(yw - round(yw)) < 1e-8) && all(abs(mf$weights - round(mf$weights)) < 1e-8)) { trials <- mf$weights; y <- round(yw) }
+        else pw <- mf$weights
+      } else pw <- mf$weights
+    }
+    if (is.null(trials) && any(y < 0 | y > 1)) stop("binomial response must be 0/1, a two-level factor, a proportion with weights, or cbind(successes, failures)")
+    if (fam$family == "betabinomial" && !is.null(pw)) stop("betabinomial: give the trials with cbind(successes, failures); weights would be prior weights")
+  } else if (isTRUE(fam$aft)) {
+    ar <- aft_response(yr, fam); y <- ar$y; aft_up <- ar$up; aft_cens <- ar$cens
+    if (!is.null(mf$weights)) pw <- mf$weights
+    if (fam$aft_log && any(y <= 0)) stop(fam$family, ": times must be positive")
+    if (has_zi) stop("zero-inflation is not available for aft() and tobit() models")
+  } else if (fam$ordinal) {
+    o <- ordinal_response(yr); y <- as.numeric(o$y); ylev <- o$levels
+    if ("(Intercept)" %in% colnames(X)) { asg <- mf$assign[colnames(X) != "(Intercept)"]; ctr <- attr(X, "contrasts")
+      X <- X[, colnames(X) != "(Intercept)", drop = FALSE]; attr(X, "assign") <- asg; attr(X, "contrasts") <- ctr; mf$assign <- asg }
+    if (!is.null(mf$weights)) pw <- mf$weights
+  } else {
+    y <- as.numeric(yr); if (!is.null(mf$weights)) pw <- mf$weights
+    hurdle <- fam$zero == "hurdle" && has_zi
+    if (fam$count && any(y < 0 | abs(y - round(y)) > 1e-8)) stop(fam$family, ": counts must be non-negative integers")
+    if (fam$truncated && !hurdle && any(y < 1)) stop(fam$family, ": zero-truncated counts must be positive (add ziformula for a hurdle model)")
+    if (fam$family %in% c("Gamma", "lognormal") && any(if (hurdle) y < 0 else y <= 0))
+      stop(fam$family, " response must be positive", if (!hurdle) " (with zeros, add ziformula for a hurdle model)")
+    if (fam$family == "tweedie" && any(y < 0)) stop("tweedie response must be non-negative")
+    if (fam$family == "beta" && any(y <= 0 | y >= 1)) stop("beta response must lie strictly between 0 and 1")
+    if (fam$family == "ordbeta" && any(y < 0 | y > 1)) stop("ordbeta response must lie in [0, 1]")
+  }
+  if (!is.null(y_new)) {       # a new response on the engine's scale (successes with trials; category codes for ordinal)
+    if (isTRUE(fam$aft)) stop("refits with a new response are not available for aft() / tobit() models")
+    if (length(y_new) != length(y)) stop("y_new must have one value per observation used in the fit")
+    y <- as.numeric(y_new)
+  }
+  p <- ncol(X)
+  # ---- map$beta: fixed coefficients move to the offset, tied ones share one column
+  X_fit <- X; off_fix <- 0; Ab <- NULL; bfix <- NULL
+  if (!is.null(pmap$beta)) {
+    if (fam$ordinal) stop("map$beta is not available for ordinal models")
+    bm <- pmap$beta; if (length(bm) != p) stop("map$beta must have one entry per fixed-effect column (", p, ")")
+    bm <- as.integer(factor(bm)); fx <- is.na(bm)
+    if (any(fx)) {
+      if (is.null(start$beta) || length(start$beta) != p) stop("map$beta fixes coefficients: give all ", p, " in start = list(beta = ...)")
+      bfix <- list(idx = which(fx), val = start$beta[fx]); off_fix <- drop(X[, fx, drop = FALSE] %*% start$beta[fx])
+      start$beta <- vapply(seq_len(max(c(0, bm), na.rm = TRUE)), function(k) start$beta[which(bm == k)[1]], 0)
+    }
+    Ab <- matrix(0, p, max(c(0, bm), na.rm = TRUE)); Ab[cbind(which(!fx), bm[!fx])] <- 1
+    X_fit <- X %*% Ab
+    colnames(X_fit) <- vapply(seq_len(ncol(Ab)), function(k) paste(colnames(X)[Ab[, k] == 1], collapse = " = "), "")
+    attr(X_fit, "assign") <- NULL
+  }
+
+  # ---- zero-inflation and dispersion designs; their random-effects terms join the term list
+  aux <- aux_designs(ziformula, dispformula, fam, mf, discrete = discrete)
+  if (length(aux$re) || (fam$family == "gaussian" && !is.null(aux$Xd_user))) {
+    if (fam$family == "cratio") stop("zero-inflation / dispersion models are not available for cratio")
+    fam <- jetify(fam)
+    if (fam$code == 25L && is.null(aux$Xd)) aux$Xd <- matrix(1, mf$n, 1, dimnames = list(NULL, "(Intercept)"))
+  }
+  # ---- random-effects terms and covariance structures
+  re <- c(mf$re, aux$re); nore <- length(re) == 0
+  reml_null <- is.null(REML)
+  if (is.null(REML)) REML <- fam$code == 0
+  reml_lap <- isTRUE(REML) && fam$code != 0
+  if (reml_lap) {        # Laplace REML: the fixed effects join the random effects as an unpenalized term (flat prior)
+    if (fam$ordinal) stop("REML is not available for ordinal models")
+    if (nAGQ > 1) stop("REML = TRUE uses the Laplace approximation (nAGQ = 1)")
+    if (penalty == "firth") stop("REML and penalty = 'firth' do not combine")
+    if (!ncol(X_fit)) stop("REML needs at least one fixed effect")
+    re <- c(list(list(kind = "fixed", group = "(fixed effects)", group_expr = NULL, lhs = NULL, lhs_info = NULL, structure = "fixed",
+                      args = list(), codes = integer(n), levels = "(fixed)", Xt = X_fit)), re)
+    nore <- FALSE
+  }
+  if (nore) {
+    re <- list(list(kind = "dummy", group = "(none)", group_expr = NULL, structure = "us", args = list(),
+                    codes = integer(n), levels = "(none)", Xt = matrix(0, n, 1, dimnames = list(NULL, "(Intercept)"))))
+  }
+  structs <- lapply(re, function(r) {
+    cu <- if (!is.null(cov) && !is.null(cov[[r$group]])) cov[[r$group]] else NULL
+    st <- cov_struct(r$structure, ncol(r$Xt), colnames(r$Xt), r$args, custom = cu, env = mf$env, lhs_info = r$lhs_info)
+    if (identical(st$type, "penalty")) {           # log-SD range: exp(-20) to exp(20) times the data-scaled smoothing parameter
+      cen <- smooth_start(r, st); st$center <- cen; st$lower <- cen - 10; st$upper <- cen + 10
+      st$start <- pmin(pmax(st$start, st$lower + 0.5), st$upper - 0.5)
+    }
+    st
+  })
+  map <- make_map(structs)
+  agq_d <- 1L
+  if (nAGQ > 1) {
+    if (fam$code == 0) nAGQ <- 1L
+    else {
+      if (nore) stop("nAGQ > 1 needs random effects")
+      if (any(vapply(re, function(r) !is.null(r$smooth) || !is.null(r$aux_smooth) || r$kind %in% c("smooth", "fixed"), NA)))
+        stop("nAGQ > 1 is not available with smooth terms")
+      cd1 <- re[[1]]$codes
+      if (!all(vapply(re, function(r) identical(r$codes, cd1), NA)))
+        stop("nAGQ > 1 needs every random-effects term (conditional, zero and dispersion parts) on one grouping factor")
+      agq_d <- sum(vapply(re, function(r) ncol(r$Xt), 0L))
+      if (nAGQ^agq_d > 20000) stop(sprintf("nAGQ = %d in %d dimensions is %g nodes per group; lower nAGQ", nAGQ, agq_d, nAGQ^agq_d))
+    }
+  }
+
+  # ---- continuation ratio: expand to the sequential binary model
+  if (fam$family == "cratio") {
+    K <- length(ylev); ex <- cratio_expand(as.integer(y), K)
+    cr <- list(id = ex$id, j = ex$j, K = K, n_orig = n)
+    Xa <- matrix(0, length(ex$id), K - 1, dimnames = list(NULL, paste0(ylev[-K], "|", ylev[-1])))
+    Xa[cbind(seq_along(ex$j), ex$j)] <- 1
+    Xe <- cbind(Xa, -X[ex$id, , drop = FALSE])
+    re_e <- lapply(re, function(r) { r$codes <- r$codes[ex$id]; r$Xt <- -r$Xt[ex$id, , drop = FALSE]; r })
+    y_e <- ex$z; off_e <- -mf$offset[ex$id]; pw_e <- if (is.null(pw)) NULL else pw[ex$id]
+  }
+
+  # ---- engine inputs
+  sw <- if (fam$code == 0 && !is.null(pw)) sqrt(pw) else NULL
+  if (fam$family == "cratio") {
+    eX <- Xe; ey <- y_e; ere <- re_e; eoff <- off_e; epw <- pw_e; etr <- NULL
+  } else {
+    eX <- X_fit; ey <- y; ere <- re; eoff <- mf$offset + off_fix; epw <- if (fam$code == 0) NULL else pw; etr <- trials
+  }
+  eycon <- NULL
+  if (isTRUE(fam$aft)) { etr <- aft_up; eycon <- as.numeric(aft_cens) }
+  if (fam$code == 0) {
+    ey <- ey - eoff
+    if (!is.null(sw)) { eX <- eX * sw; ey <- ey * sw; ere <- lapply(ere, function(r) { r$Xt <- r$Xt * sw; r }) }
+  }
+  # zero-inflation and dispersion designs (computed above)
+  Xz <- aux$Xz; Xd <- aux$Xd
+  if (fam$family == "cratio" && (!is.null(Xz) || !is.null(aux$Xd_user))) stop("zero-inflation / dispersion models are not available for cratio")
+  nx <- if (fam$family == "cumulative") length(ylev) - 1L else (if (is.null(Xz)) 0L else ncol(Xz)) + (if (is.null(Xd)) 0L else ncol(Xd)) + fam$nsp
+  X_start <- eX
+  if (reml_lap) eX <- eX[, 0, drop = FALSE]
+  eng <- list(X = eX, y = ey, codes = lapply(ere, `[[`, "codes"), Xt = lapply(ere, function(r) { x <- r$Xt; attr(x, "dimnames") <- NULL; x }),
+              nlev = vapply(ere, function(r) length(r$levels), 0L), family = fam$code, reml = isTRUE(REML) && fam$code == 0,
+              mode = mode, trials = etr, offset = if (fam$code == 0) NULL else eoff, link = fam$linkcode, pw = epw, nx = nx,
+              Xz = Xz, Xd = Xd, nsp = fam$nsp, hurdle = fam$zero == "hurdle" && !is.null(Xz),
+              pred = vapply(ere, function(r) switch(r$kind, zi = 1L, disp = 2L, 0L), 0L),
+              penalized = vapply(ere, function(r) r$kind != "fixed", NA),
+              ridx = lapply(ere, `[[`, "ridx"), Xu = lapply(ere, `[[`, "Xu"), ycon = eycon)
+  t1 <- now()
+  ptr <- engine_new(eng)
+  t2 <- now()
+  wconst <- if (fam$code == 0 && !is.null(pw)) -sum(log(pw)) else 0
+
+  # ---- residual correlation / variance structure (gaussian)
+  rs <- NULL
+  if (!is.null(correlation) || !is.null(varfun)) rs <- resid_struct(correlation, varfun, mf, re, eng)
+
+  obj <- list(fam = fam, map = map, p = ncol(eX), nx = nx, nore = nore, wconst = wconst, rs = rs, eng = eng, ptr = ptr, aux = aux,
+              penalty = penalty, nAGQ = as.integer(nAGQ), reml_lap = reml_lap, reml_null = reml_null, Ab = Ab, bfix = bfix,
+              agq_d = agq_d, agq_gen = nAGQ > 1 && (agq_d > 1 || length(aux$re) > 0 || isTRUE(fam$jet)),
+              pmap = par_map(pmap, map, if (reml_lap) 0L else ncol(eX), Xz, Xd, fam, fam$code == 0, if (nore) 0L else map$npsi))
+  # Laplace REML: the fixed effects start the modes of the unpenalized term
+  set_u0 <- function(b0) if (reml_lap) engine_set_u0(ptr, c(b0, rep(0, sum(vapply(ere[-1], function(r) ncol(r$Xt) * length(r$levels), 0)))))
+  if (devFunOnly) {
+    out <- c(obj, list(mf = mf, theta0 = map$start, lower = map$lower))
+    if (fam$code != 0) { st <- glmm_start(fam, X_start, ey, etr, eoff, epw, ylev, nx, Xz, Xd)
+      if (reml_lap) { set_u0(st$beta); st$beta <- numeric(0) }
+      out$par0 <- c(map$start, st$beta, st$extra)
+      out$par_lower <- c(map$lower, rep(-Inf, length(st$beta) + length(st$extra))) }
+    return(out)
+  }
+
+  # ---- starting values and optimization
+  if (fam$code == 0) {
+    fitres <- fit_lmm(obj, ctrl, start)
+  } else {
+    st <- if (isTRUE(pql)) list(beta = NULL, extra = numeric(0)) else glmm_start(fam, X_start, ey, etr, eoff, epw, ylev, nx, Xz, Xd)
+    if (!is.null(start$beta)) st$beta <- start$beta
+    if (!is.null(start$extra)) st$extra <- start$extra
+    if (isTRUE(pql)) {
+      if (length(aux$re) || !is.null(Xz) || !is.null(aux$Xd_user)) stop("pql = TRUE: no zero-inflation or dispersion models")
+      fitres <- fit_pql(obj, ctrl, st, start, list(X = X_start, ere = ere, structs = structs, y = ey, trials = etr, off = eoff, pw = epw))
+    } else {
+      # binomial / poisson with random effects or smooths: penalized quasi-likelihood gives the starting values
+      # (close to the Laplace optimum, at the cost of a few weighted gaussian fits)
+      pq <- NULL
+      # (models with smooth terms: there it cuts the Laplace iterations by a factor of 2 to 4; plain GLMMs start well already)
+      has_sm <- any(vapply(re, function(r) identical(r$kind, "smooth"), NA))
+      if (pql_family_ok(fam) && !obj$nore && is.null(obj$pmap) && nAGQ == 1 && penalty == "none" && is.null(start$psi) &&
+          !length(aux$re) && is.null(Xz) && is.null(aux$Xd_user) && (isTRUE(ctrl$pql_start) || (has_sm && !isFALSE(ctrl$pql_start)))) {
+        pq <- tryCatch(fit_pql(obj, ctrl, st, start, list(X = X_start, ere = ere, structs = structs, y = ey, trials = etr, off = eoff, pw = epw),
+                               start_only = TRUE), error = function(e) NULL)
+        if (!is.null(pq) && all(is.finite(pq$psi)) && all(is.finite(pq$beta))) {
+          start$psi <- pq$psi; st$beta <- pq$beta
+        } else pq <- NULL
+      }
+      if (reml_lap) { if (!is.null(pq)) engine_set_u0(ptr, c(pq$beta, pq$u)) else set_u0(st$beta); st$beta <- numeric(0) }
+      else if (!is.null(pq)) engine_set_u0(ptr, pq$u)
+      fitres <- fit_glmm(obj, ctrl, st, start)
+    }
+  }
+  t3 <- now()
+  obj$ptr <- fitres$ptr
+  res <- assemble_fit(obj, fitres, mf, fam, X, y, trials, pw, ylev, cr, structs, re, REML, cl, env)
+  t4 <- now()
+  res$time <- c(frontend = t1 - t0, setup = t2 - t1, optimize = t3 - t2, finish = t4 - t3, total = t4 - t0)
+  if (!is.null(fitres$pql)) res$pql <- fitres$pql[c("iterations", "converged")]
+  if (obj$nAGQ > 1) res$agq <- list(d = obj$agq_d, gen = obj$agq_gen)
+  res
+}
+
+# optimization-vector map: NA = fixed, equal ids = tied; NULL when every parameter is free and distinct
+par_map <- function(pmap, map, pb, Xz, Xd, fam, lmm, np) {
+  if (is.null(pmap) || !length(setdiff(names(pmap), "beta"))) return(NULL)
+  blk <- function(m, len, nm) { if (is.null(m)) return(seq_len(len)); if (length(m) != len) stop(sprintf("map$%s must have length %d", nm, len))
+    as.integer(factor(m)) }
+  if (!np && !is.null(pmap$cov)) stop("map$cov: the model has no covariance parameters")
+  ids <- list(blk(pmap$cov, np, "cov"))
+  if (!lmm) {
+    ids <- c(ids, list(seq_len(pb), blk(pmap$zi, if (is.null(Xz)) 0L else ncol(Xz), "zi"),
+                       blk(pmap$disp, if (is.null(Xd)) 0L else ncol(Xd), "disp"), blk(pmap$family, fam$nsp, "family")))
+  } else if (length(setdiff(names(pmap), c("beta", "cov")))) stop("map: linear mixed models take map$beta and map$cov")
+  off <- 0; out <- integer(0)
+  for (v in ids) { out <- c(out, v + off); off <- off + max(c(0, v), na.rm = TRUE) }
+  out
+}
+# L-BFGS-B over the free parameters of a map; returns the full parameter vector
+opt_mapped <- function(fn, gr, par0, lower, upper, ctrl, sdpar, pm, logsd = NULL, pscale = NULL) {
+  if (is.null(logsd)) logsd <- rep(FALSE, length(par0))
+  if (is.null(pscale)) pscale <- rep(1, length(par0))
+  nf <- max(c(0, pm), na.rm = TRUE); A <- matrix(0, length(pm), nf); A[cbind(which(!is.na(pm)), pm[!is.na(pm)])] <- 1
+  first <- vapply(seq_len(nf), function(k) which(pm == k)[1], 0L)
+  expand <- function(pf) { p <- par0; p[!is.na(pm)] <- pf[pm[!is.na(pm)]]; p }
+  lo <- vapply(seq_len(nf), function(k) max(lower[pm %in% k]), 0); up <- vapply(seq_len(nf), function(k) min(upper[pm %in% k]), 0)
+  o <- opt_lbfgsb(function(pf) fn(expand(pf)), function(pf) drop(crossprod(A, gr(expand(pf)))), par0[first], lo, up, ctrl, sdpar[first], logsd[first], pscale[first])
+  o$par <- expand(o$par); o$A <- A
+  o
+}
+
+engine_new <- function(eng) {
+  ptr <- engine_setup(eng$X, eng$y, eng$codes, eng$Xt, eng$nlev, eng$family, eng$reml, eng$mode, trials = eng$trials,
+           offset = eng$offset, link = eng$link, pweights = eng$pw, nx = eng$nx, Xz = eng$Xz, Xd = eng$Xd,
+           nsp = if (is.null(eng$nsp)) 0L else eng$nsp, hurdle = isTRUE(eng$hurdle), pred = eng$pred, penalized = eng$penalized,
+           init = !isFALSE(eng$init), ycon = eng$ycon)
+  for (t in seq_along(eng$ridx)) if (!is.null(eng$ridx[[t]])) engine_set_index(ptr, t, eng$ridx[[t]], eng$Xu[[t]])
+  ptr
+}
+
+# boundary escape for SD-type parameters stuck at zero, then re-optimize (R-level optimizer)
+# Log-SD parameters (smooths with several penalties) have the same problem far below zero, where the
+# deviance flattens out as the smooth is penalized to its null space: probe moderate values there too.
+opt_lbfgsb <- function(fn, gr, par0, lower, upper, ctrl, sdpar, logsd = NULL, pscale = NULL) {
+  if (is.null(logsd)) logsd <- rep(FALSE, length(par0))
+  if (is.null(pscale)) pscale <- rep(1, length(par0))
+  run <- function(p, maxit = ctrl$maxit) stats::optim(p, fn, gr, method = "L-BFGS-B", lower = lower, upper = upper,
+                                  control = list(factr = ctrl$factr, pgtol = ctrl$pgtol, maxit = maxit, lmm = ctrl$m))
+  ncall <- c(0, 0); tried <- integer(0)
+  o <- run(par0); ncall <- ncall + o$counts
+  for (r in 1:5) {
+    at0 <- which((sdpar & o$par <= 1e-8) | (logsd & o$par < lower + 6))       # log-SD more than 4 below its centre: penalized to its null space
+    if (!length(at0)) break
+    best <- NULL; bestd <- o$value; restarted <- NULL
+    for (j in at0) {
+      if (logsd[j]) {                 # restart the whole optimization with this parameter at the centre of its range
+        if (j %in% tried) next
+        tried <- c(tried, j); pp <- o$par; pp[j] <- lower[j] + 10
+        # a few iterations first: a restart that heads back down without improving returns to the same optimum
+        o2 <- run(pp, 5L); ncall <- ncall + o2$counts
+        if (o2$convergence == 1 && !(o2$value >= bestd && o2$par[j] < pp[j] - 2)) { o2 <- run(o2$par); ncall <- ncall + o2$counts }
+        if (is.finite(o2$value) && o2$value < bestd - 1e-7 * (1 + abs(bestd))) { bestd <- o2$value; best <- o2$par; restarted <- o2 }
+        next
+      }
+      for (s in sd_probes(pscale[j])) { pp <- o$par; pp[j] <- s; dv <- fn(pp); ncall[1] <- ncall[1] + 1
+        if (is.finite(dv) && dv < bestd - 1e-7 * (1 + abs(bestd))) { bestd <- dv; best <- pp } }
+    }
+    if (is.null(best)) break
+    if (!is.null(restarted) && identical(best, restarted$par)) o <- restarted else { o <- run(best); ncall <- ncall + o$counts }
+  }
+  list(par = o$par, value = o$value, convergence = o$convergence, message = o$message, n_dev = ncall[1], n_grad = ncall[2])
+}
+
+# starting smoothing parameters as mgcv's initial.sp: each penalty's weight matches the size of the data's
+# cross-product on the columns it penalizes (an edf about halfway between its extremes)
+smooth_start <- function(r, st) {
+  xx <- colSums(r$Xt^2)
+  if (identical(st$type, "penalty")) {
+    return(vapply(r$args$P, function(P) { d <- diag(P); ind <- d > .Machine$double.eps^0.8 * max(abs(P))
+      -0.5 * log(max(mean(xx[ind]) / mean(d[ind]), 1e-12)) }, 0)) }
+  if (identical(st$type, "homdiag")) return(1 / sqrt(max(mean(xx), 1e-12)))
+  st$start
+}
+
+fit_lmm <- function(obj, ctrl, start) {
+  ptr <- obj$ptr; map <- obj$map; rs <- obj$rs
+  if (obj$nore && is.null(rs)) {
+    d <- engine_dev(ptr, 0)
+    return(list(ptr = ptr, psi = numeric(0), epar = 0, rs_par = NULL, deviance = d + obj$wconst, convergence = 0L,
+                message = "closed form (no random effects)", n_dev = 1, n_grad = 0))
+  }
+  psi0 <- if (!is.null(start$psi)) start$psi else map$start
+  psc <- sd_probe_scale(obj, map, map$npsi)
+  if (map$identity && is.null(rs) && is.null(obj$pmap)) {
+    o <- fit_engine_par(ptr, psi0, map$lower, ctrl, psc)
+    return(list(ptr = ptr, psi = o$par, epar = o$par, rs_par = NULL, deviance = engine_dev(ptr, o$par) + obj$wconst,
+                convergence = o$convergence, message = o$message, n_dev = o$n_dev, n_grad = o$n_grad))
+  }
+  np <- if (obj$nore) 0 else map$npsi; nr <- if (is.null(rs)) 0 else length(rs$start)
+  thf <- function(psi) if (obj$nore) 0 else map$theta(psi)
+  cur_r <- NULL; cur_ok <- TRUE
+  if (nr) rs$soft_fail <- TRUE
+  set_r <- function(r) if (nr && (is.null(cur_r) || any(r != cur_r))) { cur_ok <<- isTRUE(rs_apply(rs, ptr, r)); cur_r <<- r }
+  fn <- function(par) {
+    psi <- par[seq_len(np)]
+    if (nr) { set_r(par[np + seq_len(nr)]); if (!cur_ok) return(1e100) }
+    d <- engine_dev(ptr, thf(psi))
+    if (nr) d <- d + rs_logdet(rs, par[np + seq_len(nr)])
+    if (!is.finite(d)) 1e100 else d
+  }
+  gr <- function(par) {
+    psi <- par[seq_len(np)]
+    g <- numeric(length(par))
+    if (nr) set_r(par[np + seq_len(nr)])
+    th <- thf(psi)
+    if (np) { gt <- engine_grad(ptr, th); g[seq_len(np)] <- if (map$identity) gt else drop(crossprod(map$jac(psi), gt)) }
+    if (nr) {
+      r0 <- par[np + seq_len(nr)]
+      for (j in seq_len(nr)) {
+        h <- 1e-5 * max(1, abs(r0[j])); a <- b <- r0
+        a[j] <- min(r0[j] + h, rs$upper[j]); b[j] <- max(r0[j] - h, rs$lower[j])
+        set_r(a); fa <- if (cur_ok) engine_dev(ptr, th) + rs_logdet(rs, a) else 1e100
+        set_r(b); fb <- if (cur_ok) engine_dev(ptr, th) + rs_logdet(rs, b) else 1e100
+        g[np + j] <- (fa - fb) / (a[j] - b[j])
+      }
+      set_r(r0)
+    }
+    g
+  }
+  lo <- c(if (np) map$lower, if (nr) rs$lower); up <- c(if (np) map$upper, if (nr) rs$upper)
+  sdp <- c(if (np) map$sdpar, rep(FALSE, nr)); lsd <- c(if (np) map$logsd, rep(FALSE, nr)); psc <- c(if (np) psc, rep(1, nr))
+  par0 <- c(if (np) psi0, if (nr) rs$start)
+  vfast <- obj$nore && nr && is.null(obj$pmap) && visit_fast_ok(rs) && !isFALSE(ctrl$visit_fast)
+  o <- if (vfast) { vf <- visit_fast_fit(rs, isTRUE(obj$eng$reml))
+         list(par = vf$r, value = fn(vf$r), convergence = vf$convergence, message = paste("visit-covariance REML, exact gradient:", vf$message),
+              n_dev = vf$evaluations[1], n_grad = vf$evaluations[2]) }
+       else if (is.null(obj$pmap)) opt_lbfgsb(fn, gr, par0, lo, up, ctrl, sdp, lsd, psc)
+       else opt_mapped(fn, gr, par0, lo, up, ctrl, sdp, c(obj$pmap, if (nr) max(c(0, obj$pmap), na.rm = TRUE) + seq_len(nr)), lsd, psc)
+  # correlation parameters: also try a coarse grid of starts, keep the best (the likelihood can be multimodal)
+  if (nr && rs$type %in% c("ar1", "car1", "cs") && !vfast) {
+    for (r1 in c(-0.5, 0.5, 0.9)) {
+      if (r1 <= rs$lower[1] || r1 >= rs$upper[1]) next
+      p1 <- o$par; p1[np + 1] <- r1
+      o2 <- opt_lbfgsb(fn, gr, p1, lo, up, ctrl, sdp, lsd, psc)
+      if (is.finite(o2$value) && o2$value < o$value - 1e-8) { o2$n_dev <- o2$n_dev + o$n_dev; o2$n_grad <- o2$n_grad + o$n_grad; o <- o2 }
+    }
+  }
+  if (nr && identical(rs$type, "spatial") && length(rs$alt_starts)) {
+    for (a0 in rs$alt_starts) for (nug0 in if (isTRUE(rs$nugget)) c(-3, 0) else 0) {
+      p1 <- o$par; p1[np + 1] <- a0; if (isTRUE(rs$nugget)) p1[np + 2] <- nug0
+      if (fn(p1) >= 1e99) next
+      o2 <- opt_lbfgsb(fn, gr, p1, lo, up, ctrl, sdp, lsd, psc)
+      if (is.finite(o2$value) && o2$value < o$value - 1e-8) { o2$n_dev <- o2$n_dev + o$n_dev; o2$n_grad <- o2$n_grad + o$n_grad; o <- o2 }
+    }
+  }
+  # Newton polish over all parameters (numerical Hessian from the gradient): the residual-structure
+  # parameters have numerical gradients, and L-BFGS-B can stop short on their flat directions
+  if (nr && is.null(obj$pmap) && !vfast && max(abs(gr(o$par))) > 1e-3) {
+    par <- o$par; dev <- o$value
+    for (it in 1:4) {
+      g <- gr(par); k <- length(par)
+      free <- which(!(par <= lo + 1e-10 & g > 0) & !(par >= up - 1e-10 & g < 0))
+      if (!length(free)) break
+      H <- matrix(0, k, k)
+      for (j in free) { h <- 1e-4 * max(1, abs(par[j])); a <- b <- par; a[j] <- min(par[j] + h, up[j]); b[j] <- max(par[j] - h, lo[j])
+        H[, j] <- (gr(a) - gr(b)) / (a[j] - b[j]) }
+      H <- (H + t(H)) / 2; Hf <- H[free, free, drop = FALSE]
+      st <- tryCatch(solve(Hf, g[free]), error = function(e) NULL)
+      if (is.null(st) || !all(is.finite(st)) || sum(g[free] * st) <= 0 || abs(sum(g[free] * st)) < 1e-9) break
+      acc <- FALSE
+      for (a in c(1, 0.5, 0.25)) { pn <- par; pn[free] <- pmin(pmax(par[free] - a * st, lo[free]), up[free]); dn <- fn(pn)
+        if (is.finite(dn) && dn < dev - 1e-14 * (1 + abs(dev))) { par <- pn; dev <- dn; acc <- TRUE; break } }
+      if (!acc) break
+    }
+    o$par <- par; o$value <- dev
+  }
+  psi <- o$par[seq_len(np)]; rpar <- if (nr) o$par[np + seq_len(nr)] else NULL
+  if (nr) { set_r(rpar); rs$soft_fail <- NULL }
+  ep <- thf(psi)
+  d <- engine_dev(ptr, ep) + (if (nr) rs_logdet(rs, rpar) else 0)
+  list(ptr = ptr, psi = psi, epar = ep, rs_par = rpar, deviance = d + obj$wconst, convergence = o$convergence,
+       message = o$message, n_dev = o$n_dev, n_grad = o$n_grad)
+}
+
+# starting values for the fixed effects and family extras from a model without random effects
+glmm_start <- function(fam, X, y, trials, off, pw, ylev, nx, Xz = NULL, Xd = NULL) {
+  n <- length(y); w0 <- if (is.null(pw)) rep(1, n) else pw
+  if (is.null(off)) off <- rep(0, n)
+  # a few IRLS steps with BLAS cross-products (starting values only), on the rows in 'keep'
+  sfit <- function(fm, yy, ww, keep = rep(TRUE, n)) {
+    Xk <- X[keep, , drop = FALSE]; ok0 <- off[keep]; yy <- yy[keep]; ww <- ww[keep]
+    eta <- fm$linkfun(pmin(pmax((yy * ww + 0.5) / (ww + 1), 1e-4), if (fm$family %in% c("binomial", "quasibinomial")) 1 - 1e-4 else Inf))
+    eta[!is.finite(eta)] <- 0
+    beta <- rep(0, ncol(X))
+    for (it in 1:8) {
+      mu <- fm$linkinv(eta + ok0); me <- fm$mu.eta(eta + ok0); va <- pmax(fm$variance(mu), 1e-10)
+      wt <- ww * me^2 / va; z <- eta + (yy - mu) / me
+      ok <- is.finite(wt) & is.finite(z) & wt > 0
+      Xw <- Xk[ok, , drop = FALSE] * sqrt(wt[ok])
+      bnew <- tryCatch(drop(solve(crossprod(Xw), crossprod(Xw, sqrt(wt[ok]) * z[ok]))), error = function(e) beta)
+      if (any(!is.finite(bnew))) break
+      conv <- max(abs(bnew - beta)) < 1e-6 * (1 + max(abs(bnew))); beta <- bnew; eta <- drop(Xk %*% beta)
+      if (conv) break
+    }
+    mu_all <- fm$linkinv(drop(X %*% beta) + off)
+    ok_mu <- function(m) all(is.finite(m)) && (is.null(fm$validmu) || fm$validmu(m))
+    if (!ok_mu(mu_all)) {            # a constrained link that the IRLS fit leaves outside its range: intercept-only start
+      b0 <- rep(0, ncol(X)); ii <- which(apply(X, 2, function(v) all(v == 1)))
+      if (length(ii)) b0[ii[1]] <- fm$linkfun(sum(yy * ww) / sum(ww) + 1e-8)
+      beta <- b0; mu_all <- fm$linkinv(drop(X %*% beta) + off)
+    }
+    list(coefficients = beta, fitted.values = mu_all)
+  }
+  intercept_only <- function(v) { b <- rep(0, ncol(X)); ii <- which(apply(X, 2, function(x) all(x == 1))); if (length(ii)) b[ii[1]] <- v; b }
+  hurdle <- fam$zero == "hurdle" && !is.null(Xz)
+  keep <- if (hurdle) y > 0 else rep(TRUE, n)
+  dfr <- max(sum(keep) - ncol(X), 1)
+  ld <- NULL; sp <- numeric(0); extra <- numeric(0); fam_nm <- fam$family
+  pearson <- function(mu, V) sum((w0 * (y - mu)^2 / pmax(V, 1e-10))[keep]) / dfr
+  if (fam$family %in% c("binomial", "cratio", "betabinomial")) {
+    m <- if (is.null(trials)) rep(1, n) else trials
+    if (fam$code == 28) { beta <- intercept_only(log(min(max(sum(y) / sum(m), 1e-4), 0.99))); mu <- exp(drop(X %*% beta) + off) }
+    else { g0 <- sfit(stats::binomial(fam$link), y / m, m * w0); beta <- g0$coefficients; mu <- g0$fitted.values }
+    if (fam$family == "betabinomial") {
+      D <- pearson(m * mu, m * mu * (1 - mu)); mb <- mean(m)
+      ld <- log(if (D > 1.01 && mb > 1) min(max((mb - D) / (D - 1), 0.5), 1e4) else 1e3)
+    }
+  } else if (fam$code %in% c(2L, 3L) || (fam$jet && fam$count)) {
+    lk <- if (fam$code %in% c(2L, 3L)) "log" else fam$link
+    g0 <- sfit(stats::poisson(lk), y, w0, keep); beta <- g0$coefficients; mu <- pmax(g0$fitted.values, 1e-8)
+    D <- pearson(mu, mu); kk <- sum(mu[keep]^2) / max(sum(((y - mu)^2 - mu)[keep]), 1e-3 * sum(mu[keep]^2))
+    kk <- min(max(kk, 0.05), 1e4)
+    ld <- switch(as.character(fam$code), `3` = , `30` = log(kk), `20` = , `31` = log(max(D - 1, 0.05)),
+                 `21` = , `32` = log(max(D, 0.2)), `33` = , `34` = log(min(max(D, 0.2), 20)), `38` = log(max((D - 1) / 2, 0.05)), NULL)
+    if (fam$code == 38) sp <- log(kk)
+  } else if (fam$family %in% c("Gamma", "lognormal")) {
+    g0 <- sfit(stats::Gamma(fam$link), y, w0, keep); beta <- g0$coefficients; mu <- g0$fitted.values
+    cv2 <- pearson(mu, mu^2)
+    ld <- if (fam$family == "Gamma") -log(max(cv2, 1e-6)) else log(sqrt(max(cv2, 1e-8)) * mean(mu[keep]))
+  } else if (fam$family == "beta") {
+    g0 <- sfit(stats::quasibinomial(), y, w0); beta <- g0$coefficients; mu <- g0$fitted.values
+    ph <- mean(mu * (1 - mu)) / max(mean((y - mu)^2), 1e-8) - 1; ld <- log(max(ph, 0.5))
+  } else if (fam$family == "ordbeta") {
+    g0 <- sfit(stats::quasibinomial(), y, w0); beta <- g0$coefficients; mu <- g0$fitted.values
+    inn <- y > 0 & y < 1
+    ph <- if (sum(inn) > 2) mean(mu[inn] * (1 - mu[inn])) / max(mean((y - mu)[inn]^2), 1e-8) - 1 else 2
+    ld <- log(max(ph, 0.5)); eb <- mean(stats::qlogis(pmin(pmax(mu, 1e-4), 1 - 1e-4)))
+    p0 <- min(max(mean(y == 0), 0.005), 0.45); p1 <- min(max(mean(y == 1), 0.005), 0.45)
+    k1 <- eb - stats::qlogis(1 - p0); k2 <- eb - stats::qlogis(p1)
+    sp <- if (k1 < k2) c(k1, k2) else c(-1, 1)
+  } else if (isTRUE(fam$aft)) {
+    yy <- if (fam$aft_log) log(y) else y
+    g0 <- sfit(stats::gaussian(), yy, w0); beta <- g0$coefficients; mu <- g0$fitted.values
+    ld <- if (fam$code == 47L) NULL else log(max(sqrt(sum(w0 * (yy - mu)^2) / dfr), 1e-3))
+  } else if (fam$family %in% c("gaussian", "t", "skewnormal")) {
+    g0 <- sfit(stats::gaussian(fam$link), y, w0); beta <- g0$coefficients; mu <- g0$fitted.values
+    r <- (y - mu); ld <- log(max(sqrt(sum(w0 * r^2) / dfr), 1e-8))
+    if (fam$family == "t") sp <- log(10)
+    if (fam$family == "skewnormal") { sk <- mean(r^3) / max(mean(r^2), 1e-12)^1.5; sp <- if (is.finite(sk) && sk < 0) -1 else 1 }
+  } else if (fam$family == "tweedie") {
+    g0 <- sfit(stats::quasipoisson(fam$link), y, w0); beta <- g0$coefficients; mu <- pmax(g0$fitted.values, 1e-8)
+    ld <- log(max(pearson(mu, mu^1.5), 1e-4)); sp <- 0
+  } else if (fam$family == "cumulative") {
+    K <- length(ylev); cp <- cumsum(tabulate(as.integer(y), K)) / n; cp <- pmin(pmax(cp[-K], 1e-4), 1 - 1e-4)
+    th <- fam$linkfun(cp); th <- cummax(th + c(0, rep(1e-3, K - 2)))
+    beta <- rep(0, ncol(X)); extra <- c(th[1], log(pmax(diff(th), 1e-3)))
+  } else stop("internal: no start for family")
+  beta[is.na(beta)] <- 0
+  if (!fam$ordinal) {
+    ex <- numeric(0)
+    if (!is.null(Xz)) {             # zero model start: excess zeros over the count model, or the share of zeros (hurdle)
+      if (hurdle) pi0 <- min(max(mean(y == 0), 0.02), 0.98)
+      else {
+        pz <- mean(resp_moments(fam, drop(X %*% beta) + off, ld, sp, trials)$p0)
+        p0 <- mean(y == 0); pi0 <- min(max((p0 - pz) / max(1 - pz, 1e-6), 0.02), 0.9)
+      }
+      gz <- rep(0, ncol(Xz)); ii <- which(apply(Xz, 2, function(v) all(v == 1)))
+      if (length(ii)) gz[ii[1]] <- stats::qlogis(pi0)
+      ex <- c(ex, gz)
+    }
+    if (!is.null(Xd)) {
+      gd <- rep(0, ncol(Xd)); ii <- which(apply(Xd, 2, function(v) all(v == 1)))
+      if (length(ii) && length(ld)) gd[ii[1]] <- ld
+      ex <- c(ex, gd)
+    }
+    extra <- c(ex, sp)
+  }
+  list(beta = as.numeric(beta), extra = extra)
+}
+
+# zero-inflation (logit) and log-dispersion design matrices
+aux_designs <- function(ziformula, dispformula, fam, mf, discrete = FALSE) {
+  none <- function(f) is.null(f) || (length(attr(stats::terms(f), "term.labels")) == 0 && attr(stats::terms(f), "intercept") == 0)
+  plain <- function(f) length(attr(stats::terms(f), "term.labels")) == 0 && attr(stats::terms(f), "intercept") == 1
+  out <- list(Xz = NULL, Xd = NULL, Xd_user = NULL, zi_terms = NULL, disp_terms = NULL, re = list())
+  # fixed part (model matrix and terms for new data) and random-effects terms of a one-sided formula
+  mk <- function(f, kind) {
+    f <- stats::as.formula(f); env <- environment(f); if (is.null(env)) env <- mf$env
+    pieces <- rhs_terms(f[[length(f)]])
+    is_re <- vapply(pieces, function(p) is_re_term(p$expr), NA)
+    is_sm <- vapply(pieces, function(p) is_smooth_term(p$expr), NA)
+    ff <- stats::as.formula(paste("~", build_rhs(pieces[!is_re & !is_sm])), env = mf$env)
+    tt <- stats::terms(ff)
+    m <- stats::model.frame(tt, mf$data, na.action = stats::na.fail)
+    re <- if (any(is_re)) build_re_terms(expand_re_specs(lapply(pieces[is_re], function(p) parse_re(p$expr))), mf$data, mf$env, kind) else list()
+    X <- stats::model.matrix(tt, m)
+    # smooths in this part: null-space columns join its fixed effects, penalized blocks are random terms of the part
+    smooths <- list()
+    if (any(is_sm)) {
+      sml <- list(); suniq <- list()
+      specs <- lapply(pieces[is_sm], function(p) eval(p$expr, envir = mf$data, enclos = asNamespace("mgcv")))
+      svars <- lapply(specs, function(sp) c(sp$term, if (!is.null(sp$by) && sp$by != "NA") sp$by))
+      shared <- length(specs) > 1 && anyDuplicated(unlist(lapply(svars, unique))) > 0
+      for (spec in specs) {
+        dz <- if (!isFALSE(discrete) && !shared && !inherits(spec, "t2.smooth.spec") && !(inherits(spec, "tensor.smooth.spec") && any(spec$mc)))
+          discretize_smooth(spec, mf$data, discrete) else NULL
+        if (!is.null(dz)) {           # as build_frame: built on the distinct binned rows, count-weighted constraint
+          idx <- match(dz$key, dz$ukey); first <- which(!duplicated(idx))
+          s1 <- smooth_con_counts(spec, dz$data[first, , drop = FALSE], tabulate(idx, length(first)))
+        } else { idx <- NULL; s1 <- mgcv::smoothCon(spec, data = mf$data, knots = NULL, absorb.cons = TRUE) }
+        sml <- c(sml, s1); suniq <- c(suniq, rep(list(idx), length(s1)))
+      }
+      if (length(sml) > 1 && shared) sml <- mgcv::gam.side(sml, X, tol = .Machine$double.eps^0.5)
+      fx <- list()
+      for (jj in seq_along(sml)) { sb <- smooth_blocks(sml[[jj]], mf$data)
+        if (!is.null(suniq[[jj]])) { idx <- suniq[[jj]]
+          sb$smooths <- lapply(sb$smooths, function(b) { if (!is.null(b$Xr)) { b$ridx <- idx; b$Xu <- unname(b$Xr); b$Xr <- b$Xr[idx, , drop = FALSE] }; b })
+          sb$fixed <- lapply(sb$fixed, function(xf) xf[idx, , drop = FALSE]) }
+        smooths <- c(smooths, sb$smooths); fx <- c(fx, sb$fixed) }
+      if (length(fx)) X <- cbind(X, do.call(cbind, fx))
+      for (j in seq_along(smooths)) { s <- smooths[[j]]; if (is.null(s$Xr)) next
+        re[[length(re) + 1]] <- list(kind = kind, group = paste0(kind, ":", s$label, if (!is.null(s$block) && s$block > 1) paste0(".r", s$block) else ""),
+                                     group_expr = NULL, lhs = NULL, lhs_info = NULL,
+                                     structure = if (is.null(s$penalties)) "homdiag" else "penalty", args = list(P = s$penalties),
+                                     codes = integer(mf$n), levels = s$label, Xt = s$Xr, aux_smooth = j, ridx = s$ridx, Xu = s$Xu) }
+    }
+    list(X = X, terms = stats::delete.response(attr(m, "terms")), xlev = stats::.getXlevels(attr(m, "terms"), m), re = re, smooths = smooths)
+  }
+  if (!none(ziformula)) {
+    if (fam$zero == "none") stop("ziformula: zero-inflation is available for count families and betabinomial; hurdle models for ",
+                                 "truncated counts, Gamma and lognormal")
+    z <- mk(ziformula, "zi"); out$Xz <- z$X; out$zi_terms <- z; out$re <- c(out$re, z$re)
+  }
+  if (isTRUE(fam$nx == 1L) || (fam$family == "gaussian" && !plain(dispformula))) {
+    if (plain(dispformula)) out$Xd <- matrix(1, mf$n, 1, dimnames = list(NULL, "(Intercept)"))
+    else { z <- mk(dispformula, "disp"); out$Xd <- z$X; out$Xd_user <- z$X; out$disp_terms <- z; out$re <- c(out$re, z$re) }
+  } else if (!plain(dispformula)) stop("dispformula: ", fam$family, " has no dispersion parameter")
+  out
+}
+
+# the jet-arithmetic code of a family, for models the closed-form codes do not cover (random effects in the
+# zero or dispersion model; gaussian with a dispersion model)
+jetify <- function(fam) {
+  if (fam$jet) return(fam)
+  if (fam$ordinal) stop("random effects or a dispersion model in this part of the model are not available for ordinal families")
+  out <- fam
+  jl <- function(l) match(l, c("identity", "log", "logit", "probit", "cloglog", "inverse", "sqrt")) - 1L
+  sw <- switch(as.character(fam$code), `0` = list(25L, 0L, 1L), `1` = list(28L, jl(fam$link), 0L), `2` = list(27L, 1L, 0L),
+               `3` = list(40L, 1L, 1L), `4` = list(26L, 1L, 1L), `5` = list(41L, 2L, 1L))
+  out$code <- sw[[1]]; out$linkcode <- sw[[2]]; out$nx <- sw[[3]]; out$jet <- TRUE
+  if (fam$code == 0) out$disp_name <- "sigma (SD)"
+  out
+}
+
+fit_glmm <- function(obj, ctrl, st, start) {
+  ptr <- obj$ptr; map <- obj$map; p <- obj$p; nx <- obj$nx
+  np <- if (obj$nore) 0 else map$npsi
+  firth <- obj$penalty == "firth"
+  if (firth && !(obj$fam$family %in% c("binomial", "poisson"))) stop("penalty = 'firth': binomial and poisson families")
+  if (firth && !obj$nore && (isTRUE(obj$fam$jet) || obj$nAGQ > 1))
+    stop("penalty = 'firth' with random effects: Laplace fits of binomial and poisson models")
+  to_eng <- function(par) c(if (obj$nore) 0 else map$theta(par[seq_len(np)]), par[np + seq_len(p + nx)])
+  Xe <- obj$eng$X
+  # Firth with random effects: Jeffreys penalty 1/2 log|I(beta)| with I the fixed-effect information of the
+  # Laplace-approximated marginal likelihood, X'WX - X'WZ Lambda M^{-1} Lambda'Z'WX at the conditional modes
+  # (the Schur complement of the penalized Hessian); on the deviance scale -log|I|. Its gradient by differences.
+  firth_pen_re <- function(par) {
+    ep <- to_eng(par); dv <- engine_dev(ptr, ep); if (!is.finite(dv)) return(Inf)
+    w <- engine_weights(ptr); Xw <- Xe * w
+    ZWX <- engine_lambda(ptr, engine_Zt(ptr, Xw), TRUE); A <- engine_solveM(ptr, ZWX)
+    I <- crossprod(Xe, Xw) - crossprod(ZWX, A)
+    ch <- tryCatch(chol((I + t(I)) / 2), error = function(e) NULL)
+    if (is.null(ch)) return(Inf)
+    -2 * sum(log(diag(ch)))
+  }
+  firth_pen <- function(par, grad = FALSE) {
+    if (!obj$nore) {
+      if (!grad) return(firth_pen_re(par))
+      g <- vapply(seq_along(par), function(j) { h <- 1e-5 * max(1, abs(par[j])); a <- b <- par
+        a[j] <- min(par[j] + h, uppr[j]); b[j] <- max(par[j] - h, lowr[j]); (firth_pen_re(a) - firth_pen_re(b)) / (a[j] - b[j]) }, 0)
+      invisible(engine_dev(ptr, to_eng(par))); return(g)
+    }
+    ep <- to_eng(par); engine_dev(ptr, ep)
+    eta <- drop(Xe %*% par[np + seq_len(p)]) + (if (is.null(obj$eng$offset)) 0 else obj$eng$offset)
+    fd <- engine_family_derivs(ptr, eta); W <- -fd[, 3]
+    I <- crossprod(Xe * sqrt(pmax(W, 0)))
+    ch <- tryCatch(chol(I), error = function(e) NULL)
+    if (is.null(ch)) return(if (grad) rep(0, length(par)) else Inf)
+    if (!grad) return(-2 * sum(log(diag(ch))))
+    Ii <- chol2inv(ch); h <- rowSums((Xe %*% Ii) * Xe)
+    g <- numeric(length(par)); g[np + seq_len(p)] <- drop(crossprod(Xe, h * fd[, 4]))
+    g
+  }
+  agq <- obj$nAGQ > 1
+  fn <- function(par) {
+    ep <- to_eng(par)
+    d <- if (agq) agq_dev(ptr, ep, obj$nAGQ, obj$agq_d, obj$agq_gen) else engine_dev(ptr, ep)
+    if (firth && is.finite(d)) d <- d + firth_pen(par)
+    d
+  }
+  gr <- function(par) {
+    if (agq) return(num_grad(fn, par, lower = lowr, upper = uppr))
+    ep <- to_eng(par); g <- engine_grad(ptr, ep)
+    out <- c(if (np) { if (map$identity) g[seq_len(np)] else drop(crossprod(map$jac(par[seq_len(np)]), g[seq_len(map$ntheta)])) },
+             g[map$ntheta + seq_len(p + nx)])
+    if (obj$nore) out <- g[1 + seq_len(p + nx)]
+    if (firth) out <- out + firth_pen(par, TRUE)
+    out
+  }
+  psi0 <- if (!is.null(start$psi)) start$psi else map$start
+  par0 <- c(if (np) psi0, st$beta, st$extra)
+  lowr <- c(if (np) map$lower, rep(-Inf, p + nx)); uppr <- c(if (np) map$upper, rep(Inf, p + nx))
+  sdp <- c(if (np) map$sdpar, rep(FALSE, p + nx)); lsd <- c(if (np) map$logsd, rep(FALSE, p + nx))
+  psc <- c(if (np) sd_probe_scale(obj, map, np), rep(1, p + nx))
+  pm <- obj$pmap
+  if (!is.null(pm) && length(pm) != length(par0)) stop("internal: map length")
+  if (!obj$nore && map$identity && !firth && !agq && is.null(pm)) {
+    o <- fit_engine_par(ptr, par0, lowr, ctrl, psc)
+    o <- list(par = o$par, value = o$deviance, convergence = o$convergence, message = o$message, n_dev = o$n_dev, n_grad = o$n_grad)
+  } else {
+    if (agq) {   # start from the Laplace fit
+      obj2 <- obj; obj2$nAGQ <- 1L
+      o1 <- fit_glmm(obj2, ctrl, st, start); par0 <- o1$par
+    }
+    o <- if (is.null(pm)) opt_lbfgsb(fn, gr, par0, lowr, uppr, ctrl, sdp, lsd, psc) else opt_mapped(fn, gr, par0, lowr, uppr, ctrl, sdp, pm, lsd, psc)
+  }
+  par <- o$par; ep <- to_eng(par)
+  dev <- fn(par); invisible(engine_dev(ptr, ep))
+  # Hessian of the objective over the free parameters (central differences of the gradient)
+  free <- which(!(sdp & par < 1e-6) & !(lsd & par < lowr + 0.5))
+  H <- matrix(0, length(par), length(par))
+  hh <- 1e-4 * pmax(abs(par), 0.1)
+  if (isTRUE(obj$skip_hessian)) free <- integer(0)    # refits that need only the estimates (bootstrap)
+  gr_h <- if (firth && !obj$nore) function(par) { f0 <- firth; firth <<- FALSE; on.exit(firth <<- f0); gr(par) } else gr
+  hess <- function(par) {
+    H <- matrix(0, length(par), length(par)); hh <- 1e-4 * pmax(abs(par), 0.1)
+    for (j in free) {
+      a <- b <- par; a[j] <- min(a[j] + hh[j], uppr[j]); b[j] <- max(b[j] - hh[j], lowr[j])
+      H[, j] <- (gr_h(a) - gr_h(b)) / (a[j] - b[j])
+    }
+    (H + t(H)) / 2
+  }
+  H <- hess(par)
+  # Newton polish: L-BFGS-B stops on a small relative change of the objective, which can leave flat directions
+  # (smoothing parameters next to well-determined fixed effects) short of the optimum
+  if (length(free) && is.null(pm) && !isTRUE(obj$skip_hessian) && !agq && !firth) {
+    for (it in 1:6) {
+      g <- gr(par)[free]; Hf <- H[free, free, drop = FALSE]
+      st <- tryCatch(solve(Hf, g), error = function(e) NULL)
+      if (is.null(st) || !all(is.finite(st)) || sum(g * st) <= 0) break
+      if (abs(sum(g * st)) < 1e-9) break                     # predicted deviance decrease below 5e-10: converged
+      acc <- FALSE
+      for (a in c(1, 0.5, 0.25)) {
+        pn <- par; pn[free] <- pmin(pmax(par[free] - a * st, lowr[free]), uppr[free])
+        dn <- fn(pn)
+        if (is.finite(dn) && dn < dev - 1e-14 * (1 + abs(dev))) { par <- pn; dev <- dn; acc <- TRUE; break }
+      }
+      if (!acc) break
+      H <- hess(par)
+    }
+    ep <- to_eng(par)
+  }
+  Vm <- NULL
+  if (!is.null(pm)) {           # covariance of the full vector from the Hessian in the free parameters
+    free <- setdiff(free, which(is.na(pm)))
+    A <- o$A[free, , drop = FALSE]; keep <- colSums(A) > 0; A <- A[, keep, drop = FALSE]
+    Hr <- crossprod(A, H[free, free, drop = FALSE] %*% A)
+    Vr <- tryCatch(2 * solve(Hr), error = function(e) matrix(NA_real_, ncol(A), ncol(A)))
+    Vm <- matrix(0, length(par), length(par)); Vm[free, free] <- A %*% Vr %*% t(A)
+  }
+  invisible(engine_dev(ptr, ep))
+  # L-BFGS-B can stop with a line-search failure at the optimum itself; the Newton decrement there settles it
+  if (!identical(o$convergence, 0L) && !identical(o$convergence, 0) && length(free) && !isTRUE(obj$skip_hessian)) {
+    g <- gr(par)[free]; st <- tryCatch(solve(H[free, free, drop = FALSE], g), error = function(e) NULL)
+    if (!is.null(st) && all(is.finite(st)) && abs(sum(g * st)) < 1e-6) { o$convergence <- 0L; o$message <- "converged (Newton decrement below 1e-6)" }
+  }
+  list(ptr = ptr, par = par, psi = par[seq_len(np)], beta = par[np + seq_len(p)], extra = par[np + p + seq_len(nx)],
+       epar = ep, deviance = dev, H = H, free = free, np = np, convergence = o$convergence, message = o$message,
+       n_dev = o$n_dev, n_grad = o$n_grad, V = Vm)
+}
+
+num_grad <- function(fn, par, h0 = 1e-5, lower = rep(-Inf, length(par)), upper = rep(Inf, length(par))) {
+  vapply(seq_along(par), function(j) {
+    h <- h0 * max(1, abs(par[j])); a <- b <- par
+    a[j] <- min(par[j] + h, upper[j]); b[j] <- max(par[j] - h, lower[j])
+    (fn(a) - fn(b)) / (a[j] - b[j]) }, 0)
+}
+
+# L-BFGS-B can stop with a variance parameter on its bound at 0: the deviance is symmetric in the
+# sign of that diagonal element, so the gradient there is exactly zero. Probe small positive values
+# and restart when the deviance drops. (C++ optimizer; identity covariance map.)
+# probe values for an SD parameter stuck at zero: fixed values plus values scaled to the term's
+# information per coefficient (a smooth's best SD can lie far below 0.02 relative to sigma)
+sd_probe_scale <- function(obj, map, ntot) {
+  s <- rep(1, ntot)
+  if (obj$nore || is.null(obj$eng$Xt)) return(s)
+  Xt <- obj$eng$Xt; nl <- obj$eng$nlev; np <- diff(map$poff)
+  for (i in seq_along(np)) if (np[i] && i <= length(Xt)) {
+    info <- mean(colSums(Xt[[i]]^2)) / max(1, nl[i])
+    s[map$poff[i] + seq_len(np[i])] <- 1 / sqrt(max(info, 1e-12)) }
+  s
+}
+sd_probes <- function(sc) sort(unique(c(0.02, 0.1, 0.3, sc * c(0.1, 0.3, 1, 3))))
+
+fit_engine_par <- function(ptr, par0, lower, ctrl, pscale = rep(1, length(par0))) {
+  o <- engine_optimize(ptr, par0, lower, ctrl$factr, ctrl$pgtol, as.integer(ctrl$maxit), as.integer(ctrl$m))
+  nd <- o$n_dev; ng <- o$n_grad
+  for (r in 1:5) {
+    at0 <- which(is.finite(lower) & lower == 0 & o$par <= 1e-8)
+    if (!length(at0)) break
+    best <- NULL; bestd <- o$deviance
+    for (j in at0) for (s in sd_probes(pscale[j])) { p <- o$par; p[j] <- s; dv <- engine_dev(ptr, p); nd <- nd + 1
+      if (is.finite(dv) && dv < bestd - 1e-7 * (1 + abs(bestd))) { bestd <- dv; best <- p } }
+    if (is.null(best)) break
+    o <- engine_optimize(ptr, best, lower, ctrl$factr, ctrl$pgtol, as.integer(ctrl$maxit), as.integer(ctrl$m))
+    nd <- nd + o$n_dev; ng <- ng + o$n_grad
+  }
+  invisible(engine_dev(ptr, o$par)); o$n_dev <- nd; o$n_grad <- ng
+  o
+}
+
+# Gauss-Hermite nodes and weights for a standard normal weight (Golub-Welsch)
+gh_normal <- function(k) {
+  if (k == 1) return(list(z = 0, w = 1))
+  b <- sqrt(seq_len(k - 1)); J <- matrix(0, k, k); J[cbind(1:(k - 1), 2:k)] <- b; J[cbind(2:k, 1:(k - 1))] <- b
+  e <- eigen(J, symmetric = TRUE)
+  o <- order(e$values); list(z = e$values[o], w = (e$vectors[1, o])^2)
+}
+agq_dev <- function(ptr, par, nAGQ, d = 1L, gen = FALSE) {
+  gh <- gh_normal(nAGQ)
+  if (!gen) return(engine_agq_dev_c(ptr, par, gh$z, gh$w))
+  g <- as.matrix(expand.grid(rep(list(seq_len(nAGQ)), d)))
+  Zn <- t(matrix(gh$z[g], nrow(g), d)); wk <- apply(matrix(gh$w[g], nrow(g), d), 1, prod)
+  keep <- wk > 1e-14 * max(wk)                      # negligible tensor-grid corners
+  engine_agq_dev_gen(ptr, par, Zn[, keep, drop = FALSE], wk[keep])
+}
+
+# y ~ . : the dot stands for every column of data not used elsewhere in the formula's response, random-effects
+# terms, strata() / cluster() or smooth terms
+expand_dot <- function(formula, data) {
+  if (length(formula) < 3 || !("." %in% all.names(formula[[3]])) || !is.data.frame(data)) return(formula)
+  rhs_parts <- function(e) if (is.call(e) && identical(e[[1]], as.name("+")) && length(e) == 3) c(rhs_parts(e[[2]]), list(e[[3]])) else list(e)
+  parts <- rhs_parts(formula[[3]])
+  special <- vapply(parts, function(e) is.call(e) && (is_re_term(e) || is_smooth_term(e) ||
+                    deparse(e[[1]]) %in% c("strata", "cluster", "survival::strata", "survival::cluster", "(")), NA)
+  excl <- unique(c(all.vars(formula[[2]]), unlist(lapply(parts[special], all.vars))))
+  vars <- setdiff(names(data), excl)
+  if (!length(vars)) stop("the '.' in the formula matches no columns of data")
+  dot <- str2lang(paste(sprintf("`%s`", vars), collapse = " + "))
+  sub_dot <- function(e) { if (identical(e, as.name("."))) return(dot); if (is.call(e)) for (i in seq_along(e)[-1]) if (!is.null(e[[i]])) e[[i]] <- sub_dot(e[[i]]); e }
+  formula[[3]] <- sub_dot(formula[[3]])
+  formula
+}

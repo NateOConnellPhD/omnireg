@@ -1,0 +1,52 @@
+Package: omnireg
+Type: Package
+Title: One Package for Regression with or Without Random Effects: Likelihood, GEE, Survival, Causal and Bayesian Fits
+Version: 0.9.0
+Authors@R: person("Nathaniel", "O'Connell", role = c("aut", "cre"), email = "noconnell@wakehealth.edu")
+Description: One package for likelihood-based regression with or without random
+    effects: linear (REML/ML), generalized linear (binomial with logit/probit/cloglog, Poisson,
+    negative binomial, Gamma, beta), ordinal (cumulative with nominal and scale effects,
+    continuation-ratio, adjacent-category) and multinomial models, by Laplace or adaptive
+    Gauss-Hermite quadrature. Cox proportional hazards (strata, counting-process data, frailties as
+    random effects), Fine-Gray competing risks, accelerated failure time and Tobit models with
+    right, left and interval censoring. Quantile regression, nonlinear mixed models
+    (Lindstrom-Bates) and MMRM-style residual covariance structures with Kenward-Roger df.
+    Generalized additive models with mgcv smooths (s, te, ti, t2) as penalized random effects.
+    Structured random-effects covariances, nlme-style residual correlation and variance functions,
+    zero-inflation and dispersion submodels, prior weights and offsets, Firth's penalty. Inference
+    with Satterthwaite, Kenward-Roger, between-within or asymptotic df, cluster-robust covariance
+    (CR0, CR1, CR2 with Bell-McCaffrey df), profile and bootstrap intervals; Type I, II and III
+    tests; marginal means, slopes, simple effects and interaction contrasts with multiplicity
+    adjustment; average marginal effects (g-computation), delta-method hypotheses, equivalence
+    tests, Johnson-Neyman intervals, effect sizes, multiple-imputation pooling and simulation
+    power. Diagnostics: simulation (quantile) residuals and tests, influence, collinearity,
+    prediction performance with bootstrap optimism. ggplot2 graphics; publication tables in HTML,
+    LaTeX, markdown and Word; broom-style tidiers. Generalized estimating equations with robust and
+    bias-corrected covariances and QIC. Bayesian fits of the same models by the No-U-Turn sampler,
+    including Cox, multinomial, quantile and nonlinear models. Conditional logistic regression,
+    interval-censored Cox, Royston-Parmar and piecewise-exponential survival models, restricted mean
+    survival time, cumulative incidence with Gray's test, standardized survival and RMST
+    contrasts, time-dependent AUC and Brier scores. Robust (M and MM) linear and generalized linear
+    regression, design-based (survey) inference, linear quantile mixed models, joint
+    longitudinal-survival models, multi-response mixed models, inverse probability weighting,
+    augmented IPW, E-values and causal mediation (natural direct and indirect effects).
+    Penalized regression (lasso, elastic net, ridge, MCP, SCAD, group lasso, group MCP and SCAD,
+    sparse group lasso, adaptive lasso) for gaussian, binomial, Poisson and other GLM families,
+    multinomial, several gaussian responses and Cox models, by coordinate descent with strong
+    rules, with the penalty chosen by O'Connell's procedure (averaged repeated cross-validation,
+    the sqrt((K - 1) / K) correction and a certified number of partitions) or by
+    cross-validation.
+    The engine forms cross-products in one pass over the data, factors with a sparse or block
+    Cholesky, and optimizes with exact analytic gradients from a selected inverse.
+License: GPL (>= 2)
+URL: https://github.com/NateOConnellPhD/omnireg, https://nateoconnellphd.github.io/omnireg/
+BugReports: https://github.com/NateOConnellPhD/omnireg/issues
+Encoding: UTF-8
+Imports: Rcpp, reformulas, nlme, stats, utils, splines, grid, grDevices, methods, parallel, mgcv, ggplot2, Matrix, survival, mvtnorm
+LinkingTo: Rcpp, RcppEigen
+Suggests: coxme, cmprsk, kableExtra, htmltools, officer, xml2, generics, broom, broom.mixed, tibble, lme4, lmerTest, pbkrtest, emmeans,
+    glmmTMB, ordinal, gamm4, brglm2, betareg, future, future.apply, geepack, gee, GLMMadaptive, logistf, MASS,
+    mmrm, quantreg, DHARMa, car, rms, loo, AER, VGAM, nnet, marginaleffects, effectsize, mice, pROC, sandwich, gsl, WeightIt, cobalt,
+    mediation, flexsurv, icenReg, riskRegression, robustbase, survey, glmnet, ncvreg, grpreg, knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.0
