@@ -127,10 +127,12 @@ rp_survival <- function(fit, eta, X0, times, what = c("survival", "hazard", "cum
 #' @export
 pw_exp <- function(cuts) structure(list(family = "pwexp", link = "log", cuts = sort(cuts)), class = "family")
 
-fit_pwexp <- function(formula, data, family, cl, env, ...) {
+fit_pwexp <- function(formula, data, family, cl, env, w_subj = NULL, o_subj = NULL, ...) {
   lhs <- formula[[2]]
   sv <- eval(lhs, data, env); if (!inherits(sv, "Surv")) stop("pw_exp(): the response must be Surv(time, status) or Surv(start, stop, status)")
   d <- data; nr <- nrow(d)
+  if (!is.null(w_subj)) { if (length(w_subj) != nr) stop("weights must have one value per row of data"); d$.pw_w <- as.numeric(w_subj) }
+  if (!is.null(o_subj)) { if (length(o_subj) != nr) stop("offset must have one value per row of data"); d$.pw_o <- as.numeric(o_subj) }
   if (ncol(sv) == 2) { d$.t0 <- 0; d$.t1 <- sv[, 1] } else { d$.t0 <- sv[, 1]; d$.t1 <- sv[, 2] }
   d$.ev <- sv[, ncol(sv)]; d$.row <- seq_len(nr)
   cuts <- family$cuts; brk <- c(0, cuts, Inf)
@@ -145,8 +147,9 @@ fit_pwexp <- function(formula, data, family, cl, env, ...) {
   ex$.interval <- factor(labs[kk], levels = labs)
   ex <- ex[ex$.exposure > 0, , drop = FALSE]
   f2 <- formula; f2[[2]] <- as.name(".event")
-  f2 <- stats::update(f2, . ~ 0 + .interval + . + offset(log(.exposure)))
-  fit <- reg(f2, ex, family = stats::poisson(), ...)
+  f2 <- if (is.null(o_subj)) stats::update(f2, . ~ 0 + .interval + . + offset(log(.exposure)))
+        else stats::update(f2, . ~ 0 + .interval + . + offset(log(.exposure)) + offset(.pw_o))
+  fit <- reg(f2, ex, family = stats::poisson(), weights = if (is.null(w_subj)) NULL else .pw_w, ...)
   fit$pwexp <- list(cuts = cuts, intervals = labs, formula = formula, nsubjects = nr)
   fit$call <- cl
   fit

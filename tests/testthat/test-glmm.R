@@ -26,5 +26,9 @@ test_that("GLMM fits reach at least glmer's Laplace log-likelihood with matching
     mm <- reg(cs[[1]], d, family = cs[[2]])
     expect_gt(mm$logLik - as.numeric(logLik(g4)), -1e-6)
     expect_equal(unname(mm$beta), unname(lme4::fixef(g4)), tolerance = 5e-3)
+    # the same Laplace deviance at the same parameters, both ways
+    p4 <- unname(c(lme4::getME(g4, "theta"), lme4::fixef(g4)))
+    expect_equal(glmer_dev_at(cs[[1]], d, cs[[2]], unname(c(mm$theta, mm$beta))), -2 * mm$logLik, tolerance = 1e-9)
+    expect_equal(omnireg:::engine_dev(devfun(cs[[1]], d, family = cs[[2]], REML = FALSE)$ptr, p4), glmer_dev_at(cs[[1]], d, cs[[2]], p4), tolerance = 1e-9)
   }
 })

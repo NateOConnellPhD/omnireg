@@ -68,13 +68,15 @@ svy_vcov <- function(fit, des, keep) {
   V
 }
 
-fit_survey <- function(formula, data, family, spec, cl, env, ...) {
+fit_survey <- function(formula, data, family, spec, cl, env, offset = NULL, ...) {
   if (!inherits(spec, "svy_spec")) stop("design must come from svy_design()")
   data <- as.data.frame(data)
   des <- svy_build(spec, data)
   dom <- if (is.null(spec$subset)) rep(TRUE, nrow(data)) else { z <- eval(spec$subset, data, env); z & !is.na(z) }
   d2 <- data; d2$.svy_w <- des$weights
-  fit <- do.call(reg, c(list(formula = formula, data = d2[dom, , drop = FALSE], family = family, weights = quote(.svy_w)), list(...)))
+  if (!is.null(offset)) { if (length(offset) != nrow(data)) stop("offset must have one value per row of data"); d2$.svy_o <- as.numeric(offset) }
+  fit <- do.call(reg, c(list(formula = formula, data = d2[dom, , drop = FALSE], family = family, weights = quote(.svy_w)),
+                        if (!is.null(offset)) list(offset = quote(.svy_o)), list(...)))
   if (!fit$type %in% c("lm", "glm")) stop("survey designs: linear and generalized linear models without random effects")
   # the domain's rows inside the full design, then the rows the model used
   rows <- fit$frame$rows; if (is.logical(rows)) rows <- which(rows); if (is.character(rows)) rows <- match(rows, rownames(d2[dom, , drop = FALSE]))

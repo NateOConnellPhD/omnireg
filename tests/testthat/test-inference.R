@@ -8,6 +8,11 @@ test_that("Satterthwaite and Kenward-Roger match lmerTest / pbkrtest; Type III i
   r <- lmerTest::lmer(y ~ cond * grp + x + (1 | subj) + (1 | subj:cond), d)
   a1 <- anova(f); a2 <- anova(r)
   expect_lte(mm_crit <- f$deviance, lme4::REMLcrit(r) + 1e-6)   # estimates at least as good as lmer's; df then agree closely
+  # the same REML criterion at the same parameters (lme4 orders the terms by their number of levels: subj:cond first)
+  df4 <- lme4::lmer(y ~ cond * grp + x + (1 | subj) + (1 | subj:cond), d, devFunOnly = TRUE)
+  expect_equal(df4(rev(unname(f$theta))), f$deviance, tolerance = 1e-10)
+  expect_equal(omnireg:::engine_dev(devfun(y ~ cond * grp + x + (1 | subj) + (1 | subj:cond), d)$ptr, rev(unname(lme4::getME(r, "theta")))),
+               lme4::REMLcrit(r), tolerance = 1e-10)
   expect_equal(a1$DenDF, unname(a2$DenDF), tolerance = 2e-3); expect_equal(a1$F, unname(a2$`F value`), tolerance = 1e-4)
   k1 <- anova(f, ddf = "KR"); k2 <- anova(r, ddf = "Kenward-Roger")
   expect_equal(k1$DenDF, unname(k2$DenDF), tolerance = 1e-4); expect_equal(k1$F, unname(k2$`F value`), tolerance = 1e-4)

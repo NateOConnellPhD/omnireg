@@ -15,6 +15,7 @@ test_that("multinomial and adjacent-category models match nnet, VGAM and glmer",
   f2 <- reg(y2 ~ x + (1 | g), d, family = omnireg::multinomial())
   g2 <- lme4::glmer(y2 ~ x + (1 | g), d, family = binomial, control = lme4::glmerControl(optimizer = "bobyqa"))
   expect_gte(f2$logLik, as.numeric(logLik(g2)) - 1e-6)
+  expect_equal(glmer_dev_at(y2 ~ x + (1 | g), d, binomial, unname(c(sqrt(f2$varcor$g[1, 1]), f2$beta))), -2 * f2$logLik, tolerance = 1e-9)
   expect_equal(unname(f2$beta), unname(lme4::fixef(g2)), tolerance = 1e-3)
   skip_if_not_installed("VGAM")
   d$yo <- factor(d$y, ordered = TRUE)

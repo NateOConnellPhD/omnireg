@@ -66,7 +66,9 @@ Reference pages and articles: <https://nateoconnellphd.github.io/omnireg/>. Bugs
 
 ## Models
 
-`reg(formula, data, family, ...)` fits all of them.
+`reg(formula, data, family, ...)` fits all of them. Every argument given to `reg()` acts on the fit: one the chosen kind of
+model cannot use (a `correlation` with GEE, `REML` with a Cox model, `prior` without `method = "bayes"`) is an error,
+not silently dropped; arguments at their default values and settings of the computation (`start`, `control`) are accepted.
 
 | | |
 |---|---|
@@ -436,23 +438,23 @@ simulation-based calibration, which was run separately.
 | cross-validation curves, exact right slopes, O'Connell's procedure | cvlambda (same partitions); strict-threshold fits | curves 1e-12, slopes 1e-10 at strict thresholds; slopes at the default threshold equal the strict ones to 1e-7 (GLMs; the squared-error lasso where its paths are followed); same penalty (1e-10; one mesh step where the averaged curve is flat to 1e-8), status, certification and sampling law |
 | status knots of the path (lasso, elastic net; gaussian, binomial with logit/probit/cloglog links, Poisson; weights, offsets, unpenalized terms) | bisection between strict fits; an exact active-set solve of the optimality conditions | same knots; locations within the bisection's accuracy (1e-8; where p > n the bisection is off by up to 4e-6 and the followed knots are the ones the exact solve confirms) |
 | cross-validation curves (gaussian, binomial, Cox) | refitting each fold; cv.glmnet | 1e-9; Cox and binomial cv.glmnet within 0.2% |
-| LMM REML/ML, nested, crossed, slopes, `\|\|` | lme4 | deviance within 1e-5, never worse |
+| LMM REML/ML, nested, crossed, slopes, `\|\|` | lme4 | deviance within 1e-5, never worse; at the same parameters (lme4's deviance function at omnireg's estimates, and the reverse) 1e-10 |
 | prior weights | lme4 | logLik 1e-9 |
 | `diag()`, `cs()`, `ar1()` | lme4, glmmTMB | logLik 1e-8 |
 | `homcs()` | lme4 `(1\|s) + (1\|s:f)` | 1e-9 (glmmTMB stops at the ρ = -1/3 boundary on this data) |
-| binomial logit, Poisson, offsets | glmer | logLik equal or higher (glmer stops early by up to 0.24) |
+| binomial logit, Poisson, offsets | glmer | logLik equal or higher (glmer stops early by up to 0.24); at the same parameters the Laplace deviances agree to 1e-9 with glmer's inner tolerance tightened (at its default, 1e-7, glmer's own deviance at a point sits up to 1e-3 above the converged value, which an exact per-group Laplace calculation confirms) |
 | probit, cloglog, NB2, Gamma, beta | glmmTMB | logLik 1e-9; dispersion parameters to 4 digits |
 | cumulative logit/probit (mixed, AGQ, no RE) | ordinal::clmm / clm | 1e-10 (AGQ, no RE), 3e-6 (Laplace) |
-| continuation ratio | glmer on the expanded data | logLik higher by 1e-4 |
+| continuation ratio | glmer on the expanded data | logLik higher by 1e-4; the same deviance at the same parameters 1e-9 |
 | AGQ | exact numerical integration | 1e-7 |
 | NB and beta GLMs | MASS::glm.nb, betareg | 1e-12 |
 | Firth | brglm2 | estimates and SEs 1e-6 |
 | s() smooths | gamm4 | REML logLik 3e-11 |
 | Poisson GAM with `REML = TRUE` | mgcv `gam(method = "REML")` | REML criterion equal to the printed digits, fitted values 2e-5, prediction SEs (mgcv's Vp) 2e-6 |
-| `te()`, `ti()`, `t2()` (gaussian and Poisson), with and without random effects | mgcv `gam(method = "REML")` | REML criterion equal or better (to 1e-5 where the optimum is interior); fitted values 1e-6, prediction SEs 1e-4 |
-| nested smooths `s(x) + te(x, z)` (side constraints) | mgcv | REML criterion within 0.01 or better; edf and tests of the non-nested terms 1e-3 |
+| `te()`, `ti()`, `t2()` (gaussian and Poisson), with and without random effects | mgcv `gam(method = "REML")` | REML criterion equal or better (to 1e-5 where the optimum is interior), and equal at the same smoothing parameters (1e-10); fitted values 1e-6, prediction SEs 1e-4 |
+| nested smooths `s(x) + te(x, z)` (side constraints) | mgcv | REML criterion within 0.01 or better; at the same smoothing parameters the criteria agree to 1e-10 in one test model and to 2e-6 (fitted values 1e-5) in one with a near-zero `te()` penalty; edf and tests of the non-nested terms 1e-3 |
 | smooth tables: edf, Ref.df, F / chi-square, p | mgcv `summary.gam` | edf and Ref.df 1e-4, statistics 1e-3, p-values 1e-5 (away from smoothing-parameter boundaries) |
-| `select = TRUE` | mgcv `select = TRUE` | REML criterion equal or better, fitted values 1e-4, p-values of interior terms 1e-4 |
+| `select = TRUE` | mgcv `select = TRUE` | REML criterion equal or better, and equal at the same smoothing parameters (1e-10); fitted values 1e-4, p-values of interior terms 1e-4 |
 | smooth partial effects and SEs on a grid; first derivatives | mgcv `predict(type = "terms")`; finite differences of it | 1e-5 |
 | smoothing-parameter-corrected covariance | mgcv `vcov(unconditional = TRUE)` through prediction SEs | gaussian 1e-6, Poisson 2e-4 |
 | concurvity (worst, estimate) | mgcv `concurvity` | 1e-6 |
@@ -519,7 +521,7 @@ simulation-based calibration, which was run separately.
 | proportional-hazards test | `cox.zph` | 1e-13 |
 | Cox survival curves and their SEs | `survfit.coxph` | to machine precision |
 | Cox with a random intercept; nested random intercepts | coxme | integrated log-likelihood 5e-7 |
-| Cox with a random slope | coxme | omnireg reaches a higher integrated likelihood (coxme stops early); at coxme's estimates the likelihoods agree |
+| Cox with a random slope | coxme | omnireg reaches a higher integrated likelihood (coxme stops early); an independent Laplace evaluation of the integrated partial likelihood reproduces both packages at their own estimates (1e-10) |
 | Fine-Gray | `coxph` on survival's `finegray` data; cmprsk `crr` | 1e-14; coefficients 3e-4, SEs 0.6% (crr's own convergence and tie handling) |
 | AFT: Weibull, exponential, lognormal, log-logistic; interval censoring | survival `survreg` | 1e-8; 1e-13 |
 | Tobit | AER `tobit` | 3e-12 |
@@ -528,7 +530,7 @@ simulation-based calibration, which was run separately.
 | `corSymm` (with `varIdent`), `corARMA`, `varComb`, `corExp` / `corGaus` with nugget | nlme `gls` | 1e-9 |
 | `varConstPower`, `corRatio`, `corLin`, `corSpher` with nugget | nlme `gls` | omnireg finds a higher optimum (for `corSpher`, on macOS arm64; elsewhere they are equal); the likelihoods agree at the same parameters (1e-8) |
 | multinomial logit | nnet `multinom` | log-likelihood to machine precision, SEs 6e-11 |
-| multinomial with a random intercept (two categories) | glmer | 3e-5 (omnireg higher) |
+| multinomial with a random intercept (two categories) | glmer | 3e-5 (omnireg higher); the same deviance at the same parameters 1e-9 |
 | adjacent-category logit, parallel and non-parallel | VGAM `vglm(acat)` | 1e-13 |
 | cumulative logit with nominal and scale effects | ordinal `clm` | to machine precision |
 | quantile regression: coefficients, objective, iid / nid / ker SEs, weights | quantreg `rq` | to machine precision |

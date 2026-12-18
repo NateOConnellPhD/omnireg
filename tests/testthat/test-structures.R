@@ -41,8 +41,10 @@ test_that("prior weights and offsets match lme4", {
   p <- reg(incidence ~ period + offset(log(size)) + (1 | herd), cbpp, family = poisson)
   q <- lme4::glmer(incidence ~ period + offset(log(size)) + (1 | herd), cbpp, family = poisson)
   expect_gt(p$logLik - as.numeric(logLik(q)), -1e-5)
+  expect_equal(glmer_dev_at(incidence ~ period + offset(log(size)) + (1 | herd), cbpp, poisson, unname(c(p$theta, p$beta))), -2 * p$logLik, tolerance = 1e-9)
   cbpp$prop <- cbpp$incidence / cbpp$size
   b <- reg(prop ~ period + (1 | herd), cbpp, family = binomial, weights = size)
   bb <- lme4::glmer(prop ~ period + (1 | herd), cbpp, family = binomial, weights = size)
   expect_gt(b$logLik - as.numeric(logLik(bb)), -1e-5)
+  expect_equal(glmer_dev_at(prop ~ period + (1 | herd), cbpp, binomial, unname(c(b$theta, b$beta)), weights = cbpp$size), -2 * b$logLik, tolerance = 1e-9)
 })

@@ -151,3 +151,8 @@ with large variance components. Every method then works on the fit as usual.}
 `reg()` fits linear, generalized linear, ordinal, beta and zero-inflated models, with or
 without random effects, by (RE)ML or Laplace/adaptive Gauss-Hermite quadrature.
 }
+\details{
+Every argument that is given acts on the fit: an argument the chosen kind of model cannot use is an
+error rather than silently ignored. Arguments at their defaults, and `start`, `control` and
+`factorization`, are always accepted.
+}

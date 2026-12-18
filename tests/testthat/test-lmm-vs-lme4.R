@@ -11,6 +11,11 @@ test_that("REML and ML fits match lme4 (nested, slopes, crossed, 3-level)", {
     mm <- reg(f, d, REML = reml)
     crit4 <- if (reml) lme4::REMLcrit(m4) else deviance(m4)
     expect_lt(mm$deviance - crit4, 1e-5)                                   # never meaningfully worse than lme4
+    # the same objective: lme4's at our estimates, ours at lme4's (`||`: lme4 omits the zero covariance)
+    th4 <- unname(lme4::getME(m4, "theta")); thm <- unname(mm$theta); dg <- length(th4) < length(thm)
+    df4 <- suppressMessages(lme4::lmer(f, d, REML = reml, devFunOnly = TRUE))
+    expect_equal(df4(if (dg) thm[c(1, 3)] else thm), mm$deviance, tolerance = 1e-10)
+    expect_equal(omnireg:::engine_dev(devfun(f, d, REML = reml)$ptr, if (dg) c(th4[1], 0, th4[2]) else th4), crit4, tolerance = 1e-10)
     expect_equal(unname(mm$beta), unname(lme4::fixef(m4)), tolerance = 1e-4)
     expect_equal(mm$sigma, sigma(m4), tolerance = 1e-4)
   }

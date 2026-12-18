@@ -10,6 +10,10 @@
 #' `reg()` fits linear, generalized linear, ordinal, beta and zero-inflated models, with or
 #' without random effects, by (RE)ML or Laplace/adaptive Gauss-Hermite quadrature.
 #'
+#' Every argument that is given acts on the fit: an argument the chosen kind of model cannot use is an
+#' error rather than silently ignored. Arguments at their defaults, and `start`, `control` and
+#' `factorization`, are always accepted.
+#'
 #' @param formula lme4-style formula. Random-effects terms: (1 | g), (1 + x | g), (x || g), nested
 #'   (1 | a/b) and crossed terms. Covariance structures wrap a term: diag(), homdiag(), cs(), homcs(),
 #'   ar1(), hetar1(), toep(), homtoep(), propto(term, K); us() is the default. Penalized smooths:
@@ -86,9 +90,19 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
                prior = NULL, chains = 4, iter = 2000, warmup = floor(iter / 2), adapt_delta = 0.8, max_treedepth = 10, seed = NULL,
                factorization = c("auto", "sparse", "block"), map = NULL, select = FALSE, discrete = FALSE, pql = FALSE, design = NULL) {
   cl <- match.call()
-  if (!is.null(design)) return(fit_survey(formula, data, family, design, cl, parent.frame(), REML = REML, contrasts = contrasts, control = control))
+  method <- match.arg(method)
+  # every argument that is given must act on the fit: a branch that cannot use one stops rather than ignore it
+  data0 <- if (missing(data)) NULL else data; env0 <- parent.frame()
+  only <- function(uses, what) reg_check_args(cl, data0, env0, uses, what, method)
+  if (!is.null(design)) {
+    if (method == "bayes") stop("method = \"bayes\" is not available with survey designs")
+    if (!is.null(substitute(weights))) stop("survey designs take their sampling weights from svy_design(weights = ); remove weights")
+    only(c("design", "offset", "REML", "contrasts"), "survey designs")
+    return(fit_survey(formula, data, family, design, cl, parent.frame(), offset = eval(substitute(offset), data, parent.frame()),
+                      REML = REML, contrasts = contrasts, control = control, start = start))
+  }
   formula <- expand_dot(formula, data)
-  method <- match.arg(method); factorization <- match.arg(factorization)
+  factorization <- match.arg(factorization)
   if (method == "bayes") {
     REML <- NULL                                       # the sampler targets the likelihood; REML plays no part
   }
@@ -103,6 +117,7 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   if (inherits(penalty, "reg_penalty")) {
     if (method == "bayes") stop("penalized fits are not sampled; for shrinkage priors use method = \"bayes\" with reg_prior()")
     if (!is.null(id_val)) stop("penalized fits do not combine with GEE")
+    only(c("penalty", "tune", "weights", "offset", "contrasts", "method"), "penalized fits")
     return(fit_penalized(formula, data, family, penalty, tune, w_val, o_val, contrasts, cl, parent.frame()))
   }
   fam_cox <- (is.list(family) && identical(family$family, "cox")) || (is.function(family) && identical(family, cox)) ||
@@ -114,42 +129,50 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   }
   if (is.list(family) && isTRUE(family$family %in% c("multinomial", "acat")) || (is.function(family) && (identical(family, multinomial) || identical(family, acat)))) {
     if (is.function(family)) family <- family()
+    only(c("weights", "offset", "cov", "contrasts", "method"), "multinomial and adjacent-category models")
     f0 <- fit_categorical(formula, data, family, w_val, o_val, cov, control, contrasts, cl, parent.frame(), start = start)
     if (method == "bayes") return(reg_bayes(f0, if (is.null(prior)) reg_prior() else prior, chains, iter, warmup, adapt_delta, max_treedepth, seed))
     return(f0)
   }
   if (is.list(family) && identical(family$family, "clogit") || (is.function(family) && identical(family, clogistic))) {
     if (method == "bayes") stop("method = 'bayes' is not available for conditional logistic regression")
+    only(c("weights", "offset", "cov", "contrasts", "method"), "conditional logistic regression")
     if (is.function(family)) family <- family()
     return(fit_clogit(formula, data, family, w_val, o_val, cov, control, contrasts, cl, parent.frame(), start = start))
   }
   if (is.list(family) && identical(family$family, "ic_cox") || (is.function(family) && identical(family, ic_cox))) {
     if (method == "bayes") stop("method = 'bayes' is not available for interval-censored Cox models")
+    only(c("weights", "offset", "contrasts", "method"), "interval-censored Cox models")
     if (is.function(family)) family <- family()
     return(fit_iccox(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (is.list(family) && identical(family$family, "robust") || (is.function(family) && identical(family, robust))) {
     if (method == "bayes") stop("method = 'bayes' is not available for robust regression")
+    only(c("weights", "offset", "contrasts", "method"), "robust regression")
     if (is.function(family)) family <- family()
     return(fit_robust(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (is.list(family) && identical(family$family, "rp")) {
     if (method == "bayes") stop("method = 'bayes' is not available for flexible parametric survival models")
+    only(c("weights", "offset", "contrasts", "method"), "flexible parametric survival models")
     return(fit_rp(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (is.list(family) && identical(family$family, "pwexp")) {
+    # weights and offsets are per subject: they are expanded with the rows; the other arguments pass to the Poisson fit
     args <- as.list(cl)[-1]; nm <- names(args); if (is.null(nm)) nm <- rep("", length(args))
-    args <- args[nzchar(nm) & !nm %in% c("formula", "data", "family")]
+    args <- args[nzchar(nm) & !nm %in% c("formula", "data", "family", "weights", "offset")]
     args <- lapply(args, eval, parent.frame())
-    return(do.call(fit_pwexp, c(list(formula, data, family, cl, parent.frame()), args), quote = TRUE))
+    return(do.call(fit_pwexp, c(list(formula, data, family, cl, parent.frame(), w_subj = w_val, o_subj = o_val), args), quote = TRUE))
   }
   if (is.list(family) && identical(family$family, "quantile")) {
+    only(c("weights", "offset", "contrasts", "method"), "quantile regression")
     f0 <- fit_rq(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame())
     if (method == "bayes") return(reg_bayes(f0, if (is.null(prior)) reg_prior() else prior, chains, iter, warmup, adapt_delta, max_treedepth, seed))
     return(f0)
   }
   if (is.list(family) && identical(family$family, "cumulative") && (!is.null(family$nominal) || !is.null(family$scale))) {
     if (method == "bayes") stop("method = 'bayes' is not available with nominal or scale effects")
+    only(c("weights", "offset", "contrasts", "method"), "ordinal models with nominal or scale effects")
     return(fit_clm_ext(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (fam_cox) {
@@ -157,16 +180,21 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
     if (is.function(family)) family <- family()
     if (missing(family)) family <- cox()
     if (!is.null(map)) stop("map is not available for Cox models yet")
+    only(c("weights", "offset", "cov", "contrasts", "method"), "Cox models")
     f0 <- fit_cox(formula, data, family, w_val, o_val, cov, control, contrasts, cl, parent.frame(), start = start)
     if (method == "bayes") return(reg_bayes(f0, if (is.null(prior)) reg_prior() else prior, chains, iter, warmup, adapt_delta, max_treedepth, seed))
     return(f0)
   }
   if (!is.null(id_val)) {
     if (method == "bayes") stop("method = 'bayes' fits the likelihood model; GEE has no likelihood to sample")
+    only(c("id", "waves", "corstr", "Mv", "R", "scale.fix", "scale.value", "weights", "offset", "contrasts", "method"), "GEE")
     wv_val <- eval(substitute(waves), data, parent.frame())
     return(fit_gee(formula, data, family, w_val, o_val, id_val, wv_val, corstr, Mv, R, scale.fix, scale.value, control, contrasts,
                    cl, parent.frame()))
   }
+  only(setdiff(names(formals(reg)), c("waves", "corstr", "Mv", "R", "scale.fix", "scale.value", "tune", "design",
+                                      "prior", "chains", "iter", "warmup", "adapt_delta", "max_treedepth", "seed")),
+       "models without a GEE id, penalty or survey design")
   fit0 <- fit_model(formula, data, family, REML, w_val, o_val, correlation, cov, match.arg(penalty), nAGQ, contrasts,
          control, factorization, start, cl, parent.frame(), ziformula = ziformula, dispformula = dispformula, pmap = map, select = select, discrete = discrete,
          pql = pql)
@@ -977,4 +1005,34 @@ expand_dot <- function(formula, data) {
   sub_dot <- function(e) { if (identical(e, as.name("."))) return(dot); if (is.call(e)) for (i in seq_along(e)[-1]) if (!is.null(e[[i]])) e[[i]] <- sub_dot(e[[i]]); e }
   formula[[3]] <- sub_dot(formula[[3]])
   formula
+}
+
+# Arguments given to reg() that the chosen kind of model does not use: an error, so that nothing the call asks
+# for is silently dropped. How the fit is computed (start, control, factorization) is never an error; the
+# sampler's settings count only with method = "bayes"; an argument given at its default value is no request.
+reg_check_args <- function(cl, data, env, uses, what, method) {
+  bayes <- c("prior", "chains", "iter", "warmup", "adapt_delta", "max_treedepth", "seed")
+  given <- names(cl)[-1]; given <- given[nzchar(given)]
+  skip <- c("formula", "data", "family", "start", "control", "factorization", uses,
+            if (method == "bayes" && "method" %in% uses) bayes)
+  fm <- formals(reg)
+  bad <- Filter(function(a) !arg_is_default(cl[[a]], fm[[a]], data, env), setdiff(given, skip))
+  if (!length(bad)) return(invisible())
+  hint <- if (method != "bayes" && any(bad %in% bayes)) " (the sampler's settings apply with method = \"bayes\")" else ""
+  stop(what, ": ", paste0("`", bad, "`", collapse = ", "), if (length(bad) == 1) " has" else " have",
+       " no effect here and would be ignored", hint, "; remove ", if (length(bad) == 1) "it" else "them", call. = FALSE)
+}
+
+arg_is_default <- function(expr, def, data, env) {
+  v <- tryCatch(eval(expr, data, env), error = function(e) e)
+  if (inherits(v, "error")) return(FALSE)
+  if (is.null(def)) return(is.null(v))
+  if (is.call(def)) {
+    h <- as.character(def[[1]])
+    if (h == "c") return(identical(v, eval(def)[1]))
+    if (h == "~") return(inherits(v, "formula") && identical(deparse(v), deparse(def)))
+    if (h == "list") return(is.list(v) && !length(v))
+    return(FALSE)
+  }
+  is.atomic(def) && is.atomic(v) && length(v) == length(def) && isTRUE(all.equal(as.vector(v), as.vector(def), check.attributes = FALSE))
 }

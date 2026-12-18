@@ -45,6 +45,29 @@ test_that("mixed Cox models match coxme", {
   f2 <- reg(Surv(y, uncens) ~ trt + (1 + trt | center), eortc)
   g2 <- coxme::coxme(Surv(y, uncens) ~ trt + (1 + trt | center), eortc, control = coxme::coxme.control(sparse = c(1000, .02)))
   expect_gte(f2$logLik, unname(g2$loglik["Integrated"]) - 1e-6)
+  # the same objective: an independent Laplace evaluation of the integrated partial likelihood at a given
+  # covariance (joint mode of the penalized partial likelihood by Newton, derivatives from coxph at fixed
+  # coefficients) reproduces both packages at their own estimates, so omnireg's higher optimum is a better optimum
+  lap <- function(S) {
+    cen <- factor(eortc$center); J <- nlevels(cen); Zi <- stats::model.matrix(~ 0 + cen)
+    X <- cbind(eortc$trt, Zi, Zi * eortc$trt); k <- ncol(X)
+    # the partial likelihood ignores a common shift of the intercepts, and the slopes sum to the treatment column:
+    # reduced coordinates trt + s_J, i_j - i_J and s_j - s_J (j < J)
+    A <- diag(k); A[1, 1 + 2 * J] <- 1; A[2:J, 1 + J] <- -1; A[(J + 2):(2 * J), 1 + 2 * J] <- -1
+    A <- A[-c(1 + J, 1 + 2 * J), , drop = FALSE]; Xr <- X[, -c(1 + J, 1 + 2 * J)]
+    P <- kronecker(solve(S), diag(J)); Pf <- matrix(0, k, k); Pf[-1, -1] <- P
+    at <- function(th) survival::coxph(survival::Surv(eortc$y, eortc$uncens) ~ Xr, init = drop(A %*% th), ties = "efron",
+                                       control = survival::coxph.control(iter.max = 0))
+    th <- rep(0, k)
+    for (it in 1:60) { m <- at(th); I <- crossprod(A, solve(m$var) %*% A)
+      st <- solve(I + Pf, drop(crossprod(A, colSums(stats::residuals(m, "score")))) - drop(Pf %*% th)); th <- th + st
+      if (max(abs(st)) < 1e-12) break }
+    m <- at(th); I <- crossprod(A, solve(m$var) %*% A); b <- th[-1]
+    m$loglik[2] - 0.5 * sum(b * (P %*% b)) - 0.5 * J * determinant(S)$modulus - 0.5 * determinant(I[-1, -1] + P)$modulus
+  }
+  W <- coxme::VarCorr(g2)$center; S2 <- diag(diag(W)); S2[1, 2] <- S2[2, 1] <- W[1, 2] * sqrt(W[1, 1] * W[2, 2])
+  expect_equal(as.numeric(lap(f2$varcor$center)), f2$logLik, tolerance = 1e-10)
+  expect_equal(as.numeric(lap(S2)), unname(g2$loglik["Integrated"]), tolerance = 1e-10)
 })
 
 test_that("AFT and Tobit models match survreg and AER::tobit; random effects match brute-force integration", {

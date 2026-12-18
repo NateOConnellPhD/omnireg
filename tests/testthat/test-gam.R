@@ -40,6 +40,7 @@ test_that("tensor smooths combine with random effects", {
   a <- reg(yp ~ te(x, z, k = c(6, 6)) + (1 | g), d, family = poisson(), REML = TRUE)
   b <- mgcv::gam(yp ~ te(x, z, k = c(6, 6)) + s(g, bs = "re"), data = d, family = poisson, method = "REML")
   expect_lte(as.numeric(a$deviance), as.numeric(2 * b$gcv.ubre) + 1e-4)
+  expect_equal(as.numeric(a$deviance), as.numeric(2 * mgcv_at(a, b)$gcv.ubre), tolerance = 1e-10)     # same criterion at our parameters
   expect_equal(as.numeric(fitted(a)), as.numeric(fitted(b)), tolerance = 2e-3)
 })
 
@@ -55,6 +56,7 @@ test_that("reg_smooths matches summary.gam: edf, Ref.df, statistic and p-value",
   # nested smooths (mgcv's side constraints): the REML optimum is flat in s(x), so compare the criterion and the te() test
   a <- reg(y ~ s(x) + te(x, z) + w, d, REML = TRUE); b <- mgcv::gam(y ~ s(x) + te(x, z) + w, data = d, method = "REML")
   expect_gte(as.numeric(a$logLik), -b$gcv.ubre - 1e-4)
+  expect_equal(as.numeric(a$logLik), as.numeric(-mgcv_at(a, b)$gcv.ubre), tolerance = 1e-10)
   expect_equal(reg_smooths(a)$edf[2], unname(summary(b)$s.table[2, 1]), tolerance = 1e-3)
   chk(reg(y ~ s(x) + s(z) + ti(x, z), d, REML = TRUE), mgcv::gam(y ~ s(x) + s(z) + ti(x, z), data = d, method = "REML"))
   chk(reg(yp ~ s(x) + s(z), d, family = poisson(), REML = TRUE), mgcv::gam(yp ~ s(x) + s(z), data = d, family = poisson, method = "REML"))
@@ -63,6 +65,7 @@ test_that("reg_smooths matches summary.gam: edf, Ref.df, statistic and p-value",
   d2 <- d[1:600, ]
   a <- reg(y ~ s(x, bs = "cr") + s(z, k = 5), d2, REML = TRUE); b <- mgcv::gam(y ~ s(x, bs = "cr") + s(z, k = 5), data = d2, method = "REML")
   expect_gte(as.numeric(a$logLik), -b$gcv.ubre - 1e-4)
+  expect_equal(as.numeric(a$logLik), as.numeric(-mgcv_at(a, b)$gcv.ubre), tolerance = 1e-10)
   expect_equal(reg_smooths(a)$edf, unname(summary(b)$s.table[, 1]), tolerance = 0.01)
   expect_output(print(summary(a)), "Smooth terms")
 })
@@ -98,6 +101,7 @@ test_that("select = TRUE (null-space penalties) matches mgcv", {
   a <- reg(y ~ s(x) + s(z) + s(u) + s(v), d, REML = TRUE, select = TRUE)
   b <- mgcv::gam(y ~ s(x) + s(z) + s(u) + s(v), data = d, method = "REML", select = TRUE)
   expect_gte(as.numeric(a$logLik), -b$gcv.ubre - 1e-5)
+  expect_equal(as.numeric(a$logLik), as.numeric(-mgcv_at(a, b)$gcv.ubre), tolerance = 1e-10)
   expect_equal(as.numeric(fitted(a)), as.numeric(fitted(b)), tolerance = 1e-4)
   ta <- reg_smooths(a); tb <- summary(b)$s.table
   expect_equal(ta$edf, unname(tb[, 1]), tolerance = 1e-3)
@@ -107,6 +111,7 @@ test_that("select = TRUE (null-space penalties) matches mgcv", {
   a <- reg(yp ~ s(x) + s(z) + s(u), d, family = poisson(), REML = TRUE, select = TRUE)
   b <- mgcv::gam(yp ~ s(x) + s(z) + s(u), data = d, family = poisson, method = "REML", select = TRUE)
   expect_lte(as.numeric(a$deviance), 2 * b$gcv.ubre + 1e-4)
+  expect_equal(as.numeric(a$deviance), as.numeric(2 * mgcv_at(a, b)$gcv.ubre), tolerance = 1e-10)
   expect_equal(as.numeric(fitted(a)), as.numeric(fitted(b)), tolerance = 1e-3)
   r2 <- reg_r2(reg(y ~ s(x) + s(z), d, REML = TRUE, select = TRUE))
   expect_gt(r2$R2_marginal, 0.5)
@@ -157,6 +162,9 @@ test_that("k-index and concurvity match mgcv; a hard nested model reaches mgcv's
   d$y <- sin(4 * pi * d$x) + d$z^2 + rnorm(n, 0, 0.3)
   a <- reg(y ~ s(x, k = 5) + s(z) + te(x, w), d, REML = TRUE); b <- mgcv::gam(y ~ s(x, k = 5) + s(z) + te(x, w), data = d, method = "REML")
   expect_gt(as.numeric(a$logLik), -b$gcv.ubre - 0.01)
+  # here (s(x) nested in te(x, w), one te penalty near zero) the two criteria are not the same function to
+  # rounding: at omnireg's smoothing parameters mgcv's is 7e-4 higher (2e-6 relative; fitted values differ by 1e-5)
+  expect_equal(as.numeric(a$logLik), as.numeric(-mgcv_at(a, b)$gcv.ubre), tolerance = 5e-6)
   ca <- reg_concurvity(a); cb <- mgcv::concurvity(b)
   expect_equal(unname(ca[c("worst", "estimate"), ]), unname(cb[c("worst", "estimate"), ]), tolerance = 1e-6)
   pa <- reg_concurvity(a, full = FALSE); pb <- mgcv::concurvity(b, full = FALSE)

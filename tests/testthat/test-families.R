@@ -52,6 +52,9 @@ test_that("ordinal cumulative and continuation-ratio fits match clm / clmm / exp
   ex <- data.frame(z = as.numeric(yy[id] == j), j = factor(j), temp = wine$temp[id], contact = wine$contact[id], judge = wine$judge[id])
   g4 <- lme4::glmer(z ~ 0 + j + temp + contact + (1 | judge), ex, family = binomial)
   expect_gt(cr$logLik - as.numeric(logLik(g4)), -1e-6)
+  # continuation ratios as binary steps: thresholds are the step intercepts, effects change sign
+  expect_equal(glmer_dev_at(z ~ 0 + j + temp + contact + (1 | judge), ex, binomial, unname(c(cr$theta, cr$thresholds, -cr$beta))),
+               -2 * cr$logLik, tolerance = 1e-9)
   expect_equal(unname(cr$beta), -unname(lme4::fixef(g4)[5:6]), tolerance = 1e-3)
 })
 
