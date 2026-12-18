@@ -2,9 +2,9 @@
 
 [![R-CMD-check](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml)
 
-**Disclosure.** The code in this package was written by Claude (Anthropic's AI model) at my
-direction, including the C++ engine. I did not write it myself. The methods are implemented from their
-published descriptions; established R packages that implement the same methods serve as benchmarks, not
+**Disclosure.** The code in this package was largely written by Claude (Anthropic) at my
+direction, particularly including the C++ engine. The methods are implemented from their
+published descriptions in the literature. Established R packages that implement the same methods serve as benchmarks, not
 sources. Before release the R code was screened for overlap with those packages' sources, and the pieces
 that followed another package's implementation were rewritten from the papers. Every result is benchmarked
 against the established, validated R package that implements the same method (lme4, glmmTMB, mgcv, nlme, lmerTest, pbkrtest,
