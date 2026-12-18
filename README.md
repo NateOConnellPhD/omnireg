@@ -525,8 +525,8 @@ simulation-based calibration, which was run separately.
 | Tobit | AER `tobit` | 3e-12 |
 | AFT with a random intercept (AGQ, 25 nodes) | brute-force numerical integration | equal log-likelihood |
 | MMRM: `us`, `toep`, `toeph`, `cs`, `csh`, `ar1`, `ar1h` | mmrm | REML log-likelihood 1e-6 (never lower); Satterthwaite df 1e-4 relative; `ddf = "KR-observed"` equals mmrm's Kenward-Roger-Linear |
-| `corSymm` (with `varIdent`), `corARMA`, `varComb`, `corExp` / `corGaus` / `corSpher` with nugget | nlme `gls` | 1e-9 |
-| `varConstPower`, `corRatio`, `corLin` | nlme `gls` | omnireg finds a higher optimum; the likelihoods agree at the same parameters |
+| `corSymm` (with `varIdent`), `corARMA`, `varComb`, `corExp` / `corGaus` with nugget | nlme `gls` | 1e-9 |
+| `varConstPower`, `corRatio`, `corLin`, `corSpher` with nugget | nlme `gls` | omnireg finds a higher optimum (for `corSpher`, on macOS arm64; elsewhere they are equal); the likelihoods agree at the same parameters (1e-8) |
 | multinomial logit | nnet `multinom` | log-likelihood to machine precision, SEs 6e-11 |
 | multinomial with a random intercept (two categories) | glmer | 3e-5 (omnireg higher) |
 | adjacent-category logit, parallel and non-parallel | VGAM `vglm(acat)` | 1e-13 |

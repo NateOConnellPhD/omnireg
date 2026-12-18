@@ -171,11 +171,15 @@ template <class JT> inline JT nb2ll(const JT& k, const JT& mu, double y) {
 // one pass over the series then gives the joint cumulants of (Y, log Y!) at the root, which are the
 // derivatives of log Z(x, nu). The jets for x and log Z follow from a Taylor polynomial of log Z,
 // with no further series sums.
-// lgamma(k + 1) for integer k, from a table that grows on demand
+// lgamma(k + 1) for integer k: a table of the first 65,536 values, built once (thread-safe static
+// initialization) and read-only afterwards, since observations are evaluated in parallel threads
 inline double lfact(int k) {
-  static std::vector<double> t;
-  if (k >= (int)t.size()) { int a = t.size(); t.resize(std::max(k + 1, 2 * a + 64)); for (int j = a; j < (int)t.size(); ++j) t[j] = lgam_ts(j + 1.0); }
-  return t[k];
+  static const std::vector<double> t = [] {
+    std::vector<double> v(65536);
+    for (int j = 0; j < (int)v.size(); ++j) v[j] = lgam_ts(j + 1.0);
+    return v;
+  }();
+  return k < (int)t.size() ? t[k] : lgam_ts(k + 1.0);
 }
 inline void compois_root(double m0, double n0, double& x, int& lo, int& hi, double x_init = NAN) {
   auto range = [&](double xx, int& l, int& h) {         // terms within exp(-40) of the largest

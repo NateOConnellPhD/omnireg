@@ -6,6 +6,13 @@
   residuals and weights, and DFBETAS use the model's dispersion where it is fixed (binomial, Poisson).
   These are the definitions stats uses from R 4.6; earlier R (and omnireg before this) used deviance
   residuals and a leave-one-out scale for every family.
+* Windows: penalized cross-validation for binomial and Poisson models no longer crashes R. Its worker
+  threads kept scratch vectors in `thread_local` storage, which MinGW-w64 frees before running their
+  destructors when a thread ends; the scratch now belongs to each task.
+* The log-factorial table of the Conway-Maxwell-Poisson family is built once and then only read, so
+  observations evaluated in parallel threads no longer race on its growth.
+* The spherical correlation (`corSpher`) is checked against gls by the likelihood at the same
+  parameters: on macOS arm64 gls stops at a lower optimum (-179.6 against -174.3).
 * Builds on macOS with Apple clang (`lgamma_r` is declared where the system headers leave it out), and
   compiles there without warnings.
 * The marginal-effects test against marginaleffects uses data without separation; the mtcars model it

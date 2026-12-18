@@ -984,11 +984,13 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
     yfull = penk::dot(w, y, n) / wtot;
   }
   // validation loss of a fold; for the canonical binomial and Poisson models the exponentials and
-  // logarithms are computed over the fold at once
-  auto loss = [&](const double* yv, const double* wv, const double* eta, int nv) {
+  // logarithms are computed over the fold at once, in scratch vectors that the calling task owns (no
+  // thread_local: MinGW-w64 frees thread_local storage before running its destructors, which crashes
+  // at the exit of each worker thread on Windows)
+  auto loss = [&](const double* yv, const double* wv, const double* eta, int nv, std::vector<double>& ta,
+                  std::vector<double>& tb) {
     double sl = 0.0;
     if (S.family == BINOM || S.family == POIS) {
-      thread_local std::vector<double> ta, tb;
       ta.resize(nv); tb.resize(nv);
       if (S.family == BINOM) {
         for (int t = 0; t < nv; ++t) ta[t] = -std::fabs(eta[t]);
@@ -1148,7 +1150,7 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
         for (int t = 0; t < n; ++t) dst[t] = xj[Lo.order[t]];
       }
     }
-    std::vector<double> beta(p), prev, eta, db, dbeta, deta, ytr, wtr, otr, vx, pb, pwk, pbeta(p), peta, dsb, dsd;
+    std::vector<double> beta(p), prev, eta, db, dbeta, deta, ytr, wtr, otr, vx, pb, pwk, pbeta(p), peta, dsb, dsd, lta, ltb;
     double pb0 = 0.0, dsb0 = 0.0, dsd0 = 0.0, dslam = 0.0;
     bool exact_in = false, have_d = false, pre_d = false;
     std::vector<double> cur_d;
@@ -1202,7 +1204,7 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
         }
         const double da = a0 - pa0;
         if (da != 0.0) { for (int t = 0; t < nv; ++t) eta[t] += da; pa0 = a0; }
-        const double lv = loss(yr.data() + v0, wr.data() + v0, eta.data(), nv);
+        const double lv = loss(yr.data() + v0, wr.data() + v0, eta.data(), nv, lta, ltb);
         if (mkind[m] == 0) {
           cr[midx[m]] += lv;
           res.fcur[(static_cast<size_t>(r) * Kmax + k) * L + midx[m]] = lv;
@@ -1231,7 +1233,7 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
             for (int j = 0; j < p; ++j) { const double dd = pbeta[j] - beta[j]; if (dd != 0.0) axpy_col(peta.data(), dd, j); }
             if (pa != a0) for (int t = 0; t < nv; ++t) peta[t] += pa - a0;
             bs = &pb; bs0 = pb0; etas = peta.data();
-            lvs = loss(yr.data() + v0, wr.data() + v0, etas, nv);
+            lvs = loss(yr.data() + v0, wr.data() + v0, etas, nv, lta, ltb);
           }
         }
         DG.at(*bs, bs0);

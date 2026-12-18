@@ -62,7 +62,7 @@ pen_settings <- function(p, fam, penalty = "lasso", alpha = 1, gamma = NULL, int
   list(family = fam$code, link = fam$link, variance = fam$variance, theta = fam$theta,
        penalty = pcode, alpha = as.numeric(alpha), gamma = as.numeric(gamma),
        intercept = isTRUE(intercept), standardize = isTRUE(standardize), thresh = as.numeric(thresh),
-       maxit = as.numeric(min(maxit, 2^31)), pf = pf, exclude = ex, lower = lo, upper = hi,
+       maxit = as.numeric(min(maxit, 2^31 - 1)), pf = pf, exclude = ex, lower = lo, upper = hi,
        fdev = if (any(lo == 0 | hi == 0)) 0 else fdev, devmax = devmax, mnlam = as.integer(mnlam),
        dfmax = as.integer(min(dfmax, .Machine$integer.max)), pmax = as.integer(min(pmax, .Machine$integer.max)),
        covariance = isTRUE(covariance), pmin = pmin, early_stop = isTRUE(early.stop),

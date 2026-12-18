@@ -33,8 +33,15 @@ test_that("nlme correlation and variance classes match gls / lme", {
   expect_equal(f$logLik, as.numeric(logLik(g)), tolerance = 1e-6)
   set.seed(5); n <- 150; sp <- data.frame(x = runif(n, 0, 10), y = runif(n, 0, 10), z = rnorm(n))
   D <- as.matrix(dist(sp[, 1:2])); sp$resp <- 1 + 0.5 * sp$z + drop(t(chol(0.8 * exp(-D / 2) + 0.2 * diag(n))) %*% rnorm(n))
-  for (cf in list(nlme::corExp, nlme::corGaus, nlme::corSpher)) chk(reg(resp ~ z, sp, correlation = cf(form = ~ x + y, nugget = TRUE)),
-                                                                   nlme::gls(resp ~ z, sp, correlation = cf(form = ~ x + y, nugget = TRUE)))
+  for (cf in list(nlme::corExp, nlme::corGaus)) chk(reg(resp ~ z, sp, correlation = cf(form = ~ x + y, nugget = TRUE)),
+                                                    nlme::gls(resp ~ z, sp, correlation = cf(form = ~ x + y, nugget = TRUE)))
+  # the spherical correlation has a kink at the range, and gls's quasi-Newton search can stop at a lower
+  # optimum (it does on macOS arm64 here): our likelihood equals gls's at our estimates, and is never lower
+  f <- reg(resp ~ z, sp, correlation = nlme::corSpher(form = ~ x + y, nugget = TRUE))
+  g0 <- nlme::gls(resp ~ z, sp, correlation = nlme::corSpher(value = c(exp(f$rs_par[1]), plogis(f$rs_par[2])), form = ~ x + y, nugget = TRUE, fixed = TRUE))
+  expect_equal(f$logLik, as.numeric(logLik(g0)), tolerance = 1e-8)
+  expect_equal(unname(f$beta), unname(coef(g0)), tolerance = 1e-8)
+  expect_gte(f$logLik, as.numeric(logLik(nlme::gls(resp ~ z, sp, correlation = nlme::corSpher(form = ~ x + y, nugget = TRUE)))) - 1e-8)
   # the likelihood at our estimates equals gls's at the same values (rational quadratic, where we reach a higher optimum)
   f <- reg(resp ~ z, sp, correlation = nlme::corRatio(form = ~ x + y, nugget = TRUE))
   g0 <- nlme::gls(resp ~ z, sp, correlation = nlme::corRatio(value = c(exp(f$rs_par[1]), plogis(f$rs_par[2])), form = ~ x + y, nugget = TRUE, fixed = TRUE))
