@@ -1,4 +1,4 @@
-# omnireg 0.9.0
+# omnireg 1.0.0
 
 ## Penalized regression
 

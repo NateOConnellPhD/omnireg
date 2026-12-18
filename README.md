@@ -1,4 +1,4 @@
-# omnireg 0.9.0
+# omnireg 1.0.0
 
 [![R-CMD-check](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml)
 
