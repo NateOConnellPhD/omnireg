@@ -210,7 +210,7 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
 fit_model <- function(formula, data, family, REML, weights, offset, correlation, cov, penalty, nAGQ, contrasts, control,
                    factorization, start, cl, env, devFunOnly = FALSE, ziformula = ~0, dispformula = ~1, pmap = NULL, select = FALSE,
                    discrete = FALSE, pql = FALSE, frame = NULL, y_new = NULL) {
-  omni_set_threads(omni_threads())
+  omni_set_threads(omni_threads()); omni_set_la(la_mode())
   if (!is.null(pmap)) {
     names(pmap)[names(pmap) == "theta"] <- "cov"; names(pmap)[names(pmap) == "betazi"] <- "zi"
     names(pmap)[names(pmap) == "betadisp"] <- "disp"; names(pmap)[names(pmap) == "psi"] <- "family"
@@ -411,7 +411,11 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   if (fam$code == 0) {
     fitres <- fit_lmm(obj, ctrl, start)
   } else {
-    st <- if (isTRUE(pql)) list(beta = NULL, extra = numeric(0)) else glmm_start(fam, X_start, ey, etr, eoff, epw, ylev, nx, Xz, Xd)
+    # without random effects the Newton fit converges from one weighted least-squares step; the Newton iterations
+    # of a Laplace fit (fixed effects and covariance parameters together) need only a rough start for the fixed effects
+    ai_fit <- !nore && map$identity && penalty != "firth" && is.null(pmap) && nAGQ <= 1 && nx == 0
+    st <- if (isTRUE(pql)) list(beta = NULL, extra = numeric(0)) else glmm_start(fam, X_start, ey, etr, eoff, epw, ylev, nx, Xz, Xd,
+                                                                                 iters = if (nore && penalty != "firth" && is.null(pmap)) 1L else if (ai_fit) 3L else 8L)
     if (!is.null(start$beta)) st$beta <- start$beta
     if (!is.null(start$extra)) st$extra <- start$extra
     if (isTRUE(pql)) {
@@ -486,6 +490,74 @@ engine_new <- function(eng) {
 # boundary escape for SD-type parameters stuck at zero, then re-optimize (R-level optimizer)
 # Log-SD parameters (smooths with several penalties) have the same problem far below zero, where the
 # deviance flattens out as the smooth is penalized to its null space: probe moderate values there too.
+# Newton iterations with the average information (mapped covariance parameters: the information in theta through
+# the map's Jacobian, J'AJ), the exact gradient and Armijo backtracking, as the engine's own iterations for
+# unstructured covariances (engine_ai_newton); the first nbox coordinates (the covariance parameters) take steps
+# of at most a trust radius. A covariance parameter heading to its bound (a standard deviation to zero, a log
+# standard deviation to the bottom of its range) or no convergence hands over to opt_lbfgsb from the original start
+# (smoothing parameters can have several optima, and that is the path whose optimum is reported otherwise).
+opt_ai <- function(fn, gr, aif, par0, lower, upper, ctrl, sdpar, logsd, pscale, nbox, maxit = 15L, tol = 1e-13) {
+  k <- length(par0); par <- pmin(pmax(par0, lower), upper)
+  nd <- 0; ng <- 0
+  d <- fn(par); nd <- nd + 1
+  fallback <- function(p) {
+    o <- opt_lbfgsb(fn, gr, par0, lower, upper, ctrl, sdpar, logsd, pscale)
+    o$n_dev <- o$n_dev + nd; o$n_grad <- o$n_grad + ng; o
+  }
+  if (!is.finite(d) || d >= 1e99) return(fallback(par0))
+  # standard deviations starting at zero (where their gradient and information vanish): the best of the probes
+  for (j in which(sdpar & par <= lower + 1e-8)) {
+    for (sv in sd_probes(pscale[j])) { pp <- par; pp[j] <- sv; dv <- fn(pp); nd <- nd + 1
+      if (is.finite(dv) && dv < d - 1e-7 * (1 + abs(d))) { d <- dv; par <- pp } }
+  }
+  invisible(fn(par)); nd <- nd + 1
+  g <- gr(par); ng <- ng + 1
+  rad <- 0.5; it <- 0
+  bent <- function(x0, v) {
+    lo <- v < lower; if (any(lo)) v[lo] <- ifelse(x0[lo] - lower[lo] > 1e-8, lower[lo] + 0.1 * (x0[lo] - lower[lo]), lower[lo])
+    hi <- v > upper; if (any(hi)) v[hi] <- ifelse(upper[hi] - x0[hi] > 1e-8, upper[hi] - 0.1 * (upper[hi] - x0[hi]), upper[hi])
+    v
+  }
+  repeat {
+    if (it >= maxit) return(fallback(par))
+    H <- tryCatch(aif(par), error = function(e) NULL)
+    if (is.null(H) || !all(is.finite(H)) || !all(is.finite(g))) return(fallback(par))
+    fr <- which(!((par <= lower + 1e-8 & g >= 0) | (par >= upper - 1e-8 & g <= 0)))
+    if (!length(fr)) break
+    Hf <- (H[fr, fr, drop = FALSE] + t(H[fr, fr, drop = FALSE])) / 2; gf <- g[fr]
+    hmax <- max(abs(diag(Hf))); ridge <- 0; ch <- NULL
+    repeat {
+      ch <- tryCatch(chol(Hf + diag(ridge, length(fr))), error = function(e) NULL)
+      if (!is.null(ch) && min(diag(ch)) > 1e-10 * sqrt(hmax + 1e-300)) break
+      ridge <- if (ridge > 0) ridge * 10 else 1e-10 * (hmax + 1e-300)
+      if (ridge > 1e6 * (hmax + 1e-300)) return(fallback(par))
+    }
+    dxf <- -backsolve(ch, forwardsolve(t(ch), gf))
+    dec <- -sum(gf * dxf)
+    if (!is.finite(dec) || dec < 0) return(fallback(par))
+    if (dec <= min(tol * (1 + abs(d)), 1e-10 + 1e-15 * abs(d))) break
+    dx <- numeric(k); dx[fr] <- dxf
+    bx <- seq_len(nbox); clipped <- any(abs(dx[bx]) > rad); dx[bx] <- pmax(pmin(dx[bx], rad), -rad)
+    pred <- -(sum(g * dx) + 0.5 * sum(dx * (H %*% dx)))
+    t <- 1; acc <- FALSE
+    for (ls in 1:40) {
+      pn <- bent(par, par + t * dx); dn <- fn(pn); nd <- nd + 1
+      if (is.finite(dn) && dn < 1e99 && dn <= d + 1e-4 * sum(g * (pn - par))) { acc <- TRUE; break }
+      t <- t / 2
+    }
+    if (!acc) { invisible(fn(par)); nd <- nd + 1; if (dec <= 1e-8 * (1 + abs(d))) break; return(fallback(par)) }
+    dd <- d - dn; rho <- if (pred > 0) dd / pred else 0
+    used <- if (nbox) max(abs(pn - par)[bx]) else 0
+    if (t < 1 || rho < 0.25) rad <- max(1e-4, 0.5 * max(used, 1e-3)) else if (rho > 0.75 && clipped) rad <- min(1e3, 2 * rad)
+    par <- pn; d <- dn; g <- gr(par); ng <- ng + 1; it <- it + 1
+    if (dd <= 0.1 * tol * (1 + abs(d)) && t == 1) break
+    if (any(sdpar & par < 1e-3) || any(logsd & par < lower + 6)) return(fallback(par))
+  }
+  if (any(sdpar & par <= lower + 1e-8)) return(fallback(par))     # a standard deviation at zero: the probes there
+  list(par = par, value = d, convergence = 0L, n_dev = nd, n_grad = ng,
+       message = sprintf("converged (average-information Newton, %d iterations)", it))
+}
+
 opt_lbfgsb <- function(fn, gr, par0, lower, upper, ctrl, sdpar, logsd = NULL, pscale = NULL) {
   if (is.null(logsd)) logsd <- rep(FALSE, length(par0))
   if (is.null(pscale)) pscale <- rep(1, length(par0))
@@ -537,7 +609,7 @@ fit_lmm <- function(obj, ctrl, start) {
   psi0 <- if (!is.null(start$psi)) start$psi else map$start
   psc <- sd_probe_scale(obj, map, map$npsi)
   if (map$identity && is.null(rs) && is.null(obj$pmap)) {
-    o <- fit_engine_par(ptr, psi0, map$lower, ctrl, psc)
+    o <- fit_engine_par(ptr, psi0, map$lower, ctrl, psc, ai = TRUE)
     return(list(ptr = ptr, psi = o$par, epar = o$par, rs_par = NULL, deviance = engine_dev(ptr, o$par) + obj$wconst,
                 convergence = o$convergence, message = o$message, n_dev = o$n_dev, n_grad = o$n_grad))
   }
@@ -579,6 +651,8 @@ fit_lmm <- function(obj, ctrl, start) {
   o <- if (vfast) { vf <- visit_fast_fit(rs, isTRUE(obj$eng$reml))
          list(par = vf$r, value = fn(vf$r), convergence = vf$convergence, message = paste("visit-covariance REML, exact gradient:", vf$message),
               n_dev = vf$evaluations[1], n_grad = vf$evaluations[2]) }
+       else if (is.null(obj$pmap) && !nr && np && !any(lsd) && !identical(ctrl$optimizer, "lbfgsb"))
+         opt_ai(fn, gr, function(par) { J <- map$jac(par); crossprod(J, engine_ai(ptr, thf(par)) %*% J) }, par0, lo, up, ctrl, sdp, lsd, psc, np)
        else if (is.null(obj$pmap)) opt_lbfgsb(fn, gr, par0, lo, up, ctrl, sdp, lsd, psc)
        else opt_mapped(fn, gr, par0, lo, up, ctrl, sdp, c(obj$pmap, if (nr) max(c(0, obj$pmap), na.rm = TRUE) + seq_len(nr)), lsd, psc)
   # correlation parameters: also try a coarse grid of starts, keep the best (the likelihood can be multimodal)
@@ -628,7 +702,7 @@ fit_lmm <- function(obj, ctrl, start) {
 }
 
 # starting values for the fixed effects and family extras from a model without random effects
-glmm_start <- function(fam, X, y, trials, off, pw, ylev, nx, Xz = NULL, Xd = NULL) {
+glmm_start <- function(fam, X, y, trials, off, pw, ylev, nx, Xz = NULL, Xd = NULL, iters = 8L) {
   n <- length(y); w0 <- if (is.null(pw)) rep(1, n) else pw
   if (is.null(off)) off <- rep(0, n)
   # a few IRLS steps with BLAS cross-products (starting values only), on the rows in 'keep'
@@ -637,7 +711,7 @@ glmm_start <- function(fam, X, y, trials, off, pw, ylev, nx, Xz = NULL, Xd = NUL
     eta <- fm$linkfun(pmin(pmax((yy * ww + 0.5) / (ww + 1), 1e-4), if (fm$family %in% c("binomial", "quasibinomial")) 1 - 1e-4 else Inf))
     eta[!is.finite(eta)] <- 0
     beta <- rep(0, ncol(X))
-    for (it in 1:8) {
+    for (it in seq_len(iters)) {
       mu <- fm$linkinv(eta + ok0); me <- fm$mu.eta(eta + ok0); va <- pmax(fm$variance(mu), 1e-10)
       wt <- ww * me^2 / va; z <- eta + (yy - mu) / me
       ok <- is.finite(wt) & is.finite(z) & wt > 0
@@ -869,15 +943,38 @@ fit_glmm <- function(obj, ctrl, st, start) {
   psc <- c(if (np) sd_probe_scale(obj, map, np), rep(1, p + nx))
   pm <- obj$pmap
   if (!is.null(pm) && length(pm) != length(par0)) stop("internal: map length")
+  # no random effects: Newton's method in C++ with the exact observed information of the fixed effects (and
+  # differences of the exact gradient for the extra parameters); its Hessian is the one reported. A deviance that
+  # does not agree with the engine's, or no convergence, falls back to the general optimizer below.
+  if (obj$nore && !firth && !agq && is.null(pm)) {
+    nt <- tryCatch(engine_nore_newton(ptr, par0, 200L, 1e-10), error = function(e) NULL)
+    if (!is.null(nt) && isTRUE(nt$converged) && all(is.finite(nt$par))) {
+      par <- nt$par; ep <- to_eng(par); dev <- engine_dev(ptr, ep)
+      if (is.finite(dev) && abs(dev - nt$deviance) <= 1e-8 * (1 + abs(dev))) {
+        H <- (nt$H + t(nt$H)) / 2
+        return(list(ptr = ptr, par = par, psi = numeric(0), beta = par[seq_len(p)], extra = par[p + seq_len(nx)], epar = ep,
+                    deviance = dev, H = H, free = seq_along(par), np = 0, convergence = 0L,
+                    message = sprintf("converged (Newton, %d iterations)", nt$iter), n_dev = NA_integer_, n_grad = NA_integer_, V = NULL))
+      }
+    }
+  }
   if (!obj$nore && map$identity && !firth && !agq && is.null(pm)) {
-    o <- fit_engine_par(ptr, par0, lowr, ctrl, psc)
+    o <- fit_engine_par(ptr, par0, lowr, ctrl, psc, ai = nx == 0 && !isTRUE(obj$multi))
     o <- list(par = o$par, value = o$deviance, convergence = o$convergence, message = o$message, n_dev = o$n_dev, n_grad = o$n_grad)
   } else {
     if (agq) {   # start from the Laplace fit
       obj2 <- obj; obj2$nAGQ <- 1L
       o1 <- fit_glmm(obj2, ctrl, st, start); par0 <- o1$par
     }
-    o <- if (is.null(pm)) opt_lbfgsb(fn, gr, par0, lowr, uppr, ctrl, sdp, lsd, psc) else opt_mapped(fn, gr, par0, lowr, uppr, ctrl, sdp, pm, lsd, psc)
+    # (not with smoothing parameters: a smooth that is linear sends its log-SD to the bottom of its range, where the
+    # Newton iterations stop and their work is lost)
+    ai_ok <- !agq && !firth && nx == 0 && !obj$nore && np > 0 && !any(lsd) && !identical(ctrl$optimizer, "lbfgsb")
+    aif <- function(par) { A <- engine_ai(ptr, to_eng(par)); J <- map$jac(par[seq_len(np)]); k <- nrow(J); m <- np + p
+                           Jf <- matrix(0, k + p, m); Jf[seq_len(k), seq_len(np)] <- J; Jf[k + seq_len(p), np + seq_len(p)] <- diag(p)
+                           crossprod(Jf, A %*% Jf) }
+    o <- if (!is.null(pm)) opt_mapped(fn, gr, par0, lowr, uppr, ctrl, sdp, pm, lsd, psc)
+         else if (ai_ok) opt_ai(fn, gr, aif, par0, lowr, uppr, ctrl, sdp, lsd, psc, np)
+         else opt_lbfgsb(fn, gr, par0, lowr, uppr, ctrl, sdp, lsd, psc)
   }
   par <- o$par; ep <- to_eng(par)
   dev <- fn(par); invisible(engine_dev(ptr, ep))
@@ -899,6 +996,7 @@ fit_glmm <- function(obj, ctrl, st, start) {
   # Newton polish: L-BFGS-B stops on a small relative change of the objective, which can leave flat directions
   # (smoothing parameters next to well-determined fixed effects) short of the optimum
   if (length(free) && is.null(pm) && !isTRUE(obj$skip_hessian) && !agq && !firth) {
+    par_h <- par                                         # the point where H was computed
     for (it in 1:6) {
       g <- gr(par)[free]; Hf <- H[free, free, drop = FALSE]
       st <- tryCatch(solve(Hf, g), error = function(e) NULL)
@@ -911,8 +1009,10 @@ fit_glmm <- function(obj, ctrl, st, start) {
         if (is.finite(dn) && dn < dev - 1e-14 * (1 + abs(dev))) { par <- pn; dev <- dn; acc <- TRUE; break }
       }
       if (!acc) break
-      H <- hess(par)
+      # a short step keeps the Hessian (its change is of the order of the step); a longer one recomputes it
+      if (any(abs(par - par_h)[free] > 1e-5 * pmax(abs(par_h[free]), 0.1))) { H <- hess(par); par_h <- par }
     }
+    if (!identical(par, par_h)) H <- hess(par)
     ep <- to_eng(par)
   }
   Vm <- NULL
@@ -957,8 +1057,18 @@ sd_probe_scale <- function(obj, map, ntot) {
 }
 sd_probes <- function(sc) sort(unique(c(0.02, 0.1, 0.3, sc * c(0.1, 0.3, 1, 3))))
 
-fit_engine_par <- function(ptr, par0, lower, ctrl, pscale = rep(1, length(par0))) {
-  o <- engine_optimize(ptr, par0, lower, ctrl$factr, ctrl$pgtol, as.integer(ctrl$maxit), as.integer(ctrl$m))
+fit_engine_par <- function(ptr, par0, lower, ctrl, pscale = rep(1, length(par0)), ai = FALSE) {
+  # linear mixed models: Newton iterations with the average-information matrix first; the quasi-Newton optimizer
+  # takes over from where they stop if they do not converge (a standard deviation heading to zero)
+  a <- if (ai && !identical(ctrl$optimizer, "lbfgsb")) tryCatch(engine_ai_newton(ptr, par0, lower, 20L, 1e-13), error = function(e) NULL)
+  if (!is.null(a) && isTRUE(a$converged) && all(is.finite(a$par))) {
+    o <- list(par = a$par, deviance = a$deviance, convergence = 0L, n_dev = a$n_dev, n_grad = a$n_grad,
+              message = sprintf("converged (average-information Newton, %d iterations)", a$iter))
+  } else {
+    if (!is.null(a) && all(is.finite(a$par)) && is.finite(a$deviance)) par0 <- a$par
+    o <- engine_optimize(ptr, par0, lower, ctrl$factr, ctrl$pgtol, as.integer(ctrl$maxit), as.integer(ctrl$m))
+    if (!is.null(a)) { o$n_dev <- o$n_dev + a$n_dev; o$n_grad <- o$n_grad + a$n_grad }
+  }
   nd <- o$n_dev; ng <- o$n_grad
   for (r in 1:5) {
     at0 <- which(is.finite(lower) & lower == 0 & o$par <= 1e-8)

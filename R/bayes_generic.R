@@ -47,7 +47,7 @@ bg_cox <- function(fit) {
 bg_categorical <- function(fit) {
   cc <- fit$categorical; terms <- if (fit$nore) list() else bg_terms_from(fit$re, cc$dims, cc$offs, lapply(fit$varcor, colnames))
   A <- cc$A; zr <- cc$zrows; Y <- cc$Y; w <- cc$w; q <- length(cc$b); K1 <- ncol(Y) - 1
-  list(make = function() { ptr <- mnl_new(A, zr, q, Y, rep(0, nrow(A)), w)
+  list(make = function() { ptr <- mnl_new(A, zr, q, Y, rep(0, if (is.list(A)) A$nrow else nrow(A)), w)
          function(beta, extra, b) { o <- mnl_lg(ptr, beta, b); list(ll = o$loglik, gb = o$gradient, ge = numeric(0), gbb = o$grad_b) } },
        p = length(fit$beta), extra = numeric(0), extra_names = character(0), terms = terms, b = cc$b, intercept = grep("(Intercept)", names(fit$beta), fixed = TRUE))
 }

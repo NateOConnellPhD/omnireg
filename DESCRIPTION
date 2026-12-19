@@ -1,7 +1,7 @@
 Package: omnireg
 Type: Package
 Title: One Package for Regression with or Without Random Effects: Likelihood, GEE, Survival, Causal and Bayesian Fits
-Version: 1.0.0
+Version: 1.0.0.9000
 Authors@R: person("Nathaniel", "O'Connell", role = c("aut", "cre"), email = "noconnell@wakehealth.edu")
 Description: One package for likelihood-based regression with or without random
     effects: linear (REML/ML), generalized linear (binomial with logit/probit/cloglog, Poisson,

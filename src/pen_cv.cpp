@@ -85,19 +85,27 @@ static const double* offset_ptr(const NumericVector& o, int n) {
   return o.begin();
 }
 
+// A cache for the fold-block sums of two-fold partitions, kept between the calls of one search
+// [[Rcpp::export]]
+SEXP pen_block_cache_new() { return XPtr<pencv::BlockCache>(new pencv::BlockCache(), true); }
+// [[Rcpp::export]]
+void pen_block_cache_keep(SEXP cache, bool keep) { XPtr<pencv::BlockCache> cp(cache); cp->keep_parts = keep; if (!keep) cp->parts.clear(); }
+
 // Curves on a supplied grid (and exact right slopes at slope_pts); with full = true the full-data
 // path on the grid is fitted too.
 // [[Rcpp::export]]
 List pen_cv_curves_cpp(SEXP x, NumericVector y, NumericVector w, List spec, IntegerMatrix foldid, NumericVector lambda,
-                       int nthreads, bool full, NumericVector offset, NumericVector slope_pts) {
+                       int nthreads, bool full, NumericVector offset, NumericVector slope_pts, SEXP cache = R_NilValue) {
   const pen::Settings S = read_settings(spec);
   XIn in; read_x(x, in);
   const std::vector<double> ulam(lambda.begin(), lambda.end());
   std::vector<int> fold(foldid.begin(), foldid.end());
   pencv::CVResult res;
+  pencv::BlockCache* bc = nullptr;
+  if (!Rf_isNull(cache)) { XPtr<pencv::BlockCache> cp(cache); bc = cp.get(); }
   try {
     pencv::cv_run(in, y.begin(), w.begin(), offset_ptr(offset, in.n), S, fold, foldid.ncol(), ulam, nthreads, full ? 1 : 0,
-                  0, 1.0, res, std::vector<double>(slope_pts.begin(), slope_pts.end()));
+                  0, 1.0, res, std::vector<double>(slope_pts.begin(), slope_pts.end()), bc);
   } catch (Rcpp::internal::InterruptedException&) {
     throw;
   } catch (std::exception& e) {

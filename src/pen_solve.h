@@ -62,6 +62,7 @@ void gauss_cov(const Prob& P, const Settings& S, const std::vector<double>& ulam
   std::vector<double> pool;
   std::vector<int> slot(p, -1);
   if (view) { view->pool = &pool; view->slot = &slot; view->p = p; }
+  struct ViewReset { CovView* v; ~ViewReset() { if (v) { v->pool = nullptr; v->slot = nullptr; } } } view_reset{view};   // the cache dies with this call
   int nslot = 0;
   std::vector<int> want;
   auto col = [&](int j) { return pool.data() + static_cast<size_t>(slot[j]) * p; };

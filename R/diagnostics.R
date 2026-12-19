@@ -20,19 +20,16 @@
 #' @export
 reg_simres <- function(fit, nsim = 250, seed = NULL, re.form = NA, integer = NULL) {
   if (!is.null(seed)) set.seed(seed)
-  sims <- stats::simulate(fit, nsim = nsim, re.form = re.form)
-  S <- as.matrix(as.data.frame(sims)); storage.mode(S) <- "double"
+  S <- sim_draws(fit, nsim = nsim, re.form = re.form)
+  if (!is.matrix(S)) { S <- as.matrix(as.data.frame(S)); storage.mode(S) <- "double" }
   y <- as.numeric(fit$y)
   if (!is.null(fit$trials) && fit$family$family %in% c("binomial", "betabinomial") && max(y) <= 1 && max(S) > 1) y <- y * fit$trials
   fp <- tryCatch(as.numeric(stats::predict(fit, type = "response", re.form = NA)), error = function(e) as.numeric(fit$fitted))
-  if (is.null(integer)) integer <- all(abs(S - round(S)) < 1e-10) && all(abs(y - round(y)) < 1e-10)
-  res <- sim_quantiles(S, y, integer)
-  structure(list(residuals = res, simulated = S, observed = y, fitted = fp, nsim = nsim, integer = integer, fit_class = fit$type), class = "reg_simres")
-}
-
-sim_quantiles <- function(S, y, integer) {
-  lo <- rowMeans(S < y); hi <- rowMeans(S <= y)
-  if (integer) stats::runif(length(y), lo, hi) else lo + (hi - lo) * stats::runif(length(y))
+  st <- sim_stats(S, y, fp)                       # one C++ pass: ranks, per-simulation spread and zeros, outliers
+  if (is.null(integer)) integer <- st$integer
+  res <- if (integer) stats::runif(length(y), st$lo, st$hi) else st$lo + (st$hi - st$lo) * stats::runif(length(y))
+  structure(list(residuals = res, simulated = S, observed = y, fitted = fp, nsim = nsim, integer = integer, fit_class = fit$type,
+                 stats = st[c("spread", "zeros", "outliers")]), class = "reg_simres")
 }
 
 #' @export
@@ -58,9 +55,10 @@ reg_simtests <- function(sr) {
   r <- sr$residuals; n <- length(r)
   ks <- suppressWarnings(stats::ks.test(r, "punif"))
   spread <- function(v) stats::var(v - sr$fitted)
-  od <- spread(sr$observed); ed <- apply(sr$simulated, 2, spread)
-  oz <- sum(sr$observed == 0); ez <- colSums(sr$simulated == 0)
-  outl <- sum(rowSums(sr$simulated < sr$observed) == sr$nsim | rowSums(sr$simulated > sr$observed) == sr$nsim)
+  od <- spread(sr$observed); oz <- sum(sr$observed == 0)
+  if (!is.null(sr$stats)) { ed <- sr$stats$spread; ez <- sr$stats$zeros; outl <- sr$stats$outliers }
+  else { ed <- apply(sr$simulated, 2, spread); ez <- colSums(sr$simulated == 0)
+    outl <- sum(rowSums(sr$simulated < sr$observed) == sr$nsim | rowSums(sr$simulated > sr$observed) == sr$nsim) }
   bt <- stats::binom.test(outl, n, p = 2 / (sr$nsim + 1))
   data.frame(test = c("uniformity (KS)", "dispersion", "zero-inflation", "outliers"),
              statistic = c(unname(ks$statistic), od / mean(ed), if (mean(ez) > 0) oz / mean(ez) else NA, outl),
@@ -114,9 +112,13 @@ reg_influence <- function(fit, groups = NULL) {
   # warm starts at the full-data estimates; the refits run in parallel under future.apply when workers are set
   st <- list(beta = b)
   if (!is.null(fit$map) && length(fit$opt_par) >= fit$map$npsi) st$psi <- unname(fit$opt_par[seq_len(fit$map$npsi)])
+  # refits from the kept model frame (rows of the deleted group taken out, its level dropped), without rebuilding
+  # the frame from the data; models with smooths, residual structures or zero / dispersion parts are refitted by update()
+  fr0 <- if (influence_frame_ok(fit)) frame_of(fit) else NULL
   one <- function(l) {
     keep <- as.character(g) != l | is.na(g)
-    f2 <- tryCatch(stats::update(fit, data = d[keep, , drop = FALSE], start = st), error = function(e) NULL)
+    f2 <- if (!is.null(fr0)) tryCatch(refit_rows(fit, fr0, keep[rows], st), error = function(e) NULL)
+    if (is.null(f2)) f2 <- tryCatch(stats::update(fit, data = d[keep, , drop = FALSE], start = st), error = function(e) NULL)
     if (is.null(f2)) return(list(beta = rep(NA_real_, length(b)), se = rep(NA_real_, length(b))))
     list(beta = f2$beta[names(b)], se = sqrt(diag(f2$vcov))[names(b)])
   }
@@ -428,4 +430,35 @@ reg_check <- function(fit, nsim = 250, influence = FALSE, seed = 1) {
     ggplot2::geom_hline(yintercept = c(5, 10), linetype = "dashed", colour = c("#DD8452", "#C44E52")) + ggplot2::coord_flip() +
     ggplot2::labs(x = NULL, y = "GVIF^(1/df) squared (comparable to VIF)", title = "Collinearity") + ggplot2::theme_bw()
   structure(pl, class = "reg_plots", tests = tests)
+}
+
+# refits on a subset of the rows of a fit's model frame (cluster deletion)
+influence_frame_ok <- function(fit) {
+  a <- fit$refit_args
+  refit_fast_ok(fit) && fit$type %in% c("lmm", "glmm") && is.null(fit$rs) && length(fit$smooths) == 0 &&
+    all(vapply(fit$re, function(r) r$kind == "term" && is.null(r$ridx), NA)) && is.null(a$correlation) &&
+    (is.null(a$ziformula) || identical(deparse(a$ziformula), "~0")) && (is.null(a$dispformula) || identical(deparse(a$dispformula), "~1"))
+}
+frame_rows <- function(fr, kf) {
+  out <- fr
+  X <- fr$X[kf, , drop = FALSE]; attr(X, "assign") <- attr(fr$X, "assign"); attr(X, "contrasts") <- attr(fr$X, "contrasts")
+  if (ncol(X) && qr(X)$rank < ncol(X)) stop("the design loses rank without these rows")
+  out$X <- X
+  out$yr <- if (is.matrix(fr$yr)) fr$yr[kf, , drop = FALSE] else fr$yr[kf]
+  if (!is.null(fr$weights)) out$weights <- fr$weights[kf]
+  if (!is.null(fr$offset)) out$offset <- fr$offset[kf]
+  out$re <- lapply(fr$re, function(r) {
+    cd <- r$codes[kf]; used <- tabulate(cd + 1L, length(r$levels)) > 0L
+    r$codes <- as.integer((cumsum(used) - 1L)[cd + 1L]); r$levels <- r$levels[used]; r$Xt <- r$Xt[kf, , drop = FALSE]; r })
+  df_rows <- function(D, i) { o <- lapply(D, function(v) if (is.matrix(v)) v[i, , drop = FALSE] else v[i])
+    attributes(o) <- list(names = names(D), class = "data.frame", row.names = .set_row_names(length(if (is.logical(i)) which(i) else i))); o }
+  out$data <- df_rows(fr$data, kf); out$data_orig <- df_rows(fr$data_orig, fr$rows[kf])
+  out$rows <- seq_len(sum(kf)); out$n <- sum(kf)
+  out
+}
+refit_rows <- function(fit, fr0, kf, start) {
+  a <- fit$refit_args; fr <- frame_rows(fr0, kf)
+  fit_model(fit$formula, fr$data_orig, a$family, a$REML, NULL, NULL, a$correlation, a$cov, a$penalty, a$nAGQ,
+            a$contrasts, a$control, a$factorization, start, fit$call, fit$frame$env, ziformula = a$ziformula,
+            dispformula = a$dispformula, pmap = a$map, select = a$select, discrete = a$discrete, pql = a$pql, frame = fr)
 }

@@ -9,10 +9,7 @@ re_contrib <- function(re, ranef_mats, codes_list = NULL, Xt_list = NULL, kinds 
     if (!(re[[i]]$kind %in% kinds)) next
     cd <- if (is.null(codes_list)) re[[i]]$codes + 1L else codes_list[[i]]
     xt <- if (is.null(Xt_list)) re[[i]]$Xt else Xt_list[[i]]
-    if (ncol(xt) == 1) v <- ranef_mats[[i]][cd, 1] * xt[, 1]
-    else v <- rowSums(xt * ranef_mats[[i]][cd, , drop = FALSE])
-    v[is.na(v)] <- 0
-    out <- out + v
+    out <- re_contrib_add(out, as.integer(cd), as.matrix(xt), as.matrix(ranef_mats[[i]]))
   }
   out
 }

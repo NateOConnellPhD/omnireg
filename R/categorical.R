@@ -55,8 +55,16 @@ fit_categorical <- function(formula, data, family, weights, offset, cov, control
   # fixed-effects design per (observation, category) row
   rows_ik <- function(i, k) (i - 1L) * K1 + k
   if (kind == "multinomial") {
-    P <- p * K1; A <- matrix(0, n * K1, P)
-    for (k in seq_len(K1)) A[rows_ik(seq_len(n), k), (k - 1) * p + seq_len(p)] <- X
+    # compressed rows: row (i, k) holds observation i's nonzero predictors in category k's block of columns, so the
+    # engine's products cost the nonzeros (a factor's dummy columns are mostly zero)
+    P <- p * K1
+    tX <- t(X); idx <- which(tX != 0); jj <- (idx - 1L) %% p; ii <- (idx - 1L) %/% p + 1L; vv <- tX[idx]
+    cnt <- tabulate(ii, n)
+    rr <- rep((ii - 1L) * K1, times = K1) + rep(seq_len(K1), each = length(ii))
+    cc <- rep(jj, times = K1) + rep((seq_len(K1) - 1L) * p, each = length(ii))
+    o <- order(rr, cc)
+    A <- list(p = as.integer(c(0L, cumsum(rep(cnt, each = K1)))), i = as.integer(cc[o]), x = rep(vv, times = K1)[o],
+              nrow = as.integer(n * K1), ncol = as.integer(P))
     cnames <- paste0(rep(lev[-1], each = p), ":", rep(xn, K1))
   } else {
     xi <- which(xn == "(Intercept)"); Xs <- if (length(xi)) X[, -xi, drop = FALSE] else X; ps <- ncol(Xs)
@@ -70,7 +78,7 @@ fit_categorical <- function(formula, data, family, weights, offset, cov, control
       cnames <- paste0(rep(paste0(lev[-K], "|", lev[-1]), each = 1 + ps), ":", rep(c("(Intercept)", colnames(Xs)), K1))
     }
   }
-  colnames(A) <- cnames
+  if (is.matrix(A)) colnames(A) <- cnames
   # random effects: multinomial terms get K - 1 effects per column (category-major), acat terms one (scaled by k)
   re <- mf$re
   if (length(re) && any(vapply(re, function(r) !identical(r$kind, "term"), NA))) stop("smooth terms are not available for categorical models")

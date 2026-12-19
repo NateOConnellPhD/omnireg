@@ -109,6 +109,14 @@ engine_optimize <- function(ptr, par0, lower, factr, pgtol, maxit, lmm_m) {
     .Call(`_omnireg_engine_optimize`, ptr, par0, lower, factr, pgtol, maxit, lmm_m)
 }
 
+engine_ai_newton <- function(ptr, par0, lower, maxit, tol) {
+    .Call(`_omnireg_engine_ai_newton`, ptr, par0, lower, maxit, tol)
+}
+
+engine_ai <- function(ptr, par) {
+    .Call(`_omnireg_engine_ai`, ptr, par)
+}
+
 engine_grad_parts <- function(ptr, theta) {
     .Call(`_omnireg_engine_grad_parts`, ptr, theta)
 }
@@ -157,6 +165,10 @@ engine_glmm_parts <- function(ptr, par) {
     .Call(`_omnireg_engine_glmm_parts`, ptr, par)
 }
 
+engine_nore_newton <- function(ptr, par0, maxit, tol) {
+    .Call(`_omnireg_engine_nore_newton`, ptr, par0, maxit, tol)
+}
+
 engine_ptr_ok <- function(ptr) {
     .Call(`_omnireg_engine_ptr_ok`, ptr)
 }
@@ -201,6 +213,10 @@ bayes_chain <- function(ptr, layout, x0, warmup, iter, adaptDelta, maxDepth, sav
     .Call(`_omnireg_bayes_chain`, ptr, layout, x0, warmup, iter, adaptDelta, maxDepth, saveRanef, refresh, denseMax, Minv0, saveBdraws)
 }
 
+bayes_chains <- function(ptrs, layout, x0s, warmup, iter, adaptDelta, maxDepth, saveRanef, refresh, denseMax, Minv0, saveBdraws, seeds, nthreads) {
+    .Call(`_omnireg_bayes_chains`, ptrs, layout, x0s, warmup, iter, adaptDelta, maxDepth, saveRanef, refresh, denseMax, Minv0, saveBdraws, seeds, nthreads)
+}
+
 bayes_logp <- function(ptr, layout, x) {
     .Call(`_omnireg_bayes_logp`, ptr, layout, x)
 }
@@ -227,6 +243,10 @@ engine_glmm_time <- function(ptr, par, reps) {
 
 omni_set_threads <- function(k) {
     .Call(`_omnireg_omni_set_threads`, k)
+}
+
+omni_set_la <- function(mode) {
+    .Call(`_omnireg_omni_set_la`, mode)
 }
 
 lqmm_exact_cpp <- function(r, z, gstart, tau, sigma, psi) {
@@ -285,8 +305,16 @@ pen_folds_cpp <- function(n, K, R, strata) {
     .Call(`_omnireg_pen_folds_cpp`, n, K, R, strata)
 }
 
-pen_cv_curves_cpp <- function(x, y, w, spec, foldid, lambda, nthreads, full, offset, slope_pts) {
-    .Call(`_omnireg_pen_cv_curves_cpp`, x, y, w, spec, foldid, lambda, nthreads, full, offset, slope_pts)
+pen_block_cache_new <- function() {
+    .Call(`_omnireg_pen_block_cache_new`)
+}
+
+pen_block_cache_keep <- function(cache, keep) {
+    invisible(.Call(`_omnireg_pen_block_cache_keep`, cache, keep))
+}
+
+pen_cv_curves_cpp <- function(x, y, w, spec, foldid, lambda, nthreads, full, offset, slope_pts, cache = NULL) {
+    .Call(`_omnireg_pen_cv_curves_cpp`, x, y, w, spec, foldid, lambda, nthreads, full, offset, slope_pts, cache)
 }
 
 pen_cv_default_cpp <- function(x, y, w, spec, foldid, nlam, ratio, nthreads, offset) {
@@ -367,5 +395,13 @@ row_quad <- function(L, V) {
 
 knn_brute <- function(X, k) {
     .Call(`_omnireg_knn_brute`, X, k)
+}
+
+sim_stats <- function(S, y, fitted) {
+    .Call(`_omnireg_sim_stats`, S, y, fitted)
+}
+
+re_contrib_add <- function(out, codes, Xt, B) {
+    .Call(`_omnireg_re_contrib_add`, out, codes, Xt, B)
 }
 

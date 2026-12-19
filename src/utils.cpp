@@ -65,3 +65,47 @@ Rcpp::IntegerMatrix knn_brute(Rcpp::NumericMatrix X, int k) {
   }
   return out;
 }
+
+// One pass over the simulations S (n x nsim) for the simulated quantile residuals and their tests: per observation
+// the shares of simulations below and at-or-below y; per simulation the variance of S - fitted and the number of
+// zeros; the observations beyond every simulation; and whether S and y hold integers only.
+// [[Rcpp::export]]
+Rcpp::List sim_stats(Rcpp::NumericMatrix S, Rcpp::NumericVector y, Rcpp::NumericVector fitted) {
+  const int n = S.nrow(), ns = S.ncol();
+  if (y.size() != n || fitted.size() != n) Rcpp::stop("sim_stats: dimension mismatch");
+  std::vector<int> below(n, 0), atb(n, 0);
+  Rcpp::NumericVector spread(ns), zeros(ns);
+  bool integer = true;
+  const double* yv = y.begin(); const double* fv = fitted.begin();
+  for (int i = 0; i < n && integer; ++i) integer = std::fabs(yv[i] - std::round(yv[i])) < 1e-10;
+  for (int s = 0; s < ns; ++s) {
+    const double* c = S.begin() + (size_t)s * n;
+    double m = 0, ss = 0; int z = 0;
+    for (int i = 0; i < n; ++i) {
+      const double v = c[i];
+      below[i] += v < yv[i]; atb[i] += v <= yv[i]; z += v == 0;
+      if (integer && std::fabs(v - std::round(v)) >= 1e-10) integer = false;
+      const double r = v - fv[i], d = r - m; m += d / (i + 1); ss += d * (r - m);      // Welford
+    }
+    spread[s] = n > 1 ? ss / (n - 1) : NA_REAL; zeros[s] = z;
+  }
+  Rcpp::NumericVector lo(n), hi(n); int outl = 0;
+  for (int i = 0; i < n; ++i) { lo[i] = (double)below[i] / ns; hi[i] = (double)atb[i] / ns; outl += (atb[i] == 0) || (below[i] == ns); }
+  // beyond every simulation: all S > y (none at or below) or all S < y
+  return Rcpp::List::create(Rcpp::Named("lo") = lo, Rcpp::Named("hi") = hi, Rcpp::Named("spread") = spread, Rcpp::Named("zeros") = zeros,
+                            Rcpp::Named("outliers") = outl, Rcpp::Named("integer") = integer);
+}
+
+// out + (Z b)_i for one random-effects term: row i adds sum_a Xt[i, a] * B[code_i, a] (codes 1-based; a missing
+// code or value adds nothing). Returns a new vector.
+// [[Rcpp::export]]
+Rcpp::NumericVector re_contrib_add(Rcpp::NumericVector out, Rcpp::IntegerVector codes, Rcpp::NumericMatrix Xt, Rcpp::NumericMatrix B) {
+  const R_xlen_t n = out.size(); const int k = Xt.ncol(), L = B.nrow();
+  if (codes.size() != n || Xt.nrow() != n || B.ncol() != k) Rcpp::stop("re_contrib_add: dimensions");
+  Rcpp::NumericVector o = Rcpp::clone(out);
+  const int* cd = codes.begin(); const double* x = Xt.begin(); const double* b = B.begin(); double* op = o.begin();
+  for (R_xlen_t i = 0; i < n; ++i) { const int c = cd[i]; if (c == NA_INTEGER || c < 1 || c > L) continue;
+    double v = 0; for (int a = 0; a < k; ++a) v += x[i + a * n] * b[(c - 1) + (size_t)a * L];
+    if (!std::isnan(v)) op[i] += v; }
+  return o;
+}

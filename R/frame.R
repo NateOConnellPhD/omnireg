@@ -230,9 +230,12 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
   if (n == 0) stop("no complete observations")
 
   # fixed part
-  mfx <- stats::model.frame(fixed_f, data = d, na.action = stats::na.fail, drop.unused.levels = TRUE)
+  # the rows are complete in every variable already; a transformation can still make a missing value (log of a
+  # negative number), which the design or the response then shows
+  mfx <- stats::model.frame(fixed_f, data = d, na.action = stats::na.pass, drop.unused.levels = TRUE)
   tt <- attr(mfx, "terms")
   X <- stats::model.matrix(tt, mfx, contrasts.arg = contrasts)
+  if (anyNA(X) || (attr(tt, "response") > 0 && anyNA(unclass(mfx[[1L]]))) || anyNA(stats::model.offset(mfx))) stop("missing values in object")
   off <- stats::model.offset(mfx); off <- if (is.null(off)) rep(0, n) else as.numeric(off)
   if (!is.null(offset)) off <- off + as.numeric(offset[rows])
   yr <- if (attr(tt, "response") > 0) mfx[[1L]] else NULL

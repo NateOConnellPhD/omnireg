@@ -43,9 +43,21 @@ refit_fast <- function(fit, y_new, warm = TRUE) {
 }
 
 # threads for the OpenMP loops: option omnireg.threads, else the physical cores (2 under R CMD check limits)
+# the number of physical cores, counted once per session (detectCores(logical = FALSE) runs a system command)
+.omni_cores <- new.env(parent = emptyenv())
+physical_cores <- function() {
+  if (is.null(.omni_cores$n)) {
+    t <- tryCatch(parallel::detectCores(logical = FALSE), error = function(e) 1L)
+    .omni_cores$n <- if (is.na(t)) 1L else as.integer(t)
+  }
+  .omni_cores$n
+}
+# dense linear algebra in the mixed-model engine: the linked BLAS/LAPACK or Eigen's kernels, chosen by timing
+# unless options(omnireg.blas = "blas" | "eigen") says which
+la_mode <- function() switch(as.character(getOption("omnireg.blas", "auto"))[1], blas = 1L, eigen = 0L, -1L)
 omni_threads <- function() {
   t <- getOption("omnireg.threads")
-  if (is.null(t)) { t <- tryCatch(parallel::detectCores(logical = FALSE), error = function(e) 1L); if (is.na(t)) t <- 1L }
+  if (is.null(t)) t <- physical_cores()
   if (nzchar(Sys.getenv("_R_CHECK_LIMIT_CORES_"))) t <- min(t, 2L)
   max(1L, as.integer(t))
 }

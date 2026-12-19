@@ -482,6 +482,11 @@ cond_var <- function(fit) {
 #' @param ... unused
 #' @export
 simulate.regfit <- function(object, nsim = 1, seed = NULL, re.form = NA, ...) {
+  sim_draws(object, nsim, seed, re.form, as_matrix = FALSE)
+}
+
+# the simulations as a data frame (simulate()) or, for internal use, an n x nsim matrix (numeric responses)
+sim_draws <- function(object, nsim = 1, seed = NULL, re.form = NA, as_matrix = TRUE) {
   if (!is.null(seed)) set.seed(seed)
   fit <- object; fam <- fit$family; n <- fit$nobs
   if (identical(fit$type, "gee")) stop("simulate() is not available for GEE fits (a marginal model does not define the joint distribution)")
@@ -533,6 +538,7 @@ simulate.regfit <- function(object, nsim = 1, seed = NULL, re.form = NA, ...) {
     if (!is.null(zp_s)) y[stats::runif(n) < zp_s] <- 0
     out[[s]] <- y
   }
+  if (as_matrix && !is.factor(out[[1]])) return(matrix(as.double(unlist(out, use.names = FALSE)), n, nsim))
   out <- as.data.frame(out, col.names = paste0("sim_", seq_len(nsim)))
   out
 }

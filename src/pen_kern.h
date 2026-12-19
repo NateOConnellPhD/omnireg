@@ -213,8 +213,8 @@ PENK_T inline void log1p_v(const double* x, double* out, int n) {
 }
 // H = C' C for C n x m (column-major), H m x m (column-major, both triangles): blocks of 4 x 2
 // columns with eight accumulators, so that each value loaded serves several products
-PENK_T inline void syrk_v(const double* C, int n, int m, double* H) {
-  auto col = [&](int j) { return C + static_cast<size_t>(j) * n; };
+PENK_T inline void syrk_v(const double* const* C, int n, int m, double* H) {
+  auto col = [&](int j) { return C[j]; };
   int a = 0;
   for (; a + 4 <= m; a += 4) {
     const double *a0 = col(a), *a1 = col(a + 1), *a2 = col(a + 2), *a3 = col(a + 3);
@@ -476,8 +476,8 @@ inline void block42_n(const double* a0, const double* a1, const double* a2, cons
     r[4] += a0[i] * c1[i]; r[5] += a1[i] * c1[i]; r[6] += a2[i] * c1[i]; r[7] += a3[i] * c1[i];
   }
 }
-inline void syrk_n(const double* C, int n, int m, double* H) {
-  auto col = [&](int j) { return C + static_cast<size_t>(j) * n; };
+inline void syrk_n(const double* const* C, int n, int m, double* H) {
+  auto col = [&](int j) { return C[j]; };
   int a = 0;
   double r[8];
   for (; a + 4 <= m; a += 4) {
@@ -640,14 +640,21 @@ inline void vlog1p(const double* x, double* out, int n) {
 #endif
   for (int i = 0; i < n; ++i) out[i] = std::log1p(x[i]);
 }
-inline void syrk(const double* C, int n, int m, double* H) {
+// H = C'C (m x m) for the columns C[0..m-1] of length n, wherever they are stored
+inline void syrk_cols(const double* const* C, int n, int m, double* H) {
 #ifdef PENK_X86
   if (have_avx2()) { syrk_v(C, n, m, H); return; }
 #elif defined(PENK_NEON)
   syrk_n(C, n, m, H); return;
 #endif
   for (int a = 0; a < m; ++a)
-    for (int c = a; c < m; ++c) H[static_cast<size_t>(c) * m + a] = H[static_cast<size_t>(a) * m + c] = dot_s(C + static_cast<size_t>(a) * n, C + static_cast<size_t>(c) * n, n);
+    for (int c = a; c < m; ++c) H[static_cast<size_t>(c) * m + a] = H[static_cast<size_t>(a) * m + c] = dot_s(C[a], C[c], n);
+}
+// the same for an n x m column-major matrix
+inline void syrk(const double* C, int n, int m, double* H) {
+  std::vector<const double*> cp(m);
+  for (int j = 0; j < m; ++j) cp[j] = C + static_cast<size_t>(j) * n;
+  syrk_cols(cp.data(), n, m, H);
 }
 // all inner products of the columns in A with those in B (see cross_v; any na, nb)
 inline void cross(const double* const* A, int na, const double* const* B, int nb, int n, double* out, int ldo) {

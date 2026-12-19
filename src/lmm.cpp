@@ -19,11 +19,16 @@
 #include <RcppEigen.h>
 #include <R_ext/Lapack.h>
 #include <R_ext/BLAS.h>
+#include "omni_la.h"
+#include "pen_kern.h"
 #ifndef FCONE
 #define FCONE
 #endif
 #include <R_ext/Applic.h>
 #include <algorithm>
+#include <thread>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #ifdef _OPENMP
@@ -378,8 +383,7 @@ static inline void gemmB(bool ta, bool tb, const Mat& A, const Mat& B, Mat& C) {
     if (!ta && !tb) C.noalias() = A * B; else if (ta && !tb) C.noalias() = A.transpose() * B;
     else if (!ta && tb) C.noalias() = A * B.transpose(); else C.noalias() = A.transpose() * B.transpose();
     return; }
-  C.resize(m, nn); double one = 1.0, zero = 0.0; int lda = A.rows(), ldb = B.rows(), ldc = m;
-  F77_CALL(dgemm)(ta ? "T" : "N", tb ? "T" : "N", &m, &nn, &kk, &one, A.data(), &lda, B.data(), &ldb, &zero, C.data(), &ldc FCONE FCONE);
+  omnila::gemm(ta, tb, A, B, C);
 }
 // V = T' D T for the k x k block D of one level (D diagonal when every design row has at most one nonzero)
 static inline void tdtB(const Mat& T, const double* Dl, int kt, bool diagD, Mat& V) {
@@ -391,6 +395,41 @@ static inline void tdtB(const Mat& T, const double* Dl, int kt, bool diagD, Mat&
 }
 
 static inline double l1pexp(double x) { return x > 0 ? x + std::log1p(std::exp(-x)) : std::log1p(std::exp(x)); }
+
+// ---- kernels over the Z'WZ cross blocks, with the block sizes fixed at compile time for the common small cases
+// out += (Z'WZ)_cross b for one column: block (r, c) adds z b_c to rows r and z' b_r to rows c
+template <int K1, int K2>
+static void ztzCrossCol(int k1d, int k2d, size_t nb, const int* l1, const int* l2, int o1, int o2, const double* z, const double* bj, double* oj) {
+  const int k1 = K1 > 0 ? K1 : k1d, k2 = K2 > 0 ? K2 : k2d; const size_t bs = (size_t)k1 * k2;
+  for (size_t bi = 0; bi < nb; ++bi) { const int r0 = o1 + l1[bi] * k1, c0 = o2 + l2[bi] * k2; const double* zb = z + bi * bs;
+    for (int b = 0; b < k2; ++b) { const double* zc = zb + (size_t)b * k1; const double bv = bj[c0 + b]; double acc = 0;
+      for (int a = 0; a < k1; ++a) { oj[r0 + a] += zc[a] * bv; acc += zc[a] * bj[r0 + a]; }
+      oj[c0 + b] += acc; } }
+}
+// trace pieces: Q[t1][l1] += Mi12 (T2' Zb'), Q[t2][l2] += Mi12' (T1' Zb) for every cross block
+template <int K1, int K2>
+static void traceCross(int k1d, int k2d, size_t nb, const int* l1, const int* l2, const double* z, const double* MC,
+                       const double* T1, const double* T2, double* Q1base, double* Q2base) {
+  const int k1 = K1 > 0 ? K1 : k1d, k2 = K2 > 0 ? K2 : k2d; const size_t bs = (size_t)k1 * k2;
+  std::vector<double> W1(bs), W2(bs);
+  for (size_t bi = 0; bi < nb; ++bi) {
+    const double* Zb = z + bi * bs; const double* Mi = MC + bi * bs;
+    double* Q1 = Q1base + (size_t)l1[bi] * k1 * k1; double* Q2 = Q2base + (size_t)l2[bi] * k2 * k2;
+    for (int c = 0; c < k1; ++c) for (int b = 0; b < k2; ++b) { const double* tc = T2 + (size_t)b * k2; double sm = 0;
+      for (int bp = 0; bp < k2; ++bp) sm += tc[bp] * Zb[c + (size_t)bp * k1]; W1[b + (size_t)c * k2] = sm; }
+    for (int c = 0; c < k1; ++c) { double* qc = Q1 + (size_t)c * k1;
+      for (int b = 0; b < k2; ++b) { const double w = W1[b + (size_t)c * k2]; const double* mc = Mi + (size_t)b * k1; for (int a = 0; a < k1; ++a) qc[a] += mc[a] * w; } }
+    for (int c = 0; c < k2; ++c) for (int ap = 0; ap < k1; ++ap) { const double* tc = T1 + (size_t)ap * k1; const double* zc = Zb + (size_t)c * k1; double sm = 0;
+      for (int a = 0; a < k1; ++a) sm += tc[a] * zc[a]; W2[ap + (size_t)c * k1] = sm; }
+    for (int c = 0; c < k2; ++c) { const double* wc = W2.data() + (size_t)c * k1;
+      for (int b = 0; b < k2; ++b) { const double* mc = Mi + (size_t)b * k1; double sm = 0; for (int a = 0; a < k1; ++a) sm += mc[a] * wc[a]; Q2[b + (size_t)c * k2] += sm; } } }
+}
+#define OMNI_KDISPATCH(F, k1, k2, ...) do { \
+  if (k1 == 1 && k2 == 1) F<1, 1>(__VA_ARGS__); else if (k1 == 2 && k2 == 1) F<2, 1>(__VA_ARGS__); \
+  else if (k1 == 1 && k2 == 2) F<1, 2>(__VA_ARGS__); else if (k1 == 2 && k2 == 2) F<2, 2>(__VA_ARGS__); \
+  else if (k1 == 3 && k2 == 1) F<3, 1>(__VA_ARGS__); else if (k1 == 1 && k2 == 3) F<1, 3>(__VA_ARGS__); \
+  else if (k1 == 3 && k2 == 3) F<3, 3>(__VA_ARGS__); else if (k1 == 2 && k2 == 3) F<2, 3>(__VA_ARGS__); \
+  else if (k1 == 3 && k2 == 2) F<3, 2>(__VA_ARGS__); else F<0, 0>(__VA_ARGS__); } while (0)
 
 class MM {
 public:
@@ -466,13 +505,22 @@ public:
   bool denseM = false; Mat Md;       // sparse mode with a nearly dense M (spatial and other wide terms): LAPACK Cholesky
   std::vector<double> Zsel;
   int ts = -1, q2 = 0; std::vector<int> off2; std::vector<std::vector<std::pair<int, int>>> nbr;
-  std::vector<double> Ach1; std::vector<Mat> Achol;
+  std::vector<double> Ach1; std::vector<Mat> Achol; std::vector<double> ldAv;
   Mat S, Sinv;                     // block mode: S holds its lower Cholesky factor after factorizeBlock (LAPACK)
   std::vector<int> nbrStart, nbrO, nbrCi, nbrBi;   // scalar block mode: neighbours of each big-term level, flattened
   std::vector<double> nbrG, nbrB, nbrMB;
   std::vector<std::vector<int>> flatOf;             // cross index -> block -> flat neighbour index
   // vector-valued block mode: per big-term level, the stacked neighbour rows of S and the m_l x ks blocks
   std::vector<int> lvStart, lvRows; std::vector<double> lvB, lvC, lvG; bool denseUpd = false; int chunkLv = 1;
+  // for each unit u of the S block: the (level of the big term, flat neighbour index) pairs that touch it, in level order
+  std::vector<int> ucStart, ucLev, ucPos;
+  void buildUnitLists(const std::vector<int>& lvS, const std::vector<int>& rowsFlat) {
+    const int Ls = (int)lvS.size() - 1; ucStart.assign(q2 + 1, 0);
+    for (int f = 0; f < lvS[Ls]; ++f) ucStart[rowsFlat[f] + 1]++;
+    for (int u = 0; u < q2; ++u) ucStart[u + 1] += ucStart[u];
+    ucLev.assign(lvS[Ls], 0); ucPos.assign(lvS[Ls], 0); std::vector<int> fill(ucStart.begin(), ucStart.end() - 1);
+    for (int l = 0; l < Ls; ++l) for (int f = lvS[l]; f < lvS[l + 1]; ++f) { int u = rowsFlat[f]; ucLev[fill[u]] = l; ucPos[fill[u]] = f; fill[u]++; }
+  }
   double ldL2 = 0; bool facOK = false;
   long nDev = 0, nGrad = 0;
   // ---- LMM state
@@ -547,6 +595,7 @@ public:
           for (auto& e : nbr[l]) { flatOf[e.first][e.second] = (int)nbrO.size();
             nbrO.push_back(oIndex(cross[e.first], e.second)); nbrCi.push_back(e.first); nbrBi.push_back(e.second); } }
         nbrG.assign(nbrO.size(), 0.0); nbrB.assign(nbrO.size(), 0.0); nbrMB.assign(nbrO.size(), 0.0);
+        buildUnitLists(nbrStart, nbrO);
       } else {
         lvStart.assign(L[ts] + 1, 0);
         for (int l = 0; l < L[ts]; ++l) { for (auto& e : nbr[l]) { int o = oIndex(cross[e.first], e.second), ko = otherK(cross[e.first]);
@@ -557,6 +606,7 @@ public:
         for (auto& cr : cross) if (cr.role) { cr.Bv.clear(); cr.Gv.clear(); }
         double avgm = L[ts] ? (double)lvRows.size() / L[ts] : 0.0;
         denseUpd = avgm >= 0.25 * q2;
+        if (!denseUpd) buildUnitLists(lvStart, lvRows);
         chunkLv = std::max(1, (int)(4e6 / ((double)q2 * k[ts] + 1.0)));
       }
     } else buildSparsePattern();
@@ -582,7 +632,7 @@ public:
     WtW.resize(p + 1, p + 1);
     if (p > 0) {
       Mat XX = Mat::Zero(p, p); const double one = 1.0, zero = 0.0; const int nn = n, pp = p, inc = 1;
-      F77_CALL(dsyrk)("L", "T", &pp, &nn, &one, X.data(), &nn, &zero, XX.data(), &pp FCONE FCONE);
+      omnila::syrk(true, pp, nn, one, X.data(), nn, zero, XX.data(), pp);
       XX.triangularView<Eigen::StrictlyUpper>() = XX.transpose();
       Vec Xy(p); F77_CALL(dgemv)("T", &nn, &pp, &one, X.data(), &nn, y.data(), &inc, &zero, Xy.data(), &inc FCONE);
       WtW.topLeftCorner(p, p) = XX; WtW.col(p).head(p) = Xy; WtW.row(p).head(p) = Xy.transpose();
@@ -661,8 +711,15 @@ public:
     Mat out(B.rows(), B.cols());
     for (int t = 0; t < nT; ++t) { int kt = k[t];
       if (kt == 1) { out.middleRows(off[t], L[t]) = T[t](0, 0) * B.middleRows(off[t], L[t]); continue; }
-      Mat Tm = Lt ? Mat(T[t].transpose()) : T[t];
-      for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt; out.middleRows(r0, kt).noalias() = Tm * B.middleRows(r0, kt); } }
+      if (kt >= 24) { Mat Tm = Lt ? Mat(T[t].transpose()) : T[t];
+        for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt; out.middleRows(r0, kt).noalias() = Tm * B.middleRows(r0, kt); }
+        continue; }
+      const double* Tt = T[t].data(); const int m = B.cols();
+      for (int j = 0; j < m; ++j) { const double* bj = B.col(j).data(); double* oj = out.col(j).data();
+        for (int l = 0; l < L[t]; ++l) { const int r0 = off[t] + l * kt; const double* b = bj + r0; double* o = oj + r0;
+          if (Lt) { for (int a = 0; a < kt; ++a) { const double* tc = Tt + (size_t)a * kt; double s = 0; for (int i = 0; i < kt; ++i) s += tc[i] * b[i]; o[a] = s; } }
+          else { for (int a = 0; a < kt; ++a) o[a] = 0.0;
+                 for (int i = 0; i < kt; ++i) { const double bi = b[i]; const double* tc = Tt + (size_t)i * kt; for (int a = 0; a < kt; ++a) o[a] += tc[a] * bi; } } } } }
     return out;
   }
   Mat ztzMul(const Mat& B) const {                 // (Z'WZ) B from the blocks
@@ -674,15 +731,31 @@ public:
           for (size_t bi = 0; bi < cr.l1.size(); ++bi) { int r = o1 + l1[bi], c = o2 + l2[bi]; oj[r] += z[bi] * bj[c]; oj[c] += z[bi] * bj[r]; } } }
       return out;
     }
+    const int m = B.cols();
     for (int t = 0; t < nT; ++t) { int kt = k[t];
-      for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt;
-        out.middleRows(r0, kt).noalias() += Eigen::Map<const Mat>(&D[t][(size_t)l * kt * kt], kt, kt) * B.middleRows(r0, kt); } }
-    for (auto& cr : cross) { int k1 = k[cr.t1], k2 = k[cr.t2];
-      for (size_t bi = 0; bi < cr.l1.size(); ++bi) {
-        int r0 = off[cr.t1] + cr.l1[bi] * k1, c0 = off[cr.t2] + cr.l2[bi] * k2;
-        Eigen::Map<const Mat> Zb(&cr.z[bi * k1 * k2], k1, k2);
-        out.middleRows(r0, k1).noalias() += Zb * B.middleRows(c0, k2);
-        out.middleRows(c0, k2).noalias() += Zb.transpose() * B.middleRows(r0, k1); } }
+      if (kt >= 24) {
+        for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt;
+          out.middleRows(r0, kt).noalias() += Eigen::Map<const Mat>(&D[t][(size_t)l * kt * kt], kt, kt) * B.middleRows(r0, kt); }
+        continue; }
+      const double* Dt = D[t].data();
+      for (int j = 0; j < m; ++j) { const double* bj = B.col(j).data(); double* oj = out.col(j).data();
+        for (int l = 0; l < L[t]; ++l) { const int r0 = off[t] + l * kt; const double* Dl = Dt + (size_t)l * kt * kt; double* o = oj + r0;
+          for (int b = 0; b < kt; ++b) { const double bv = bj[r0 + b]; const double* dc = Dl + (size_t)b * kt; for (int a = 0; a < kt; ++a) o[a] += dc[a] * bv; } } } }
+    for (auto& cr : cross) { const int k1 = k[cr.t1], k2 = k[cr.t2];
+      if (k1 >= 24 || k2 >= 24) {
+        for (size_t bi = 0; bi < cr.l1.size(); ++bi) {
+          int r0 = off[cr.t1] + cr.l1[bi] * k1, c0 = off[cr.t2] + cr.l2[bi] * k2;
+          Eigen::Map<const Mat> Zb(&cr.z[bi * k1 * k2], k1, k2);
+          out.middleRows(r0, k1).noalias() += Zb * B.middleRows(c0, k2);
+          out.middleRows(c0, k2).noalias() += Zb.transpose() * B.middleRows(r0, k1); }
+        continue; }
+      const int o1 = off[cr.t1], o2 = off[cr.t2]; const int* l1 = cr.l1.data(); const int* l2 = cr.l2.data();
+      const double* z = cr.z.data(); const size_t nb = cr.l1.size();
+      const int nth = (double)nb * k1 * k2 * m >= 2e5 && m > 1 ? std::min(g_omni_threads, m) : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+      for (int j = 0; j < m; ++j) OMNI_KDISPATCH(ztzCrossCol, k1, k2, k1, k2, nb, l1, l2, o1, o2, z, B.col(j).data(), out.col(j).data()); }
     return out;
   }
 
@@ -799,7 +872,7 @@ public:
         for (size_t bi = 0; bi < cr.l1.size(); ++bi) { int r0 = off[cr.t1] + cr.l1[bi] * k1, c0 = off[cr.t2] + cr.l2[bi] * k2;
           gemmB(false, false, Mat(Eigen::Map<const Mat>(&cr.z[bi * k1 * k2], k1, k2)), T[cr.t2], ZT);
           gemmB(true, false, T[cr.t1], ZT, V2); Md.block(r0, c0, k1, k2) = V2; } }
-      int info = 0, nq = q; F77_CALL(dpotrf)("L", &nq, Md.data(), &nq, &info FCONE);
+      int info = omnila::potrf(Md);
       if (info != 0) return false;
       ldL2 = 0; for (int j = 0; j < q; ++j) ldL2 += std::log(Md(j, j)); ldL2 *= 2.0; return true;
     }
@@ -818,7 +891,7 @@ public:
         V.noalias() = T[cr.t1].transpose() * Eigen::Map<const Mat>(&cr.z[bi * k1 * k2], k1, k2) * T[cr.t2];
         for (int b = 0; b < k2; ++b) for (int a = 0; a < k1; ++a) mv[pos[c++]] = V(a, b); } }
     if (denseM) {
-      int info = 0, nq = q; F77_CALL(dpotrf)("L", &nq, Md.data(), &nq, &info FCONE);
+      int info = omnila::potrf(Md);
       if (info != 0) return false;
       ldL2 = 0; for (int j = 0; j < q; ++j) ldL2 += std::log(Md(j, j)); ldL2 *= 2.0; return true;
     }
@@ -836,8 +909,7 @@ public:
     if (N <= 4000 && (double)Lf.nonZeros() > 0.3 * N * (N + 1.0) / 2) {    // a nearly dense factor: LAPACK inverse, then read the pattern
       Mat Ld = Mat::Zero(N, N);
       for (int j = 0; j < N; ++j) for (int p = cp[j]; p < cp[j + 1]; ++p) Ld(ri[p], j) = lx[p];
-      int info = 0; F77_CALL(dtrtri)("L", "N", &N, Ld.data(), &N, &info FCONE FCONE);
-      F77_CALL(dlauum)("L", &N, Ld.data(), &N, &info FCONE);                // L^{-T} L^{-1}, lower triangle
+      int info = omnila::potri(Ld);                                    // L^{-T} L^{-1}, lower triangle
       if (info == 0) { for (int j = 0; j < N; ++j) for (int p = cp[j]; p < cp[j + 1]; ++p) Zsel[p] = Ld(ri[p], j); return; }
     }
     auto find = [&](int r, int c) -> int { const int* b = ri + cp[c]; const int* e = ri + cp[c + 1]; return (int)(std::lower_bound(b, e, r) - ri); };
@@ -865,12 +937,10 @@ public:
   inline int otherK(const Cross& cr) const { return cr.role == 1 ? k[cr.t2] : k[cr.t1]; }
   inline int otherT(const Cross& cr) const { return cr.role == 1 ? cr.t2 : cr.t1; }
   void Spotrs(Mat& B) const {                      // B <- S^{-1} B with the LAPACK factor in S
-    int info = 0, nq = q2, m = B.cols();
-    F77_CALL(dpotrs)("L", &nq, &m, S.data(), &nq, B.data(), &nq, &info FCONE);
+    omnila::potrs(S, B);
   }
   void Strsm(Mat& B) const {                       // B <- L_S^{-1} B
-    int nq = q2, m = B.cols(); double one = 1.0;
-    F77_CALL(dtrsm)("L", "L", "N", "N", &nq, &m, &one, S.data(), &nq, B.data(), &nq FCONE FCONE FCONE FCONE);
+    omnila::trsm(S, false, B);
   }
 
   bool factorizeBlock() {
@@ -879,30 +949,77 @@ public:
     const double oneS = pen.empty() || pen[ts] ? 1.0 : 0.0;
     if (ks == 1) { double s2 = T[ts](0, 0) * T[ts](0, 0); Ach1.resize(Ls);
       for (int l = 0; l < Ls; ++l) { double a = s2 * D[ts][l] + oneS; if (!(a > 0)) return false; Ach1[l] = std::sqrt(a); ldA += std::log(a); } }
-    else { Achol.resize(Ls); Mat A(ks, ks);
-      for (int l = 0; l < Ls; ++l) {
-        A.noalias() = T[ts].transpose() * Eigen::Map<const Mat>(&D[ts][(size_t)l * ks * ks], ks, ks) * T[ts]; A.diagonal().array() += oneS;
-        Eigen::LLT<Mat> c(A); if (c.info() != Eigen::Success) return false; Achol[l] = c.matrixL();
-        for (int j = 0; j < ks; ++j) ldA += 2.0 * std::log(Achol[l](j, j)); } }
+    else {                                           // A_l = T' D_l T + I and its Cholesky factor, level by level
+      if ((int)Achol.size() != Ls || (Ls && Achol[0].rows() != ks)) Achol.assign(Ls, Mat::Zero(ks, ks));
+      ldAv.assign(Ls, 0.0); int bad = 0; const double* Tt = T[ts].data();
+      const int nth = (double)Ls * ks * ks * ks >= 2e5 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel num_threads(nth) reduction(|:bad)
+#endif
+      { std::vector<double> W((size_t)ks * ks), A((size_t)ks * ks);
+#ifdef _OPENMP
+#pragma omp for schedule(static)
+#endif
+        for (int l = 0; l < Ls; ++l) {
+          const double* Dl = &D[ts][(size_t)l * ks * ks];
+          for (int b = 0; b < ks; ++b) for (int a = 0; a < ks; ++a) { double sm = 0; for (int c = 0; c < ks; ++c) sm += Dl[a + (size_t)c * ks] * Tt[c + (size_t)b * ks]; W[a + (size_t)b * ks] = sm; }
+          for (int b = 0; b < ks; ++b) for (int a = b; a < ks; ++a) { const double* tc = Tt + (size_t)a * ks; const double* wc = W.data() + (size_t)b * ks; double sm = 0;
+            for (int c = 0; c < ks; ++c) sm += tc[c] * wc[c]; A[a + (size_t)b * ks] = sm + (a == b ? oneS : 0.0); }
+          double* Lc = Achol[l].data(); double ld = 0;
+          for (int j = 0; j < ks; ++j) {
+            double d = A[j + (size_t)j * ks]; for (int r = 0; r < j; ++r) d -= Lc[j + (size_t)r * ks] * Lc[j + (size_t)r * ks];
+            if (!(d > 0)) { bad = 1; break; }
+            const double ljj = std::sqrt(d); Lc[j + (size_t)j * ks] = ljj; ld += 2.0 * std::log(ljj);
+            for (int i = 0; i < j; ++i) Lc[i + (size_t)j * ks] = 0.0;
+            for (int i = j + 1; i < ks; ++i) { double sm = A[i + (size_t)j * ks]; for (int r = 0; r < j; ++r) sm -= Lc[i + (size_t)r * ks] * Lc[j + (size_t)r * ks]; Lc[i + (size_t)j * ks] = sm / ljj; } }
+          ldAv[l] = ld; } }
+      if (bad) return false;
+      for (int l = 0; l < Ls; ++l) ldA += ldAv[l]; }
     if (scalar) {
       double ths = T[ts](0, 0);
       for (int l = 0; l < Ls; ++l) { double ia = 1.0 / (Ach1[l] * Ach1[l]);
         for (int f = nbrStart[l]; f < nbrStart[l + 1]; ++f) { const Cross& c = cross[nbrCi[f]];
           double b = ths * T[otherT(c)](0, 0) * c.z[nbrBi[f]]; nbrB[f] = b; nbrG[f] = b * ia; } }
     } else {
-      for (int l = 0; l < Ls; ++l) {
-        int m = lvStart[l + 1] - lvStart[l]; if (!m) continue;
-        size_t o0 = (size_t)lvStart[l] * ks;
-        Eigen::Map<Mat> Bl(&lvB[o0], m, ks), Cl(&lvC[o0], m, ks), Gl(&lvG[o0], m, ks);
-        int r = 0;
-        for (auto& e : nbr[l]) { const Cross& c = cross[e.first]; int ko = otherK(c), to = otherT(c);
-          if (c.role == 1) Bl.middleRows(r, ko).noalias() = T[to].transpose() * Eigen::Map<const Mat>(&c.z[(size_t)e.second * ks * ko], ks, ko).transpose() * T[ts];
-          else Bl.middleRows(r, ko).noalias() = T[to].transpose() * Eigen::Map<const Mat>(&c.z[(size_t)e.second * ko * ks], ko, ks) * T[ts];
-          r += ko; }
-        if (ks == 1) { Cl = Bl / Ach1[l]; Gl = Cl / Ach1[l]; }
-        else { Cl = Bl; Achol[l].transpose().triangularView<Eigen::Upper>().solveInPlace<Eigen::OnTheRight>(Cl);
-               Gl = Cl; Achol[l].triangularView<Eigen::Lower>().solveInPlace<Eigen::OnTheRight>(Gl); }
-      }
+      // per level: B_l (rows: the level's neighbours), C_l = B_l L_l^{-T}, G_l = C_l L_l^{-1} = B_l A_l^{-1}
+      const double* Tts = T[ts].data();
+      const int nth = (double)lvStart[Ls] * ks * ks >= 2e5 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel num_threads(nth)
+#endif
+      { std::vector<double> U;
+#ifdef _OPENMP
+#pragma omp for schedule(static)
+#endif
+        for (int l = 0; l < Ls; ++l) {
+          const int m = lvStart[l + 1] - lvStart[l]; if (!m) continue;
+          const size_t o0 = (size_t)lvStart[l] * ks;
+          double* Bl = &lvB[o0]; double* Cl = &lvC[o0]; double* Gl = &lvG[o0];
+          int r = 0;
+          for (auto& e : nbr[l]) { const Cross& c = cross[e.first]; const int ko = otherK(c), to = otherT(c);
+            const double* zb = &c.z[(size_t)e.second * ks * ko]; const double* Tto = T[to].data();
+            if (ko == 1) { const double tto = Tto[0];        // the block is a vector either way
+              for (int b = 0; b < ks; ++b) { const double* tc = Tts + (size_t)b * ks; double sm = 0; for (int d = 0; d < ks; ++d) sm += zb[d] * tc[d]; Bl[r + (size_t)b * m] = tto * sm; } }
+            else {                                          // U = Zx T_ts (ko x ks), Zx the block oriented ko x ks; B = T_to' U
+              U.resize((size_t)ko * ks);
+              for (int b = 0; b < ks; ++b) for (int cc = 0; cc < ko; ++cc) { double sm = 0;
+                if (c.role == 1) { for (int d = 0; d < ks; ++d) sm += zb[d + (size_t)cc * ks] * Tts[d + (size_t)b * ks]; }
+                else { for (int d = 0; d < ks; ++d) sm += zb[cc + (size_t)d * ko] * Tts[d + (size_t)b * ks]; }
+                U[cc + (size_t)b * ko] = sm; }
+              for (int b = 0; b < ks; ++b) for (int a = 0; a < ko; ++a) { const double* tc = Tto + (size_t)a * ko; double sm = 0;
+                for (int cc = 0; cc < ko; ++cc) sm += tc[cc] * U[cc + (size_t)b * ko]; Bl[r + a + (size_t)b * m] = sm; } }
+            r += ko; }
+          if (ks == 1) { const double ia = 1.0 / Ach1[l]; for (int a = 0; a < m; ++a) { Cl[a] = Bl[a] * ia; Gl[a] = Cl[a] * ia; } continue; }
+          const Mat& Lc = Achol[l];
+          for (int j = 0; j < ks; ++j) { double* cj = Cl + (size_t)j * m; const double* bj = Bl + (size_t)j * m;   // C L' = B
+            for (int a = 0; a < m; ++a) cj[a] = bj[a];
+            for (int i = 0; i < j; ++i) { const double lji = Lc(j, i); const double* ci = Cl + (size_t)i * m; for (int a = 0; a < m; ++a) cj[a] -= ci[a] * lji; }
+            const double il = 1.0 / Lc(j, j); for (int a = 0; a < m; ++a) cj[a] *= il; }
+          for (int j = ks - 1; j >= 0; --j) { double* gj = Gl + (size_t)j * m; const double* cj = Cl + (size_t)j * m;   // G L = C
+            for (int a = 0; a < m; ++a) gj[a] = cj[a];
+            for (int i = j + 1; i < ks; ++i) { const double lij = Lc(i, j); const double* gi = Gl + (size_t)i * m; for (int a = 0; a < m; ++a) gj[a] -= gi[a] * lij; }
+            const double il = 1.0 / Lc(j, j); for (int a = 0; a < m; ++a) gj[a] *= il; }
+        } }
     }
     // S = C - sum_l G_l B_l' (lower triangle; neighbours are sorted by S index)
     S.setZero();
@@ -914,10 +1031,14 @@ public:
       for (size_t bi = 0; bi < cr.l1.size(); ++bi) { int o1 = off2[cr.t1] + cr.l1[bi] * k1, o2 = off2[cr.t2] + cr.l2[bi] * k2;
         Mat V = T[cr.t1].transpose() * Eigen::Map<const Mat>(&cr.z[bi * k1 * k2], k1, k2) * T[cr.t2];
         if (o1 > o2) S.block(o1, o2, k1, k2) += V; else S.block(o2, o1, k2, k1) += V.transpose(); } }
-    if (scalar) {
+    if (scalar) {                                  // S -= sum_l g_l b_l' column by column: each column's updates in level order
       const int* oo = nbrO.data(); const double* gg = nbrG.data(); const double* bb = nbrB.data();
-      for (int l = 0; l < Ls; ++l) { int f0 = nbrStart[l], f1 = nbrStart[l + 1];
-        for (int b = f0; b < f1; ++b) { double* col = S.col(oo[b]).data(); double bv = bb[b];
+      const int nth = q2 >= 64 && nbrO.size() >= 20000 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(dynamic, 16)
+#endif
+      for (int u = 0; u < q2; ++u) { double* col = S.col(u).data();
+        for (int e = ucStart[u]; e < ucStart[u + 1]; ++e) { const int b = ucPos[e], f1 = nbrStart[ucLev[e] + 1]; const double bv = bb[b];
           for (int a = b; a < f1; ++a) col[oo[a]] -= gg[a] * bv; } }
     } else if (denseUpd) {                         // S -= sum_l C_l C_l' by chunked dense rank-k updates
       for (int l0 = 0; l0 < Ls; l0 += chunkLv) { int l1 = std::min(Ls, l0 + chunkLv), kc = (l1 - l0) * ks;
@@ -926,17 +1047,18 @@ public:
           const int* rows = &lvRows[lvStart[l]]; for (int b = 0; b < ks; ++b) { double* cc = Cc.col((l - l0) * ks + b).data(); const double* cl = Cl.col(b).data();
             for (int a = 0; a < m; ++a) cc[rows[a]] = cl[a]; } }
         int nq = q2; double mone = -1.0, one = 1.0;
-        F77_CALL(dsyrk)("L", "N", &nq, &kc, &mone, Cc.data(), &nq, &one, S.data(), &nq FCONE FCONE); }
-    } else {                                       // sparse neighbourhoods: per-level update and scatter
-      Mat P;
-      for (int l = 0; l < Ls; ++l) { int m = lvStart[l + 1] - lvStart[l]; if (!m) continue;
-        Eigen::Map<const Mat> Cl(&lvC[(size_t)lvStart[l] * ks], m, ks);
-        P.noalias() = Cl * Cl.transpose(); const int* rows = &lvRows[lvStart[l]];
-        for (int b = 0; b < m; ++b) { double* col = S.col(rows[b]).data(); const double* pc = P.col(b).data();
-          for (int a = b; a < m; ++a) col[rows[a]] -= pc[a]; } }
+        omnila::syrk(false, nq, kc, mone, Cc.data(), nq, one, S.data(), nq); }
+    } else {                                       // sparse neighbourhoods: S -= sum_l C_l C_l' column by column, in level order
+      const int nth = q2 >= 64 && lvRows.size() >= 20000 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(dynamic, 16)
+#endif
+      for (int u = 0; u < q2; ++u) { double* col = S.col(u).data();
+        for (int e = ucStart[u]; e < ucStart[u + 1]; ++e) { const int l = ucLev[e], s0 = lvStart[l], m = lvStart[l + 1] - s0, a = ucPos[e] - s0;
+          const double* Cl = &lvC[(size_t)s0 * ks]; const int* rows = &lvRows[s0];
+          for (int ap = a; ap < m; ++ap) { double v = 0; for (int j = 0; j < ks; ++j) v += Cl[ap + (size_t)j * m] * Cl[a + (size_t)j * m]; col[rows[ap]] -= v; } } }
     }
-    int info = 0, nq = q2;
-    F77_CALL(dpotrf)("L", &nq, S.data(), &nq, &info FCONE);   // lower triangle only
+    int info = omnila::potrf(S);   // lower triangle only
     if (info != 0) return false;
     double ldS = 0; for (int j = 0; j < q2; ++j) ldS += std::log(S(j, j));
     ldL2 = ldA + 2.0 * ldS; return true;
@@ -959,29 +1081,29 @@ public:
           xj[r0] = v; } }
       return x;
     }
-    Mat tmp;
-    for (int l = 0; l < Ls; ++l) { int m = lvStart[l + 1] - lvStart[l]; if (!m) continue; int r0 = off[ts] + l * ks;
-      Eigen::Map<const Mat> Gl(&lvG[(size_t)lvStart[l] * ks], m, ks); const int* rows = &lvRows[lvStart[l]];
-      tmp.noalias() = Gl * r.middleRows(r0, ks);
-      for (int j = 0; j < mc; ++j) { double* rc = r2.col(j).data(); const double* tc = tmp.col(j).data(); for (int a = 0; a < m; ++a) rc[rows[a]] -= tc[a]; } }
+    for (int l = 0; l < Ls; ++l) { const int m = lvStart[l + 1] - lvStart[l]; if (!m) continue; const int r0 = off[ts] + l * ks;
+      const double* Gl = &lvG[(size_t)lvStart[l] * ks]; const int* rows = &lvRows[lvStart[l]];
+      for (int j = 0; j < mc; ++j) { double* rc = r2.col(j).data(); const double* rl = r.col(j).data() + r0;
+        for (int b = 0; b < ks; ++b) { const double v = rl[b]; if (v == 0) continue; const double* gc = Gl + (size_t)b * m;
+          for (int a = 0; a < m; ++a) rc[rows[a]] -= gc[a] * v; } } }
     Mat x2 = r2; Spotrs(x2);
     for (int t = 0; t < nT; ++t) if (t != ts) x.middleRows(off[t], k[t] * L[t]) = x2.middleRows(off2[t], k[t] * L[t]);
-    Mat X2l;
-    for (int l = 0; l < Ls; ++l) { int r0 = off[ts] + l * ks; int m = lvStart[l + 1] - lvStart[l];
-      Mat x1 = r.middleRows(r0, ks);
-      if (ks == 1) x1 /= (Ach1[l] * Ach1[l]);
-      else { Achol[l].triangularView<Eigen::Lower>().solveInPlace(x1); Achol[l].transpose().triangularView<Eigen::Upper>().solveInPlace(x1); }
-      if (m) { Eigen::Map<const Mat> Gl(&lvG[(size_t)lvStart[l] * ks], m, ks); const int* rows = &lvRows[lvStart[l]];
-        X2l.resize(m, mc); for (int j = 0; j < mc; ++j) for (int a = 0; a < m; ++a) X2l(a, j) = x2(rows[a], j);
-        x1.noalias() -= Gl.transpose() * X2l; }
-      x.middleRows(r0, ks) = x1; }
+    for (int l = 0; l < Ls; ++l) { const int r0 = off[ts] + l * ks; const int m = lvStart[l + 1] - lvStart[l];
+      const double* Gl = m ? &lvG[(size_t)lvStart[l] * ks] : nullptr; const int* rows = m ? &lvRows[lvStart[l]] : nullptr;
+      for (int j = 0; j < mc; ++j) { double* x1 = x.col(j).data() + r0; const double* rl = r.col(j).data() + r0;
+        if (ks == 1) x1[0] = rl[0] / (Ach1[l] * Ach1[l]);
+        else { const Mat& Lc = Achol[l];
+          for (int i = 0; i < ks; ++i) { double sm = rl[i]; for (int c = 0; c < i; ++c) sm -= Lc(i, c) * x1[c]; x1[i] = sm / Lc(i, i); }
+          for (int i = ks - 1; i >= 0; --i) { double sm = x1[i]; for (int c = i + 1; c < ks; ++c) sm -= Lc(c, i) * x1[c]; x1[i] = sm / Lc(i, i); } }
+        if (m) { const double* x2j = x2.col(j).data();
+          for (int b = 0; b < ks; ++b) { const double* gc = Gl + (size_t)b * m; double sm = 0; for (int a = 0; a < m; ++a) sm += gc[a] * x2j[rows[a]]; x1[b] -= sm; } } } }
     return x;
   }
 
   // ||halfSolve(b)||^2 = b' M^{-1} b (column-wise inner products)
   Mat halfSolve(const Mat& b) const {
     if (mode == 1 && denseM) { Mat x = b; int nq = q, m = b.cols(); double one = 1.0;
-      F77_CALL(dtrsm)("L", "L", "N", "N", &nq, &m, &one, Md.data(), &nq, x.data(), &nq FCONE FCONE FCONE FCONE); return x; }
+      omnila::trsm(Md, false, x); (void)nq; (void)m; (void)one; return x; }
     if (mode == 1) { Mat x = llt.permutationP() * b; llt.matrixL().solveInPlace(x); return x; }
     const int ks = k[ts], Ls = L[ts], m = b.cols();
     Mat out(q, m);                                   // rows: big-term units first, then the S block
@@ -993,14 +1115,14 @@ public:
           for (int f = nbrStart[l]; f < nbrStart[l + 1]; ++f) pj[nbrO[f]] -= nbrG[f] * bv; } }
       Strsm(b2p); out.bottomRows(q2) = b2p; return out;
     }
-    Mat tmp;
-    for (int l = 0; l < Ls; ++l) { int r0 = off[ts] + l * ks; int mm = lvStart[l + 1] - lvStart[l];
-      if (ks == 1) out.row(l) = b.row(r0) / Ach1[l];
-      else { Mat y1 = b.middleRows(r0, ks); Achol[l].triangularView<Eigen::Lower>().solveInPlace(y1); out.middleRows(l * ks, ks) = y1; }
-      if (!mm) continue;
-      Eigen::Map<const Mat> Gl(&lvG[(size_t)lvStart[l] * ks], mm, ks); const int* rows = &lvRows[lvStart[l]];
-      tmp.noalias() = Gl * b.middleRows(r0, ks);
-      for (int j = 0; j < m; ++j) { double* bc = b2p.col(j).data(); const double* tc = tmp.col(j).data(); for (int a = 0; a < mm; ++a) bc[rows[a]] -= tc[a]; } }
+    for (int l = 0; l < Ls; ++l) { const int r0 = off[ts] + l * ks; const int mm = lvStart[l + 1] - lvStart[l];
+      const double* Gl = mm ? &lvG[(size_t)lvStart[l] * ks] : nullptr; const int* rows = mm ? &lvRows[lvStart[l]] : nullptr;
+      for (int j = 0; j < m; ++j) { const double* bl = b.col(j).data() + r0; double* y1 = out.col(j).data() + (size_t)l * ks;
+        if (ks == 1) y1[0] = bl[0] / Ach1[l];
+        else { const Mat& Lc = Achol[l]; for (int i = 0; i < ks; ++i) { double sm = bl[i]; for (int c = 0; c < i; ++c) sm -= Lc(i, c) * y1[c]; y1[i] = sm / Lc(i, i); } }
+        if (!mm) continue;
+        double* bc = b2p.col(j).data();
+        for (int c = 0; c < ks; ++c) { const double v = bl[c]; if (v == 0) continue; const double* gc = Gl + (size_t)c * mm; for (int a = 0; a < mm; ++a) bc[rows[a]] -= gc[a] * v; } } }
     Strsm(b2p);
     out.bottomRows(q2) = b2p;
     return out;
@@ -1009,14 +1131,14 @@ public:
   bool factorize() { facOK = (mode == 1) ? factorizeSparse() : factorizeBlock(); return facOK; }
   Mat solveM(const Mat& r) const {
     if (mode == 2) return solveBlock(r);
-    if (denseM) { Mat x = r; int nq = q, m = r.cols(), info = 0; F77_CALL(dpotrs)("L", &nq, &m, Md.data(), &nq, x.data(), &nq, &info FCONE); return x; }
+    if (denseM) { Mat x = r; omnila::potrs(Md, x); return x; }
     Mat x = llt.permutationP() * r; llt.matrixL().solveInPlace(x); llt.matrixU().solveInPlace(x); return llt.permutationPinv() * x;
   }
 
   // ---- M^{-1} on the block pattern: unit diagonal blocks (MinvD) and cross blocks (MC)
   void computeMinv() {
     if (mode == 1 && denseM) {                      // full inverse from the LAPACK factor, then the blocks
-      Mat Mi = Md; int nq = q, info = 0; F77_CALL(dpotri)("L", &nq, Mi.data(), &nq, &info FCONE);
+      Mat Mi = Md; omnila::potri(Mi);
       for (int j = 0; j < q; ++j) for (int i = 0; i < j; ++i) Mi(i, j) = Mi(j, i);
       for (int t = 0; t < nT; ++t) { int kt = k[t];
         for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt;
@@ -1038,13 +1160,21 @@ public:
       return;
     }
     const int ks = k[ts], Ls = L[ts];
-    Sinv = S; { int info = 0, nq = q2; F77_CALL(dpotri)("L", &nq, Sinv.data(), &nq, &info FCONE); }
-    for (int j = 0; j < q2; ++j) for (int i = 0; i < j; ++i) Sinv(i, j) = Sinv(j, i);
+    Sinv = S; omnila::potri(Sinv);
+    { const int nth = q2 >= 256 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(dynamic, 32)
+#endif
+      for (int j = 0; j < q2; ++j) for (int i = 0; i < j; ++i) Sinv(i, j) = Sinv(j, i); }
     for (int t = 0; t < nT; ++t) if (t != ts) { int kt = k[t];
       for (int l = 0; l < L[t]; ++l) { int o = off2[t] + l * kt;
         Eigen::Map<Mat>(&MinvD[t][(size_t)l * kt * kt], kt, kt) = Sinv.block(o, o, kt, kt); } }
     if (scalar) {
       const int* oo = nbrO.data(); const double* gg = nbrG.data();
+      const int nth = nbrO.size() >= 20000 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(dynamic, 16)
+#endif
       for (int l = 0; l < Ls; ++l) { int f0 = nbrStart[l], f1 = nbrStart[l + 1];
         double MA = 1.0 / (Ach1[l] * Ach1[l]);
         for (int a = f0; a < f1; ++a) { double H = 0; const double* col = Sinv.col(oo[a]).data();
@@ -1052,16 +1182,28 @@ public:
           nbrMB[a] = -H; MA += gg[a] * H; }
         MinvD[ts][l] = MA; }
     } else {
-      auto finishLevel = [&](int l, const Mat& Hl) {        // Hl = Sinv[rows_l, rows_l] G_l  (m x ks)
-        int m = lvStart[l + 1] - lvStart[l];
-        Mat MA(ks, ks);
-        if (ks == 1) MA(0, 0) = 1.0 / (Ach1[l] * Ach1[l]);
-        else { MA = Mat::Identity(ks, ks); Achol[l].triangularView<Eigen::Lower>().solveInPlace(MA); MA = MA.transpose() * MA; }
-        if (m) { Eigen::Map<const Mat> Gl(&lvG[(size_t)lvStart[l] * ks], m, ks); MA.noalias() += Gl.transpose() * Hl;
-          int r = 0;
-          for (auto& e : nbr[l]) { Cross& c = cross[e.first]; int ko = otherK(c);
-            Eigen::Map<Mat>(&c.MB[(size_t)e.second * ko * ks], ko, ks) = -Hl.middleRows(r, ko); r += ko; } }
-        Eigen::Map<Mat>(&MinvD[ts][(size_t)l * ks * ks], ks, ks) = MA;
+      // Hl = Sinv[rows_l, rows_l] G_l (m x ks), read as Hl(a, b) = H[(hr ? hr[a] : a) + b * ldH]
+      auto finishLevel = [&](int l, const double* H, int ldH, const int* hr, double* Linv) {
+        const int m = lvStart[l + 1] - lvStart[l];
+        double* MA = &MinvD[ts][(size_t)l * ks * ks];
+        if (ks == 1) MA[0] = 1.0 / (Ach1[l] * Ach1[l]);
+        else {                                         // A_l^{-1} = L^{-T} L^{-1}
+          const Mat& Lc = Achol[l]; std::fill(Linv, Linv + (size_t)ks * ks, 0.0);
+          for (int j = 0; j < ks; ++j) { Linv[j + (size_t)j * ks] = 1.0 / Lc(j, j);
+            for (int i = j + 1; i < ks; ++i) { double sm = 0; for (int r = j; r < i; ++r) sm += Lc(i, r) * Linv[r + (size_t)j * ks]; Linv[i + (size_t)j * ks] = -sm / Lc(i, i); } }
+          for (int j = 0; j < ks; ++j) for (int i = 0; i < ks; ++i) { double sm = 0;
+            for (int r = std::max(i, j); r < ks; ++r) sm += Linv[r + (size_t)i * ks] * Linv[r + (size_t)j * ks]; MA[i + (size_t)j * ks] = sm; } }
+        if (!m) return;
+        const double* Gl = &lvG[(size_t)lvStart[l] * ks];
+        for (int j = 0; j < ks; ++j) { const double* hc = H + (size_t)j * ldH;
+          for (int i = 0; i < ks; ++i) { const double* gc = Gl + (size_t)i * m; double sm = 0;
+            if (hr) { for (int a = 0; a < m; ++a) sm += gc[a] * hc[hr[a]]; } else { for (int a = 0; a < m; ++a) sm += gc[a] * hc[a]; }
+            MA[i + (size_t)j * ks] += sm; } }
+        int r = 0;
+        for (auto& e : nbr[l]) { Cross& c = cross[e.first]; const int ko = otherK(c); double* mb = &c.MB[(size_t)e.second * ko * ks];
+          for (int j = 0; j < ks; ++j) { const double* hc = H + (size_t)j * ldH;
+            if (hr) { for (int a = 0; a < ko; ++a) mb[a + (size_t)j * ko] = -hc[hr[r + a]]; } else { for (int a = 0; a < ko; ++a) mb[a + (size_t)j * ko] = -hc[r + a]; } }
+          r += ko; }
       };
       if (denseUpd) {
         for (int l0 = 0; l0 < Ls; l0 += chunkLv) { int l1 = std::min(Ls, l0 + chunkLv), kc = (l1 - l0) * ks;
@@ -1069,16 +1211,35 @@ public:
           for (int l = l0; l < l1; ++l) { int m = lvStart[l + 1] - lvStart[l]; Eigen::Map<const Mat> Gl(&lvG[(size_t)lvStart[l] * ks], m, ks);
             const int* rows = &lvRows[lvStart[l]]; for (int b = 0; b < ks; ++b) for (int a = 0; a < m; ++a) Gc(rows[a], (l - l0) * ks + b) = Gl(a, b); }
           Mat Hc; gemmB(false, false, Sinv, Gc, Hc);
-          Mat Hl;
-          for (int l = l0; l < l1; ++l) { int m = lvStart[l + 1] - lvStart[l]; const int* rows = &lvRows[lvStart[l]];
-            Hl.resize(m, ks); for (int b = 0; b < ks; ++b) for (int a = 0; a < m; ++a) Hl(a, b) = Hc(rows[a], (l - l0) * ks + b);
-            finishLevel(l, Hl); } }
-      } else {
-        Mat Ssub, Hl;
-        for (int l = 0; l < Ls; ++l) { int m = lvStart[l + 1] - lvStart[l]; const int* rows = &lvRows[lvStart[l]];
-          if (m) { Ssub.resize(m, m); for (int b = 0; b < m; ++b) for (int a = 0; a < m; ++a) Ssub(a, b) = Sinv(rows[a], rows[b]);
-            Mat Gl = Eigen::Map<const Mat>(&lvG[(size_t)lvStart[l] * ks], m, ks); gemmB(false, false, Ssub, Gl, Hl); } else Hl.resize(0, ks);
-          finishLevel(l, Hl); }
+          const int nth = (double)kc * q2 >= 2e5 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel num_threads(nth)
+#endif
+          { std::vector<double> Linv((size_t)ks * ks);
+#ifdef _OPENMP
+#pragma omp for schedule(static)
+#endif
+            for (int l = l0; l < l1; ++l) finishLevel(l, Hc.data() + (size_t)(l - l0) * ks * q2, q2, &lvRows[lvStart[l]], Linv.data()); } }
+      } else {                                     // H_l = Sinv[rows_l, rows_l] G_l level by level (columns of Sinv read at the level's rows)
+        const int nth = lvRows.size() >= 20000 ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel num_threads(nth)
+#endif
+        { std::vector<double> Hl, acc, Linv((size_t)ks * ks);
+#ifdef _OPENMP
+#pragma omp for schedule(dynamic, 8)
+#endif
+          for (int l = 0; l < Ls; ++l) { const int s0 = lvStart[l], m = lvStart[l + 1] - s0; const int* rows = &lvRows[s0];
+            Hl.assign((size_t)m * ks, 0.0); acc.resize(ks);
+            const double* Gl = &lvG[(size_t)s0 * ks]; double* H = Hl.data();
+            // Sinv[rows_l, rows_l] is symmetric: read each column below the diagonal only (rows are ascending)
+            for (int b = 0; b < m; ++b) { const double* col = Sinv.col(rows[b]).data();
+              const double sbb = col[rows[b]];
+              for (int j = 0; j < ks; ++j) acc[j] = sbb * Gl[b + (size_t)j * m];
+              for (int a = b + 1; a < m; ++a) { const double sv = col[rows[a]];
+                for (int j = 0; j < ks; ++j) { H[a + (size_t)j * m] += sv * Gl[b + (size_t)j * m]; acc[j] += sv * Gl[a + (size_t)j * m]; } }
+              for (int j = 0; j < ks; ++j) H[b + (size_t)j * m] += acc[j]; }
+            finishLevel(l, Hl.data(), m, nullptr, Linv.data()); } }
       }
     }
     if (scalar) {
@@ -1115,13 +1276,23 @@ public:
           gemmB(false, false, Mat(Eigen::Map<const Mat>(&MinvD[t][(size_t)l * kt * kt], kt, kt)), TD, Ql);
           Eigen::Map<Mat>(&Q[t][(size_t)l * kt * kt], kt, kt) += Ql; }
         continue; }
-      for (int l = 0; l < L[t]; ++l) Eigen::Map<Mat>(&Q[t][(size_t)l * kt * kt], kt, kt).noalias() +=
-        Eigen::Map<const Mat>(&MinvD[t][(size_t)l * kt * kt], kt, kt) * T[t].transpose() * Eigen::Map<const Mat>(&D[t][(size_t)l * kt * kt], kt, kt); }
-    for (auto& cr : cross) { int k1 = k[cr.t1], k2 = k[cr.t2];
-      for (size_t bi = 0; bi < cr.l1.size(); ++bi) {
-        Eigen::Map<const Mat> Zb(&cr.z[bi * k1 * k2], k1, k2), Mi12(&cr.MC[bi * k1 * k2], k1, k2);
-        Eigen::Map<Mat>(&Q[cr.t1][(size_t)cr.l1[bi] * k1 * k1], k1, k1).noalias() += Mi12 * T[cr.t2].transpose() * Zb.transpose();
-        Eigen::Map<Mat>(&Q[cr.t2][(size_t)cr.l2[bi] * k2 * k2], k2, k2).noalias() += Mi12.transpose() * T[cr.t1].transpose() * Zb; } }
+      // Q_l += Minv_l (T' D_l)
+      std::vector<double> W((size_t)kt * kt); const double* Tt = T[t].data();
+      for (int l = 0; l < L[t]; ++l) {
+        const double* Dl = &D[t][(size_t)l * kt * kt]; const double* Mi = &MinvD[t][(size_t)l * kt * kt]; double* Ql = &Q[t][(size_t)l * kt * kt];
+        for (int c = 0; c < kt; ++c) for (int a = 0; a < kt; ++a) { const double* tc = Tt + (size_t)a * kt; const double* dc = Dl + (size_t)c * kt;
+          double s = 0; for (int b = 0; b < kt; ++b) s += tc[b] * dc[b]; W[a + (size_t)c * kt] = s; }
+        for (int c = 0; c < kt; ++c) { double* qc = Ql + (size_t)c * kt;
+          for (int a = 0; a < kt; ++a) { const double w = W[a + (size_t)c * kt]; const double* mc = Mi + (size_t)a * kt; for (int i = 0; i < kt; ++i) qc[i] += mc[i] * w; } } } }
+    for (auto& cr : cross) { const int k1 = k[cr.t1], k2 = k[cr.t2];
+      if (k1 >= 24 || k2 >= 24) {
+        for (size_t bi = 0; bi < cr.l1.size(); ++bi) {
+          Eigen::Map<const Mat> Zb(&cr.z[bi * k1 * k2], k1, k2), Mi12(&cr.MC[bi * k1 * k2], k1, k2);
+          Eigen::Map<Mat>(&Q[cr.t1][(size_t)cr.l1[bi] * k1 * k1], k1, k1).noalias() += Mi12 * T[cr.t2].transpose() * Zb.transpose();
+          Eigen::Map<Mat>(&Q[cr.t2][(size_t)cr.l2[bi] * k2 * k2], k2, k2).noalias() += Mi12.transpose() * T[cr.t1].transpose() * Zb; }
+        continue; }
+      OMNI_KDISPATCH(traceCross, k1, k2, k1, k2, cr.l1.size(), cr.l1.data(), cr.l2.data(), cr.z.data(), cr.MC.data(),
+                     T[cr.t1].data(), T[cr.t2].data(), Q[cr.t1].data(), Q[cr.t2].data()); }
     return Q;
   }
 
@@ -1160,7 +1331,7 @@ public:
     if (p > 0) {
       Mat Xs = X; for (int j = 0; j < p; ++j) Xs.col(j).array() *= sw.array();
       Mat XX = Mat::Zero(p, p); const double one = 1.0, zero = 0.0; const int nn = n, pp = p;
-      F77_CALL(dsyrk)("L", "T", &pp, &nn, &one, Xs.data(), &nn, &zero, XX.data(), &pp FCONE FCONE);
+      omnila::syrk(true, pp, nn, one, Xs.data(), nn, zero, XX.data(), pp);
       XX.triangularView<Eigen::StrictlyUpper>() = XX.transpose();
       Vec wz = w.cwiseProduct(z); Vec Xy = X.transpose() * wz;
       WtW.topLeftCorner(p, p) = XX; WtW.col(p).head(p) = Xy; WtW.row(p).head(p) = Xy.transpose();
@@ -1228,6 +1399,137 @@ public:
     }
     const double rf = fixScale > 0 ? 1.0 / fixScale : nn / r2;
     for (int i = 0; i < ntheta; ++i) g[i] = gT[i] + rf * gR[i] + gX[i];
+  }
+  // Average information (Gilmour, Thompson and Cullis 1995) of the profiled (RE)ML criterion in theta, at the last
+  // deviance evaluation: AI_ij = y'P V_i P V_j P y / 2 with V_i = dV/dtheta_i. Here V_i P y = Z v_i with
+  // v_i = E_i u + Lambda E_i' Z'eps (u the conditional modes, eps the conditional residuals, E_i = dLambda/dtheta_i), so
+  // every quadratic form is computed in random-effects space from the cross-products: w_i'H^{-1}w_j = v_i'Z'Z v_j -
+  // c_i'M^{-1}c_j with c = Lambda'Z'Z v. The residual variance is profiled out by the Schur complement of its entry.
+  // Returns the deviance-scale matrix (2 AI).
+  Mat lmmAI() {
+    Vec beta = betaLMM();
+    Vec uu = solveM(Mat(bW.col(p) - bW.leftCols(p) * beta));
+    Vec ZtE = ZtW.col(p) - ZtW.leftCols(p) * beta - ztzMul(lambdaMul(uu, false));
+    Mat Wv = Mat::Zero(q, ntheta), Ev = Mat::Zero(q, ntheta);
+    for (int t = 0; t < nT; ++t) { int kt = k[t], c = thOff[t];
+      for (int j0 = 0; j0 < kt; ++j0) for (int i0 = j0; i0 < kt; ++i0, ++c)
+        for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt; Wv(r0 + i0, c) += uu[r0 + j0]; Ev(r0 + j0, c) += ZtE[r0 + i0]; } }
+    Wv += lambdaMul(Ev, false);
+    Mat A1 = ztzMul(Wv), C = lambdaMul(A1, true), Sm = solveM(C);
+    Mat G = Wv.transpose() * A1; G.noalias() -= C.transpose() * Sm;
+    if (p > 0) {
+      Mat Am = solveM(Mat(bW.leftCols(p)));
+      Mat XW = ZtW.leftCols(p).transpose() * Wv; XW.noalias() -= Am.transpose() * C;
+      Mat F = R.topLeftCorner(p, p).transpose().triangularView<Eigen::Lower>().solve(XW);
+      G.noalias() -= F.transpose() * F;
+    }
+    G = (G + G.transpose()) / 2.0;
+    if (fixScale > 0) return G / fixScale;
+    const double nn = reml ? (double)(n - p) : (double)n;
+    Vec a = Wv.transpose() * ZtE;
+    G.noalias() -= a * a.transpose() / r2;
+    return G * (nn / r2);
+  }
+  // Newton iterations on the profiled (RE)ML deviance with the exact gradient and the average-information matrix and
+  // Armijo backtracking. Bounds: a step that would cross a bound moves the coordinate a tenth of the way to it (so a
+  // standard deviation is not sent to zero, where its gradient and information vanish, by one long step); a coordinate
+  // within 1e-8 of its bound with the gradient pointing out is held there.
+  // The GLMM analogue at the conditional modes (Laplace fits, one linear predictor, no extra parameters): the
+  // working linear mixed model with weights W and response z = eta + d1/W, scale 1. On the deviance scale the
+  // theta block is the average information w_i'H^{-1}w_j with w_i = Z v_i, v_i = E_i u + Lambda E_i'Z'd1 (the working
+  // residual H^{-1}(z - X beta) is the score d1, and Lambda'Z'd1 = u at the mode); the beta block is 2 X'H^{-1}X; the
+  // cross block is X'H^{-1}w_i (the average of its observed value 2 X'H^{-1}w_i and its expectation 0).
+  // H^{-1} = W - W Z Lambda M^{-1} Lambda'Z'W, so every block comes from Z'WZ, Z'WX and X'WX. Terms with a flat
+  // prior (Laplace REML: the fixed effects carried as random effects) have no identity in M, which makes H^{-1}
+  // the projection of the integrated model, and no covariance parameters (E_i is zero on them).
+  Mat glmmAI() {
+    const int np = ntheta + p;
+    Vec Ztr = Zt(Mat(d1)).col(0);
+    Mat Wv = Mat::Zero(q, ntheta), Ev = Mat::Zero(q, ntheta);
+    for (int t = 0; t < nT; ++t) { int kt = k[t], c = thOff[t];
+      for (int j0 = 0; j0 < kt; ++j0) for (int i0 = j0; i0 < kt; ++i0, ++c)
+        for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt; Wv(r0 + i0, c) += u[r0 + j0]; Ev(r0 + j0, c) += Ztr[r0 + i0]; } }
+    Wv += lambdaMul(Ev, false);
+    Mat XW(n, p); for (int j = 0; j < p; ++j) XW.col(j) = X.col(j).cwiseProduct(w);
+    Mat ZWX = Zt(XW);                                    // Z'WX
+    Mat Bq(q, ntheta + p); Bq << Wv, Mat::Zero(q, p);
+    Mat A1 = ztzMul(Wv);                                 // Z'WZ v
+    Mat Call(q, ntheta + p); Call << lambdaMul(A1, true), lambdaMul(ZWX, true);
+    Mat Sm = solveM(Call);
+    Mat H(np, np);
+    Mat Ct = Call.leftCols(ntheta), Cx = Call.rightCols(p), St = Sm.leftCols(ntheta), Sx = Sm.rightCols(p);
+    H.topLeftCorner(ntheta, ntheta) = Wv.transpose() * A1 - Ct.transpose() * St;
+    Mat XWX = X.transpose() * XW;
+    H.bottomRightCorner(p, p) = 2.0 * (XWX - Cx.transpose() * Sx);
+    Mat Xc = ZWX.transpose() * Wv - Cx.transpose() * St;  // X'H^{-1}w
+    H.bottomLeftCorner(p, ntheta) = Xc; H.topRightCorner(ntheta, p) = Xc.transpose();
+    return (H + H.transpose()) / 2.0;
+  }
+  // Newton iterations on the profiled (RE)ML deviance (LMMs, theta) or the Laplace deviance (GLMMs, theta and beta)
+  // with the exact gradient and the average information, Armijo backtracking, and a trust box on the theta steps.
+  // A step that would cross a bound moves the coordinate a tenth of the way to it; a coordinate at its bound with the
+  // gradient pointing out is held there; a standard deviation heading to zero ends the iterations (its information
+  // vanishes there) and the quasi-Newton optimizer takes over from the point reached.
+  Rcpp::List aiNewton(Vec x, const Vec& lo, int maxit, double tol) {
+    const bool lmm = family == 0; const int np = lmm ? ntheta : ntheta + p; Vec g(np);
+    auto devF = [&](const Vec& v) { return lmm ? lmmDeviance(v.data()) : glmmDeviance(v.data()); };
+    auto gradF = [&](const Vec& v) { if (lmm) lmmGradient(v.data(), g.data()); else glmmGradient(v.data(), g.data()); };
+    auto proj = [&](Vec v) { for (int i = 0; i < np; ++i) if (std::isfinite(lo[i]) && v[i] < lo[i]) v[i] = lo[i]; return v; };
+    auto bent = [&](const Vec& x0, const Vec& v) { Vec o = v;
+      for (int i = 0; i < np; ++i) if (std::isfinite(lo[i]) && o[i] < lo[i]) { double gap = x0[i] - lo[i]; o[i] = gap > 1e-8 ? lo[i] + 0.1 * gap : lo[i]; }
+      return o; };
+    long d0 = nDev, g0 = nGrad;
+    x = proj(x); haveState = false;
+    double d = devF(x);
+    bool conv = false; int it = 0; std::string msg = "iteration limit"; double rad = 0.5;
+    if (!std::isfinite(d)) msg = "deviance not finite at the start";
+    else {
+      gradF(x);
+      for (; it < maxit; ++it) {
+        Mat H = lmm ? lmmAI() : glmmAI();
+        std::vector<int> fr;
+        for (int i = 0; i < np; ++i) { bool atLo = std::isfinite(lo[i]) && x[i] <= lo[i] + 1e-8; if (!(atLo && g[i] >= 0)) fr.push_back(i); }
+        const int nf = fr.size();
+        if (!nf) { conv = true; msg = "converged"; break; }
+        Mat Hf(nf, nf); Vec gf(nf);
+        for (int a = 0; a < nf; ++a) { gf[a] = g[fr[a]]; for (int b = 0; b < nf; ++b) Hf(a, b) = H(fr[a], fr[b]); }
+        if (!Hf.allFinite() || !gf.allFinite()) { msg = "information not finite"; break; }
+        double hmax = Hf.diagonal().cwiseAbs().maxCoeff(), ridge = 0;
+        Eigen::LLT<Mat> ll(Hf);
+        while (ll.info() != Eigen::Success || !(ll.matrixL().toDenseMatrix().diagonal().minCoeff() > 1e-10 * std::sqrt(hmax + 1e-300))) {
+          ridge = ridge > 0 ? ridge * 10 : 1e-10 * (hmax + 1e-300);
+          if (ridge > 1e6 * (hmax + 1e-300)) break;
+          Mat Hr = Hf; Hr.diagonal().array() += ridge; ll.compute(Hr); }
+        if (ll.info() != Eigen::Success) { msg = "information not positive definite"; break; }
+        Vec dxf = -ll.solve(gf);
+        double dec = -gf.dot(dxf);
+        if (!(dec >= 0) || !std::isfinite(dec)) { msg = "no descent direction"; break; }
+        if (dec <= std::min(tol * (1.0 + std::abs(d)), 1e-10 + 1e-15 * std::abs(d))) { conv = true; msg = "converged"; break; }
+        Vec dx = Vec::Zero(np); for (int a = 0; a < nf; ++a) dx[fr[a]] = dxf[a];
+        bool clipped = false;                                                      // trust box on theta: each step at most rad
+        for (int i = 0; i < ntheta; ++i) if (std::abs(dx[i]) > rad) { dx[i] = dx[i] > 0 ? rad : -rad; clipped = true; }
+        const double pred = -(g.dot(dx) + 0.5 * dx.dot(H * dx));
+        double t = 1.0, dn = INF; Vec xn; bool acc = false;
+        for (int ls = 0; ls < 40; ++ls) { xn = bent(x, x + t * dx); dn = devF(xn);
+          if (std::isfinite(dn) && dn <= d + 1e-4 * g.dot(xn - x)) { acc = true; break; }
+          t *= 0.5; }
+        if (!acc) { haveState = false; devF(x);                                  // no decrease left at working precision
+          if (dec <= 1e-8 * (1.0 + std::abs(d))) { conv = true; msg = "converged"; } else msg = "line search failed";
+          break; }
+        double dd = d - dn;
+        { const double rho = pred > 0 ? dd / pred : 0.0;
+          double used = 0; for (int i = 0; i < ntheta; ++i) used = std::max(used, std::abs(xn[i] - x[i]));
+          if (t < 1.0 || rho < 0.25) rad = std::max(1e-4, 0.5 * std::max(used, 1e-3));
+          else if (rho > 0.75 && clipped) rad = std::min(1e3, 2.0 * rad); }
+        x = xn; d = dn; gradF(x);
+        if (dd <= 0.1 * tol * (1.0 + std::abs(d)) && t == 1.0) { conv = true; msg = "converged"; ++it; break; }
+        bool nearBound = false;
+        for (int i = 0; i < np; ++i) if (std::isfinite(lo[i]) && x[i] - lo[i] < 1e-3) nearBound = true;
+        if (nearBound) { msg = "boundary"; ++it; break; }
+      }
+    }
+    return Rcpp::List::create(Rcpp::Named("par") = x, Rcpp::Named("deviance") = d, Rcpp::Named("converged") = conv,
+      Rcpp::Named("iter") = it, Rcpp::Named("message") = msg, Rcpp::Named("n_dev") = (double)(nDev - d0), Rcpp::Named("n_grad") = (double)(nGrad - g0));
   }
   Rcpp::List lmmResults() {
     Vec beta = betaLMM();
@@ -1899,6 +2201,96 @@ public:
       } else for (int i = 0; i < n; ++i) addExtraGrad(i, eta[i], hv[i], zlv[i], g + ntheta + p);
     }
   }
+  // ---- models without random effects: Newton's method on (fixed effects, extra parameters) of the log-likelihood.
+  // The fixed-effect block of the Hessian is the exact observed information X'WX (W = -l''(eta)), formed once per
+  // iteration; the rows of the extra parameters (dispersion, zero model, family parameters, ordinal thresholds) are
+  // central differences of their exact gradient. Deviance scale (-2 log L) throughout.
+  double noreDev(const Vec& x, Vec& e) {
+    if (nx) setExtra(x.data() + p);
+    e = X * x.head(p) + offset;
+    const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
+    std::vector<double> lv(n);
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+    for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; obs<0>(i, e[i], ll, g1, g2, g3); lv[i] = ll; }
+    double s = 0; for (int i = 0; i < n; ++i) s += lv[i];
+    double d = -2.0 * (s + llConst);
+    return std::isfinite(d) ? d : INF;
+  }
+  void noreGrad(const Vec& x, Vec& G, Vec& wv) {
+    Vec e; if (nx) setExtra(x.data() + p);
+    e = X * x.head(p) + offset;
+    const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
+    Vec g1v(n); wv.resize(n);
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+    for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; obs<2>(i, e[i], ll, g1, g2, g3); g1v[i] = g1; wv[i] = -g2; }
+    G.resize(p + nx);
+    G.head(p) = -2.0 * (X.transpose() * g1v);
+    if (nx) {
+      std::vector<double> buf((size_t)n * nx, 0.0);
+      if (family != 6) {
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+        for (int i = 0; i < n; ++i) addExtraGrad(i, e[i], 0.0, 0.0, &buf[(size_t)i * nx]);
+      } else for (int i = 0; i < n; ++i) addExtraGrad(i, e[i], 0.0, 0.0, &buf[(size_t)i * nx]);
+      for (int j = 0; j < nx; ++j) G[p + j] = 0;
+      for (int i = 0; i < n; ++i) for (int j = 0; j < nx; ++j) { double v = buf[(size_t)i * nx + j]; if (v != 0.0) G[p + j] += v; }
+    }
+  }
+  void noreHess(const Vec& x, const Vec& wv, Mat& H) {
+    const int m = p + nx; H.setZero(m, m);
+    Mat WX = X.array().colwise() * wv.array();
+    H.topLeftCorner(p, p) = 2.0 * (X.transpose() * WX);
+    for (int j = 0; j < nx; ++j) {
+      const double h = 1e-5 * std::max(1.0, std::abs(x[p + j]));
+      Vec xp = x, xm = x, Gp, Gm, wt; xp[p + j] += h; xm[p + j] -= h;
+      noreGrad(xp, Gp, wt); noreGrad(xm, Gm, wt);
+      Vec col = (Gp - Gm) / (2.0 * h);
+      H.col(p + j) = col; H.row(p + j) = col.transpose();
+    }
+    if (nx) { Mat Bx = H.bottomRightCorner(nx, nx); H.bottomRightCorner(nx, nx) = 0.5 * (Bx + Bx.transpose()); }
+    if (nx) setExtra(x.data() + p);
+  }
+  Rcpp::List noreNewton(Vec x, int maxit, double tol) {
+    const int m = p + nx; Vec e, G, wv; Mat H;
+    double dev0 = noreDev(x, e); if (!std::isfinite(dev0)) return Rcpp::List::create(Rcpp::Named("converged") = false);
+    bool conv = false, fresh = false; int it = 0; double dec = NAN;
+    for (; it < maxit; ++it) {
+      noreGrad(x, G, wv); noreHess(x, wv, H); fresh = true;
+      if (!G.allFinite() || !H.allFinite()) break;
+      // Newton direction; a ridge where the Hessian is not positive definite
+      Vec dlt; double lam = 0, sc = std::max(1e-300, H.diagonal().cwiseAbs().maxCoeff());
+      for (int tr = 0; tr < 30; ++tr) {
+        Eigen::LLT<Mat> ch(H + lam * Mat::Identity(m, m));
+        if (ch.info() == Eigen::Success) { dlt = -ch.solve(G); if (dlt.allFinite()) break; }
+        lam = lam == 0 ? 1e-8 * sc : lam * 10; dlt.resize(0);
+      }
+      if (dlt.size() != m) break;
+      dec = -G.dot(dlt);
+      if (dec < tol * (1.0 + std::abs(dev0))) {
+        // converged: one more full Newton step takes the estimates to rounding (quadratic convergence)
+        Vec xn = x + dlt; double dn = noreDev(xn, e);
+        if (std::isfinite(dn) && dn <= dev0 + 1e-10 * (1.0 + std::abs(dev0))) { x = xn; dev0 = dn; fresh = false; }
+        conv = true; break;
+      }
+      double a = 1; bool acc = false; Vec xn;
+      for (int ls = 0; ls < 40; ++ls, a *= 0.5) {
+        xn = x + a * dlt; double dn = noreDev(xn, e);
+        if (std::isfinite(dn) && dn <= dev0 - 1e-4 * a * dec) { x = xn; dev0 = dn; acc = true; fresh = false; break; }
+      }
+      if (!acc) { conv = dec < 1e-6 * (1.0 + std::abs(dev0)); break; }
+    }
+    if (!fresh) { noreGrad(x, G, wv); noreHess(x, wv, H); }
+    dev0 = noreDev(x, e);
+    haveState = false;
+    return Rcpp::List::create(Rcpp::Named("par") = x, Rcpp::Named("deviance") = dev0, Rcpp::Named("gradient") = G,
+                              Rcpp::Named("H") = H, Rcpp::Named("iter") = it, Rcpp::Named("decrement") = dec,
+                              Rcpp::Named("converged") = conv);
+  }
   Rcpp::List glmmResults() {
     return Rcpp::List::create(Rcpp::Named("u") = u, Rcpp::Named("b") = Vec(lambdaMul(u, false)), Rcpp::Named("eta") = eta,
       Rcpp::Named("mu") = mu, Rcpp::Named("deviance") = devVal, Rcpp::Named("ldL2") = ldL2, Rcpp::Named("pendev") = pdev,
@@ -2073,6 +2465,20 @@ Rcpp::List engine_optimize(SEXP ptr, Rcpp::NumericVector par0, Rcpp::NumericVect
   return res;
 }
 
+// [[Rcpp::export]]
+Rcpp::List engine_ai_newton(SEXP ptr, Rcpp::NumericVector par0, Rcpp::NumericVector lower, int maxit, double tol) {
+  Rcpp::XPtr<MM> m(ptr);
+  if (m->multi || (m->family != 0 && m->nx)) Rcpp::stop("average-information Newton: not for this model");
+  return m->aiNewton(Vec(Eigen::Map<Eigen::VectorXd>(par0.begin(), par0.size())), Vec(Eigen::Map<Eigen::VectorXd>(lower.begin(), lower.size())), maxit, tol);
+}
+// [[Rcpp::export]]
+Eigen::MatrixXd engine_ai(SEXP ptr, Rcpp::NumericVector par) {   // at par (the last evaluation is reused when it was at par)
+  Rcpp::XPtr<MM> m(ptr);
+  if (m->family == 0) { m->lmmDeviance(par.begin()); return m->lmmAI(); }
+  if (m->multi || m->nx) Rcpp::stop("average information: not for this model");
+  m->glmmDeviance(par.begin()); return m->glmmAI();
+}
+
 // ---------------- primitives for inference (state: last deviance evaluation) ----------------
 // [[Rcpp::export]]
 Rcpp::List engine_grad_parts(SEXP ptr, Rcpp::NumericVector theta) {
@@ -2134,22 +2540,22 @@ Rcpp::List engine_kr(SEXP ptr, Rcpp::NumericVector theta, double s2, Rcpp::List 
   Mat S = m.lambdaMul(K, true);                                   // Lambda' K
   Mat Lm = m.lambdaMul(Mat(S.transpose()), true).transpose();     // (Lambda'(Lambda'K)')' = Lambda'K Lambda
   Lm.diagonal().array() += 1.0;
-  F77_CALL(dpotrf)("L", &q, Lm.data(), &q, &info FCONE); if (info) Rcpp::stop("KR: Cholesky of M failed");
+  info = omnila::potrf(Lm); if (info) Rcpp::stop("KR: Cholesky of M failed");
   Mat ZX = m.ZtW.leftCols(p), XX = m.WtW.topLeftCorner(p, p);
   Mat Tm = m.lambdaMul(ZX, true);                                 // Lambda'Z'X
   // Y = L^{-1} S (in place in S), A*s2 = K - Y'Y (in place in K)
-  F77_CALL(dtrsm)("L", "L", "N", "N", &q, &q, &one, Lm.data(), &q, S.data(), &q FCONE FCONE FCONE FCONE);
-  F77_CALL(dsyrk)("L", "T", &q, &q, &mone, S.data(), &q, &one, K.data(), &q FCONE FCONE);
+  omnila::trsm(Lm, false, S);
+  omnila::syrk(true, q, q, mone, S.data(), q, one, K.data(), q);
   K.triangularView<Eigen::StrictlyUpper>() = K.transpose();
   Mat& A = K; A /= s2;                                            // Z'V^{-1}Z
   // v1 = L^{-1}Tm, u1 = M^{-1}Tm, u2 = M^{-1}u1
-  Mat v1 = Tm; F77_CALL(dtrsm)("L", "L", "N", "N", &q, &p, &one, Lm.data(), &q, v1.data(), &q FCONE FCONE FCONE FCONE);
-  Mat u1 = v1; F77_CALL(dtrsm)("L", "L", "T", "N", &q, &p, &one, Lm.data(), &q, u1.data(), &q FCONE FCONE FCONE FCONE);
-  Mat u2 = u1; F77_CALL(dpotrs)("L", &q, &p, Lm.data(), &q, u2.data(), &q, &info FCONE);
+  Mat v1 = Tm; omnila::trsm(Lm, false, v1);
+  Mat u1 = v1; omnila::trsm(Lm, true, u1);
+  Mat u2 = u1; omnila::potrs(Lm, u2);
   Mat SMiT = S.transpose() * v1;                                  // S'M^{-1}Tm = Y'v1
   Mat B = (ZX - SMiT) / s2;                                       // Z'V^{-1}X
   // W2 = M^{-1}S = L^{-T}Y: diagonal unit blocks of S'M^{-2}S, and S'M^{-2}Tm
-  Mat W2 = S; F77_CALL(dtrsm)("L", "L", "T", "N", &q, &q, &one, Lm.data(), &q, W2.data(), &q FCONE FCONE FCONE FCONE);
+  Mat W2 = S; omnila::trsm(Lm, true, W2);
   Mat Dm = (ZX - SMiT - W2.transpose() * u1) / (s2 * s2);         // Z'V^{-2}X
   std::vector<Mat> Fdiag(m.nT);                                   // per term: k x (k L) unit blocks of Z'V^{-2}Z
   for (int t = 0; t < m.nT; ++t) { int kt = m.k[t]; Fdiag[t].resize(kt, (size_t)kt * m.L[t]);
@@ -2161,7 +2567,7 @@ Rcpp::List engine_kr(SEXP ptr, Rcpp::NumericVector theta, double s2, Rcpp::List 
   Mat XV3X = (XX - Tm.transpose() * u1 - u1.transpose() * u1 - u1.transpose() * u2) / (s2 * s2 * s2);
   // tr(V^{-2}) = (n - q + ||M^{-1}||_F^2) / s2^2
   double fro;
-  { Mat Mi = Lm; F77_CALL(dpotri)("L", &q, Mi.data(), &q, &info FCONE);
+  { Mat Mi = Lm; info = omnila::potri(Mi);
     Mi.triangularView<Eigen::StrictlyUpper>() = Mi.transpose(); fro = Mi.squaredNorm(); }
   double trV2 = (n - q + fro) / (s2 * s2);
   Mat Phi = Cm.inverse();
@@ -2235,6 +2641,13 @@ Rcpp::List engine_glmm_parts(SEXP ptr, Rcpp::NumericVector par) {
 }
 
 // ---------------- misc helpers ----------------
+// [[Rcpp::export]]
+Rcpp::List engine_nore_newton(SEXP ptr, const Eigen::Map<Eigen::VectorXd> par0, int maxit, double tol) {
+  Rcpp::XPtr<MM> m(ptr);
+  if (m->multi) Rcpp::stop("engine_nore_newton: models without random effects only");
+  return m->noreNewton(Vec(par0), maxit, tol);
+}
+
 // [[Rcpp::export]]
 bool engine_ptr_ok(SEXP ptr) { return TYPEOF(ptr) == EXTPTRSXP && R_ExternalPtrAddr(ptr) != nullptr; }
 // [[Rcpp::export]]
@@ -2606,6 +3019,7 @@ public:
   }
 
   // other families: beta, v, covariance and extras jointly
+  std::vector<double> ta, tb, tc;              // scratch for the vectorized likelihoods
   double jointLik(const Vec& x, const Vec& theta, Vec& g, Vec& gth) {
     const int p = lay.p, n = m.n;
     if (lay.nT) m.setTheta(theta.data());
@@ -2622,6 +3036,20 @@ public:
         s += wi * ll; d1[i] = wi * g1;
         for (int j = 0; j < m.nd; ++j) gxj[j] += -2.0 * wi * dl * m.Xd(i, j);
         for (int k = 0; k < m.nsp; ++k) gxj[m.nd + k] += -2.0 * wi * ds[k]; }
+    } else if (m.family == 1 && m.link == 0 && !m.nzi) {
+      // binomial logit over the data at once (vector exp and log1p): the same terms as obs()
+      ta.resize(n); tb.resize(n); tc.resize(n);
+      for (int i = 0; i < n; ++i) ta[i] = -std::fabs(eta[i]);
+      penk::vexp(ta.data(), tb.data(), n); penk::vlog1p(tb.data(), tc.data(), n);
+      for (int i = 0; i < n; ++i) { const double e = eta[i], t = tb[i], mi = m.mtrials[i], yi = m.y[i];
+        const double pi = e >= 0 ? 1.0 / (1.0 + t) : t / (1.0 + t);
+        s += yi * e - mi * (std::max(e, 0.0) + tc[i]); d1[i] = yi - mi * pi; }
+    } else if (m.family == 2 && !m.nzi && !m.hurdle) {
+      // Poisson log over the data at once
+      ta.resize(n); tb.resize(n);
+      for (int i = 0; i < n; ++i) ta[i] = std::min(eta[i], 700.0);
+      penk::vexp(ta.data(), tb.data(), n);
+      for (int i = 0; i < n; ++i) { const double yi = m.y[i], mu = eta[i] > 700.0 ? std::exp(eta[i]) : tb[i]; s += yi * eta[i] - mu; d1[i] = yi - mu; }
     } else
       for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; m.obs<1>(i, eta[i], ll, g1, g2, g3); s += ll; d1[i] = g1; }
     if (!std::isfinite(s)) return -INF;
@@ -2643,6 +3071,24 @@ public:
 };
 
 // ---------------------------------------------------------------------------------------------
+// A chain's own random stream (chains run in threads, where R's generator cannot be used): xoshiro256**
+// (Blackman and Vigna 2021) seeded through splitmix64, uniforms from the top 53 bits, normals by the polar method
+struct Rng {
+  uint64_t s[4]; bool haveSpare = false; double spare = 0.0;
+  static uint64_t rotl(uint64_t x, int k) { return (x << k) | (x >> (64 - k)); }
+  explicit Rng(uint64_t seed) { uint64_t z = seed; for (int i = 0; i < 4; ++i) { z += 0x9e3779b97f4a7c15ULL; uint64_t t = z;
+      t = (t ^ (t >> 30)) * 0xbf58476d1ce4e5b9ULL; t = (t ^ (t >> 27)) * 0x94d049bb133111ebULL; s[i] = t ^ (t >> 31); } }
+  uint64_t next() { const uint64_t r = rotl(s[1] * 5, 7) * 9, t = s[1] << 17; s[2] ^= s[0]; s[3] ^= s[1]; s[1] ^= s[2]; s[0] ^= s[3]; s[2] ^= t; s[3] = rotl(s[3], 45); return r; }
+  double unif() { return ((next() >> 11) + 0.5) * (1.0 / 9007199254740992.0); }   // in (0, 1)
+  double norm() {
+    if (haveSpare) { haveSpare = false; return spare; }
+    double u, v, r2;
+    do { u = 2.0 * unif() - 1.0; v = 2.0 * unif() - 1.0; r2 = u * u + v * v; } while (r2 >= 1.0 || r2 == 0.0);
+    const double f = std::sqrt(-2.0 * std::log(r2) / r2); spare = v * f; haveSpare = true; return u * f;
+  }
+};
+
+// ---------------------------------------------------------------------------------------------
 // NUTS (multinomial sampling, generalized no-U-turn criterion with the extra checks across subtrees)
 struct PS { Vec q, p, g; double lp; };
 
@@ -2652,7 +3098,9 @@ public:
   bool dense = false; Mat Minv, Lminv;          // dense metric: Minv = Lminv Lminv'
   PS z; int depth = 0; bool divergent = false; int nLeap = 0;
   Nuts(Model& m_, int d) : mod(m_), dim(d), minv(Vec::Ones(d)), Minv(Mat::Identity(d, d)), Lminv(Mat::Identity(d, d)) {}
-  double unif() { return R::unif_rand(); }
+  Rng* rng = nullptr;                           // the chain's own stream, else R's generator
+  double unif() { return rng ? rng->unif() : R::unif_rand(); }
+  double norm() { return rng ? rng->norm() : R::norm_rand(); }
   Vec sharp(const PS& s) const { return dense ? Vec(Minv * s.p) : Vec((minv.array() * s.p.array()).matrix()); }
   double H(const PS& s) const { return -s.lp + 0.5 * s.p.dot(sharp(s)); }
   void evalAt(PS& s) { s.lp = mod.logp(s.q, s.g); }
@@ -2660,7 +3108,7 @@ public:
     s.p += 0.5 * e * s.g; s.q += e * sharp(s); evalAt(s); s.p += 0.5 * e * s.g;
   }
   void drawP(PS& s) {                          // p ~ N(0, M), M = Minv^{-1}
-    Vec zz(dim); for (int i = 0; i < dim; ++i) zz[i] = R::norm_rand();
+    Vec zz(dim); for (int i = 0; i < dim; ++i) zz[i] = norm();
     if (dense) s.p = Lminv.transpose().triangularView<Eigen::Upper>().solve(zz);
     else for (int i = 0; i < dim; ++i) s.p[i] = zz[i] / std::sqrt(minv[i]);
   }
@@ -2750,15 +3198,15 @@ static void read_generic(bayesns::Layout& lay, Rcpp::List layout) {
   if (layout.containsElementNamed("pen")) { Rcpp::List pl = layout["pen"]; lay.pen.resize(pl.size());
     for (int t = 0; t < pl.size(); ++t) { Rcpp::List pt = pl[t]; for (int l = 0; l < pt.size(); ++l) { Rcpp::NumericMatrix M_ = pt[l]; lay.pen[t].push_back(Eigen::Map<Mat>(M_.begin(), M_.nrow(), M_.ncol())); } } }
 }
-// One chain. Returns the unconstrained draws (iter rows), sampler diagnostics, the final metric and
-// step size, and running moments of the random effects (b = Lambda u on the response scale).
-// [[Rcpp::export]]
-Rcpp::List bayes_chain(SEXP ptr, Rcpp::List layout, Eigen::VectorXd x0, int warmup, int iter, double adaptDelta, int maxDepth,
-                       bool saveRanef, int refresh, int denseMax, Rcpp::Nullable<Rcpp::NumericMatrix> Minv0 = R_NilValue,
-                       bool saveBdraws = false) {
+namespace bayesns {
+struct ChainOut {
+  Mat draws, betaDraws, bDraws; Vec minv, bMean, bVar, xLast; double epsFinal = 0.0; bool dense = false, aborted = false;
+  std::vector<double> acc, stepv, lpv, energy; std::vector<int> tdep, nlf, div;
+};
+}  // namespace bayesns
+
+static void parse_layout(bayesns::Layout& lay, Rcpp::List layout) {
   using namespace bayesns;
-  Rcpp::XPtr<MM> mp(ptr); MM& m = *mp;
-  Layout lay;
   lay.p = Rcpp::as<int>(layout["p"]); lay.nT = Rcpp::as<int>(layout["nT"]); lay.q = Rcpp::as<int>(layout["q"]);
   lay.nx = Rcpp::as<int>(layout["nx"]); lay.gauss = Rcpp::as<bool>(layout["gauss"]);
   lay.kind = Rcpp::as<std::vector<int>>(layout["kind"]); lay.k = Rcpp::as<std::vector<int>>(layout["k"]);
@@ -2771,18 +3219,28 @@ Rcpp::List bayes_chain(SEXP ptr, Rcpp::List layout, Eigen::VectorXd x0, int warm
   lay.pb = rdp(layout["pb"]); lay.psd = rdp(layout["psd"]); lay.px = rdp(layout["px"]);
   { std::vector<PriorSpec> s = rdp(layout["psig"]); lay.psig = s.empty() ? PriorSpec{0, 0, 1, 1} : s[0]; }
   read_generic(lay, layout);
-  if (x0.size() != lay.dim) Rcpp::stop("initial value has the wrong length");
+}
+
+// One chain: the unconstrained draws (iter rows), sampler diagnostics, the final metric and step size, and
+// running moments of the random effects (b = Lambda u on the response scale). rng: the chain's own stream
+// (null: R's generator); abort: set by the caller to stop the chain (null: R interrupts are checked here).
+static void run_chain(MM& m, const bayesns::Layout& lay, const Vec& x0, int warmup, int iter, double adaptDelta, int maxDepth,
+                      bool saveRanef, int refresh, int denseMax, const Mat* Minv0, bool saveBdraws, bayesns::Rng* rng,
+                      std::atomic<bool>* abort, bayesns::ChainOut& out) {
+  using namespace bayesns;
   Model mod(m, lay); Nuts nuts(mod, lay.dim); nuts.maxDepth = maxDepth;
   nuts.dense = lay.dim <= denseMax;
-  if (Minv0.isNotNull()) {                       // starting metric, e.g. the inverse Hessian at the mode
-    Rcpp::NumericMatrix M0(Minv0); Mat Mi = Eigen::Map<Mat>(M0.begin(), M0.nrow(), M0.ncol());
+  nuts.rng = rng;
+  auto rnorm = [&]() { return rng ? rng->norm() : R::norm_rand(); };
+  if (Minv0) {                                   // starting metric, e.g. the inverse Hessian at the mode
+    const Mat& Mi = *Minv0;
     if (Mi.rows() == lay.dim) {
       if (nuts.dense) { Eigen::LLT<Mat> lm(Mi); if (lm.info() == Eigen::Success) { nuts.Minv = Mi; nuts.Lminv = lm.matrixL(); } }
       else nuts.minv = Mi.diagonal().cwiseMax(1e-8);
     }
   }
   nuts.z.q = x0; nuts.z.p = Vec::Zero(lay.dim); nuts.evalAt(nuts.z);
-  if (!std::isfinite(nuts.z.lp)) Rcpp::stop("the log posterior is not finite at the initial values");
+  if (!std::isfinite(nuts.z.lp)) throw std::runtime_error("the log posterior is not finite at the initial values");
   nuts.initStepsize();
   // adaptation schedule (Stan defaults, shrunk for short warmups)
   int initBuf = 75, termBuf = 50, baseWin = 25;
@@ -2794,13 +3252,19 @@ Rcpp::List bayes_chain(SEXP ptr, Rcpp::List layout, Eigen::VectorXd x0, int warm
   Vec wMean = Vec::Zero(lay.dim), wM2 = Vec::Zero(lay.dim); Mat wC = Mat::Zero(nuts.dense ? lay.dim : 0, nuts.dense ? lay.dim : 0); int wN = 0;
   const int total = warmup + iter;
   const int nv = lay.gauss ? 0 : (lay.nT ? lay.q : 0), dsave = lay.dim - nv;
-  Mat draws(iter, dsave); Rcpp::NumericVector acc(total), stepv(total), lpv(total), energy(total); Rcpp::IntegerVector tdep(total), nlf(total), div(total);
+  Mat& draws = out.draws; draws.resize(iter, dsave);
+  std::vector<double>& acc = out.acc; std::vector<double>& stepv = out.stepv; std::vector<double>& lpv = out.lpv; std::vector<double>& energy = out.energy;
+  std::vector<int>& tdep = out.tdep; std::vector<int>& nlf = out.nlf; std::vector<int>& div = out.div;
+  acc.assign(total, 0.0); stepv.assign(total, 0.0); lpv.assign(total, 0.0); energy.assign(total, 0.0); tdep.assign(total, 0); nlf.assign(total, 0); div.assign(total, 0);
   const int qb = m.q;
   Vec bMean = Vec::Zero(saveRanef ? qb : 0), bM2 = Vec::Zero(saveRanef ? qb : 0), bCV = Vec::Zero(saveRanef ? qb : 0); int bN = 0;
-  Mat betaDraws(lay.collapsed ? iter : 0, lay.p);
-  Mat bDraws(saveBdraws ? iter : 0, saveBdraws ? qb : 0);
+  Mat& betaDraws = out.betaDraws; betaDraws.resize(lay.collapsed ? iter : 0, lay.p);
+  Mat& bDraws = out.bDraws; bDraws.resize(saveBdraws ? iter : 0, saveBdraws ? qb : 0);
   for (int it = 0; it < total; ++it) {
-    if (refresh > 0 && (it + 1) % refresh == 0) { Rcpp::checkUserInterrupt(); }
+    if (refresh > 0 && (it + 1) % refresh == 0) {
+      if (abort) { if (abort->load()) { out.aborted = true; return; } }
+      else Rcpp::checkUserInterrupt();
+    }
     double a = nuts.transition();
     acc[it] = a; stepv[it] = nuts.eps; tdep[it] = nuts.depth; nlf[it] = nuts.nLeap; div[it] = nuts.divergent ? 1 : 0;
     lpv[it] = nuts.z.lp; energy[it] = nuts.H(nuts.z);
@@ -2838,7 +3302,7 @@ Rcpp::List bayes_chain(SEXP ptr, Rcpp::List layout, Eigen::VectorXd x0, int warm
       Vec betaJ;
       if (lay.collapsed) {     // exact draw of beta from its conditional posterior N(mu, A^{-1}) at this (theta, sigma)
         Vec g; mod.logp(nuts.z.q, g);
-        Vec zz(lay.p); for (int a2 = 0; a2 < lay.p; ++a2) zz[a2] = R::norm_rand();
+        Vec zz(lay.p); for (int a2 = 0; a2 < lay.p; ++a2) zz[a2] = rnorm();
         Mat Lc = mod.cA.matrixL();
         betaJ = mod.cMu + Lc.transpose().triangularView<Eigen::Upper>().solve(zz);
         betaDraws.row(j) = betaJ.transpose();
@@ -2867,9 +3331,9 @@ Rcpp::List bayes_chain(SEXP ptr, Rcpp::List layout, Eigen::VectorXd x0, int warm
             double sg = std::exp(nuts.z.q[lay.offSigma]);
             Vec bt = lay.collapsed ? betaJ : Vec(nuts.z.q.head(lay.p));
             Vec r = m.y - m.X * bt;
-            for (int i = 0; i < r.size(); ++i) r[i] += sg * R::norm_rand();
+            for (int i = 0; i < r.size(); ++i) r[i] += sg * rnorm();
             Vec rhs = m.lambdaMul(m.Zt(Mat(r)), true).col(0);
-            for (int a2 = 0; a2 < rhs.size(); ++a2) rhs[a2] += sg * R::norm_rand();
+            for (int a2 = 0; a2 < rhs.size(); ++a2) rhs[a2] += sg * rnorm();
             Vec ustar = m.solveM(Mat(rhs)).col(0);
             bDraws.row(j) = m.lambdaMul(ustar, false).transpose();
           } else bDraws.row(j) = b.transpose();
@@ -2877,11 +3341,100 @@ Rcpp::List bayes_chain(SEXP ptr, Rcpp::List layout, Eigen::VectorXd x0, int warm
       }
     }
   }
-  return Rcpp::List::create(Rcpp::_["draws"] = draws, Rcpp::_["accept"] = acc, Rcpp::_["stepsize"] = stepv, Rcpp::_["treedepth"] = tdep,
-    Rcpp::_["n_leapfrog"] = nlf, Rcpp::_["divergent"] = div, Rcpp::_["lp"] = lpv, Rcpp::_["energy"] = energy, Rcpp::_["minv"] = nuts.minv,
-    Rcpp::_["b_mean"] = bMean, Rcpp::_["b_var"] = Vec((bN > 1 ? Vec(bM2 / (bN - 1)) : Vec(bM2)) + (bN > 0 ? Vec(bCV / bN) : bCV)),
-    Rcpp::_["x_last"] = nuts.z.q, Rcpp::_["stepsize_final"] = nuts.eps, Rcpp::_["beta_draws"] = betaDraws, Rcpp::_["dense"] = nuts.dense,
-    Rcpp::_["b_draws"] = bDraws);
+  out.minv = nuts.minv;
+  out.bMean = bMean; out.bVar = (bN > 1 ? Vec(bM2 / (bN - 1)) : Vec(bM2)) + (bN > 0 ? Vec(bCV / bN) : bCV);
+  out.xLast = nuts.z.q; out.epsFinal = nuts.eps; out.dense = nuts.dense;
+}
+
+static Rcpp::List chain_list(const bayesns::ChainOut& o) {
+  return Rcpp::List::create(Rcpp::_["draws"] = o.draws, Rcpp::_["accept"] = o.acc, Rcpp::_["stepsize"] = o.stepv, Rcpp::_["treedepth"] = o.tdep,
+    Rcpp::_["n_leapfrog"] = o.nlf, Rcpp::_["divergent"] = o.div, Rcpp::_["lp"] = o.lpv, Rcpp::_["energy"] = o.energy, Rcpp::_["minv"] = o.minv,
+    Rcpp::_["b_mean"] = o.bMean, Rcpp::_["b_var"] = o.bVar,
+    Rcpp::_["x_last"] = o.xLast, Rcpp::_["stepsize_final"] = o.epsFinal, Rcpp::_["beta_draws"] = o.betaDraws, Rcpp::_["dense"] = o.dense,
+    Rcpp::_["b_draws"] = o.bDraws);
+}
+
+// One chain on R's random number generator.
+// [[Rcpp::export]]
+Rcpp::List bayes_chain(SEXP ptr, Rcpp::List layout, Eigen::VectorXd x0, int warmup, int iter, double adaptDelta, int maxDepth,
+                       bool saveRanef, int refresh, int denseMax, Rcpp::Nullable<Rcpp::NumericMatrix> Minv0 = R_NilValue,
+                       bool saveBdraws = false) {
+  using namespace bayesns;
+  Rcpp::XPtr<MM> mp(ptr); MM& m = *mp;
+  Layout lay; parse_layout(lay, layout);
+  if (x0.size() != lay.dim) Rcpp::stop("initial value has the wrong length");
+  Mat M0; const Mat* pM0 = nullptr;
+  if (Minv0.isNotNull()) { Rcpp::NumericMatrix MM0(Minv0); M0 = Eigen::Map<Mat>(MM0.begin(), MM0.nrow(), MM0.ncol()); pM0 = &M0; }
+  ChainOut out;
+  try { run_chain(m, lay, x0, warmup, iter, adaptDelta, maxDepth, saveRanef, refresh, denseMax, pM0, saveBdraws, nullptr, nullptr, out); }
+  catch (std::runtime_error& e) { Rcpp::stop(e.what()); }
+  return chain_list(out);
+}
+
+static void bayes_chk_int(void*) { R_CheckUserInterrupt(); }
+static bool bayes_interrupted() { return R_ToplevelExec(bayes_chk_int, nullptr) == FALSE; }
+
+// Several chains, each with its own engine (ptrs), start (x0s) and random stream (seeds), in threads; a
+// structure that calls back into R makes them run one after another in this thread. The draws depend on the
+// seeds only, not on the number of threads.
+// [[Rcpp::export]]
+Rcpp::List bayes_chains(Rcpp::List ptrs, Rcpp::List layout, Rcpp::List x0s, int warmup, int iter, double adaptDelta, int maxDepth,
+                        bool saveRanef, int refresh, int denseMax, Rcpp::Nullable<Rcpp::NumericMatrix> Minv0, bool saveBdraws,
+                        Rcpp::NumericVector seeds, int nthreads) {
+  using namespace bayesns;
+  const int C = ptrs.size();
+  if (x0s.size() != C || seeds.size() != C) Rcpp::stop("bayes_chains: one engine, start and seed per chain");
+  Layout lay; parse_layout(lay, layout);
+  std::vector<MM*> ms(C); std::vector<Vec> xs(C);
+  for (int c = 0; c < C; ++c) { Rcpp::XPtr<MM> mp(Rcpp::as<SEXP>(ptrs[c])); ms[c] = mp.get(); xs[c] = Rcpp::as<Vec>(x0s[c]);
+    if (xs[c].size() != lay.dim) Rcpp::stop("initial value has the wrong length"); }
+  Mat M0; const Mat* pM0 = nullptr;
+  if (Minv0.isNotNull()) { Rcpp::NumericMatrix MM0(Minv0); M0 = Eigen::Map<Mat>(MM0.begin(), MM0.nrow(), MM0.ncol()); pM0 = &M0; }
+  bool rcall = false;                                       // a structure computed by an R callback (kind 3)
+  for (int kd : lay.kind) rcall = rcall || kd == 3;
+  const int nt = rcall ? 1 : std::max(1, std::min(nthreads, C));
+  (void)omnila::blas();                                     // the linear-algebra choice, made before any thread starts
+  std::vector<Rng> rngs; rngs.reserve(C);
+  for (int c = 0; c < C; ++c) rngs.emplace_back(static_cast<uint64_t>(seeds[c]) * 0x9E3779B97F4A7C15ULL + static_cast<uint64_t>(c));
+  std::vector<ChainOut> outs(C);
+  std::vector<std::string> errs(C);
+  std::atomic<bool> abort(false);
+  std::atomic<int> next(0), finished(0);
+  const int inner_old = g_omni_threads;
+  g_omni_threads = std::max(1, inner_old / nt);              // the engines' own threads share what the chains leave
+  bool user_stop = false;
+  if (nt == 1) {
+    for (int c = 0; c < C; ++c) {
+      try { run_chain(*ms[c], lay, xs[c], warmup, iter, adaptDelta, maxDepth, saveRanef, refresh, denseMax, pM0, saveBdraws, &rngs[c], nullptr, outs[c]); }
+      catch (Rcpp::internal::InterruptedException&) { g_omni_threads = inner_old; throw; }
+      catch (std::exception& e) { errs[c] = e.what(); break; }
+    }
+  } else {
+    auto work = [&]() {
+      for (;;) {
+        const int c = next.fetch_add(1);
+        if (c >= C) break;
+        if (!abort.load()) {
+          try { run_chain(*ms[c], lay, xs[c], warmup, iter, adaptDelta, maxDepth, saveRanef, refresh, denseMax, pM0, saveBdraws, &rngs[c], &abort, outs[c]); }
+          catch (std::exception& e) { errs[c] = e.what(); abort.store(true); }
+        }
+        finished.fetch_add(1);
+      }
+    };
+    std::vector<std::thread> pool;
+    for (int t = 0; t < nt; ++t) pool.emplace_back(work);
+    while (finished.load() < C) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      if (!user_stop && bayes_interrupted()) { user_stop = true; abort.store(true); }
+    }
+    for (auto& th : pool) th.join();
+  }
+  g_omni_threads = inner_old;
+  if (user_stop) throw Rcpp::internal::InterruptedException();
+  for (int c = 0; c < C; ++c) if (!errs[c].empty()) Rcpp::stop(errs[c]);
+  Rcpp::List res(C);
+  for (int c = 0; c < C; ++c) res[c] = chain_list(outs[c]);
+  return res;
 }
 
 // log posterior and gradient at x (for checks)
@@ -3053,4 +3606,12 @@ Rcpp::NumericVector engine_glmm_time(SEXP ptr, Rcpp::NumericVector par, int reps
 }
 
 // [[Rcpp::export]]
-int omni_set_threads(int k) { int old = g_omni_threads; g_omni_threads = std::max(1, k); return old; }
+int omni_set_threads(int k) {
+  int old = g_omni_threads; g_omni_threads = std::max(1, k);
+#ifdef _OPENMP
+  Eigen::setNbThreads(g_omni_threads);
+#endif
+  return old; }
+// dense linear algebra backend: 1 the linked BLAS/LAPACK, 0 Eigen, -1 decide by timing (once per session); returns the mode in use
+// [[Rcpp::export]]
+int omni_set_la(int mode) { if (mode >= 0) omnila::mode() = mode; else if (omnila::mode() < 0) omnila::probe(); return omnila::mode(); }

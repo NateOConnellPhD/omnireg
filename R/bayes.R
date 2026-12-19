@@ -351,17 +351,14 @@ fit_bayes <- function(fit0, prior, chains = 4, iter = 2000, warmup = floor(iter 
   qtot <- sum(vapply(seq_along(fit0$re), function(i) ncol(fit0$re_Xt[[i]]) * length(fit0$re[[i]]$levels), 0))
   save_b <- isTRUE(ranef) && lay$nT > 0 && !isFALSE(getOption("omnireg.save_ranef_draws")) && qtot * nsave * chains <= 2e7
   t0 <- as.numeric(Sys.time())
-  run <- function(ch) {
-    set.seed(seeds[ch])
-    ptr <- engine_new(fit0$eng)
+  # the chains in threads, each with its own engine and its own random stream (seeded from R's generator)
+  ptrs <- lapply(seq_len(chains), function(ch) engine_new(fit0$eng))
+  x0s <- lapply(seq_len(chains), function(ch) {
     x0 <- inits[[ch]]
-    lp0 <- bayes_logp(ptr, lay, x0)$lp
-    if (!is.finite(lp0)) { x0 <- bayes_init(fit0, lay, jitter = FALSE); }
-    bayes_chain(ptr, lay, x0, as.integer(warmup), as.integer(nsave), adapt_delta, as.integer(max_treedepth),
-                isTRUE(ranef) && lay$nT > 0, 100L, as.integer(dense_max), Minv0, save_b)
-  }
-  par <- requireNamespace("future.apply", quietly = TRUE) && requireNamespace("future", quietly = TRUE) && future::nbrOfWorkers() > 1
-  res <- if (par) future.apply::future_lapply(seq_len(chains), run, future.seed = TRUE) else lapply(seq_len(chains), run)
+    if (!is.finite(bayes_logp(ptrs[[ch]], lay, x0)$lp)) x0 <- bayes_init(fit0, lay, jitter = FALSE)
+    x0 })
+  res <- bayes_chains(ptrs, lay, x0s, as.integer(warmup), as.integer(nsave), adapt_delta, as.integer(max_treedepth),
+                      isTRUE(ranef) && lay$nT > 0, 100L, as.integer(dense_max), Minv0, save_b, as.numeric(seeds), omni_threads())
   t1 <- as.numeric(Sys.time())
   # reported parameters, iterations x chains x parameters
   tr <- lapply(res, function(r) bayes_transform(fit0, lay, r$draws, r$beta_draws))

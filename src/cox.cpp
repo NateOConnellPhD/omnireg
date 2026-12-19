@@ -21,6 +21,7 @@ struct CoxData {
   std::vector<int> zp, zi;                  // CSR rows of Z (n + 1 pointers), column indices
   std::vector<double> zx;
   std::vector<int> sb, ord1, ord2;          // stratum boundaries; by stop desc; by start desc
+  std::vector<char> noentry;                // per stratum: no observation leaves a risk set (every start precedes every event)
 };
 
 // one sweep over the risk sets. eta: linear predictor (offset included). Outputs filled when requested.
@@ -39,7 +40,8 @@ struct CoxOut {
   Vec zu; Mat zI;                           // proportional-hazards test: score of x g(t) and the 2p information
 };
 
-static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, CoxOut& o, const std::vector<double>* gobs = nullptr) {
+static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, CoxOut& o, const std::vector<double>* gobs = nullptr,
+                  bool grad = true) {
   const int n = d.n, p = d.p, q = d.q, m = p + q;
   double cmax = -INFINITY;
   for (int i = 0; i < n; ++i) cmax = std::max(cmax, eta[i]);
@@ -78,11 +80,41 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
   Mat S2, dS2;
   if (zph) { S2 = Mat::Zero(p, p); dS2 = Mat::Zero(p, p); o.zu = Vec::Zero(p); o.zI = Mat::Zero(2 * p, 2 * p); }
   const int ns = (int)d.sb.size() - 1;
+  // With random effects and no delayed entry, the risk-set part of the information, sum_t sum_k mw abar abar', is
+  // formed from the pairs of observations instead of one rank-one update of the full (p + q)^2 matrix per event:
+  // with c_t = sum_k mw / d2_k^2, e_t = sum_k mw f_k / d2_k^2 and h_t = sum_k mw f_k^2 / d2_k^2 (Efron fractions f_k),
+  // sum_k mw abar_k abar_k' = c_t S1 S1' - e_t (S1 dS1' + dS1 S1') + h_t dS1 dS1', and sum_t c_t S1(t) S1(t)' =
+  // sum_i C_i (v_i v_i' + v_i U_i' + U_i v_i'), where v_i = w_i r_i a_i, U_i is the risk-set sum when i joins and C_i
+  // the sum of c_t over the event times from then on. Each observation then costs its nonzeros times p + q.
+  std::vector<double> ec, ee, eh_, ev_lo, ev_hi; std::vector<int> evD, evDp, addIdx;
+  std::vector<char> mart(ns, 0);
+  Mat Rm; Vec U;
+  if (derivs && q > 0) { Rm = Mat::Zero(m, m); U = Vec::Zero(m); }
+  // Rm collects half of the symmetric sum, as columns (contiguous), and is added to its transpose at the end
+  auto addv = [&](int i, double cf, const Vec& Uc, double sgnself) {       // Rm += cf (U v' + sgnself v v' / 2)
+    const double wr = d.wt[i] * r[i];
+    auto one = [&](int a, double va) { Rm.col(a).noalias() += (cf * va) * Uc; };
+    for (int j = 0; j < p; ++j) { double va = wr * d.X(i, j); if (va != 0) one(j, va); }
+    for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) one(p + d.zi[k], wr * d.zx[k]);
+    if (sgnself == 0) return;
+    // v v': the nonzeros pairwise
+    std::vector<std::pair<int, double>> nz; nz.reserve(p + d.zp[i + 1] - d.zp[i]);
+    for (int j = 0; j < p; ++j) { double va = wr * d.X(i, j); if (va != 0) nz.emplace_back(j, va); }
+    for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) nz.emplace_back(p + d.zi[k], wr * d.zx[k]);
+    for (auto& a : nz) for (auto& b : nz) Rm(a.first, b.first) += 0.5 * sgnself * cf * a.second * b.second;
+  };
   for (int s = 0; s < ns; ++s) {
     const int lo = d.sb[s], hi = d.sb[s + 1];
     int p1 = lo, p2 = lo;
     double S0 = 0, Hrun = 0;
     S1.setZero();
+    const bool fastH = derivs && q > 0 && d.noentry[s];
+    if (fastH) { ec.clear(); ee.clear(); eh_.clear(); evD.clear(); evDp.assign(1, 0); addIdx.assign(hi - lo, -1); }
+    // the risk-set sums S1 (p + q per update) are needed only for the per-event rank-one information, the residual
+    // details and the proportional-hazards test; otherwise the gradient is taken afterwards from the martingale
+    // residuals, sum_i a_i w_i (delta_i - r_i c_i), which costs the nonzeros of each row
+    const bool needS1 = details || zph || (derivs && !fastH);
+    if (!needS1) mart[s] = 1;
     if (zph) S2.setZero();
     if (details) Mrun.setZero();
     // distinct event times, descending: walk ord1
@@ -95,12 +127,15 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
       // add observations with stop >= t
       D.clear();
       while (p1 < hi && d.stop[d.ord1[p1]] >= t) {
+        if (fastH) addIdx[p1 - lo] = (int)ec.size();
         int i = d.ord1[p1++];
         double wr = d.wt[i] * r[i];
         S0 += wr; Hadd[i] = Hrun;
         if (zph) S2.noalias() += wr * d.X.row(i).transpose() * d.X.row(i);
-        for (int j = 0; j < p; ++j) S1[j] += wr * d.X(i, j);
-        for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) S1[p + d.zi[k]] += wr * d.zx[k];
+        if (needS1) {
+          for (int j = 0; j < p; ++j) S1[j] += wr * d.X(i, j);
+          for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) S1[p + d.zi[k]] += wr * d.zx[k];
+        }
         if (details) Madd.row(i) = Mrun.transpose();
         if (d.ev[i] && d.stop[i] == t) D.push_back(i);
       }
@@ -111,8 +146,10 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
         double wr = d.wt[i] * r[i];
         S0 -= wr; o.c[i] = Hrun - Hadd[i];
         if (zph) S2.noalias() -= wr * d.X.row(i).transpose() * d.X.row(i);
-        for (int j = 0; j < p; ++j) S1[j] -= wr * d.X(i, j);
-        for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) S1[p + d.zi[k]] -= wr * d.zx[k];
+        if (needS1) {
+          for (int j = 0; j < p; ++j) S1[j] -= wr * d.X(i, j);
+          for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) S1[p + d.zi[k]] -= wr * d.zx[k];
+        }
         if (details) { Vec dm = Mrun - Madd.row(i).transpose();
           for (int j = 0; j < p; ++j) o.score(i, j) -= r[i] * (o.c[i] * d.X(i, j) - dm[j]); }
         Hadd[i] = NAN;                              // marks removal
@@ -120,19 +157,21 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
       const int nd = (int)D.size();
       double dw = 0, dS0 = 0;
       if (zph) dS2.setZero();
-      dS1.head(p).setZero(); for (int ix : touched) dS1[ix] = 0; touched.clear();
+      if (needS1) { dS1.head(p).setZero(); for (int ix : touched) dS1[ix] = 0; touched.clear(); }
       for (int i : D) {
         double wr = d.wt[i] * r[i];
         dw += d.wt[i]; dS0 += wr;
         o.ll += d.wt[i] * (eta[i] - cmax);
         if (zph) dS2.noalias() += wr * d.X.row(i).transpose() * d.X.row(i);
-        for (int j = 0; j < p; ++j) { dS1[j] += wr * d.X(i, j); o.g[j] += d.wt[i] * d.X(i, j); }
-        for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) { int ix = p + d.zi[k]; if (dS1[ix] == 0) touched.push_back(ix);
-          dS1[ix] += wr * d.zx[k]; o.g[ix] += d.wt[i] * d.zx[k]; }
+        if (needS1) {
+          for (int j = 0; j < p; ++j) { dS1[j] += wr * d.X(i, j); o.g[j] += d.wt[i] * d.X(i, j); }
+          for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) { int ix = p + d.zi[k]; if (dS1[ix] == 0) touched.push_back(ix);
+            dS1[ix] += wr * d.zx[k]; o.g[ix] += d.wt[i] * d.zx[k]; }
+        }
       }
       const int K = d.efron ? nd : 1;
       const double mw = d.efron ? dw / nd : dw;
-      double h = 0, gadj = 0, h2 = 0;
+      double h = 0, gadj = 0, h2 = 0, cs = 0, es = 0, hs = 0;
       if (details) { Mt.setZero(); }
       Vec abarsum, Madjv;
       if (details) { abarsum = Vec::Zero(p); Madjv = Vec::Zero(p); }
@@ -141,9 +180,12 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
         const double d2 = S0 - frac * dS0;
         o.ll -= mw * std::log(d2);
         h += mw / d2; gadj += mw * frac / d2; h2 += mw / (d2 * d2);
-        abar = (S1 - frac * dS1) / d2;
-        o.g -= mw * abar;
-        if (derivs) {
+        if (needS1) {
+          abar = (S1 - frac * dS1) / d2;
+          o.g -= mw * abar;
+        }
+        if (fastH) { const double c2 = mw / (d2 * d2); cs += c2; es += c2 * frac; hs += c2 * frac * frac; }
+        else if (derivs) {
           Abuf.row(nb++) = std::sqrt(mw) * abar.transpose();
           if (nb == BS) flush();
         }
@@ -160,6 +202,7 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
         }
       }
       for (int i : D) dadj[i] = gadj;
+      if (fastH) { ec.push_back(cs); ee.push_back(es); eh_.push_back(hs); for (int i : D) evD.push_back(i); evDp.push_back((int)evD.size()); }
       if (zph) for (int i : D) for (int j = 0; j < p; ++j) o.zu[j] += d.wt[i] * (*gobs)[i] * d.X(i, j);
       if (details) {
         o.et.push_back(t); o.eh.push_back(h); o.eh2.push_back(h2); o.es0.push_back(S0); o.estr.push_back(s); o.end.push_back(nd);
@@ -173,6 +216,36 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
       }
       Hrun += h;
     }
+    if (fastH) {
+      // second pass over the stratum in the same order: additions carry the suffix sums of c_t; at each event time the
+      // deaths' cross terms with the risk set (e_t) and with each other (h_t)
+      const int E = (int)ec.size();
+      std::vector<double> Csuf(E + 1, 0.0);
+      for (int e = E - 1; e >= 0; --e) Csuf[e] = Csuf[e + 1] + ec[e];
+      U.setZero();
+      int pos = lo;
+      for (int e = 0; e < E; ++e) {
+        while (pos < p1 && addIdx[pos - lo] == e) {
+          const int i = d.ord1[pos++];
+          addv(i, Csuf[e], U, 1.0);
+          const double wr = d.wt[i] * r[i];
+          for (int j = 0; j < p; ++j) U[j] += wr * d.X(i, j);
+          for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) U[p + d.zi[k]] += wr * d.zx[k];
+        }
+        if (ee[e] != 0 || eh_[e] != 0) {
+          const int a0 = evDp[e], a1 = evDp[e + 1];
+          for (int t2 = a0; t2 < a1; ++t2) addv(evD[t2], -ee[e], U, 0.0);
+          if (eh_[e] != 0) {
+            Vec dS = Vec::Zero(m);
+            for (int t2 = a0; t2 < a1; ++t2) { const int i = evD[t2]; const double wr = d.wt[i] * r[i];
+              for (int j = 0; j < p; ++j) dS[j] += wr * d.X(i, j);
+              for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) dS[p + d.zi[k]] += wr * d.zx[k]; }
+            std::vector<int> nzi; for (int a = 0; a < m; ++a) if (dS[a] != 0) nzi.push_back(a);
+            for (int a : nzi) for (int b : nzi) Rm(a, b) += 0.5 * eh_[e] * dS[a] * dS[b];
+          }
+        }
+      }
+    }
     // observations still in the risk set at the end of the stratum
     for (int j = lo; j < p1; ++j) {
       int i = d.ord1[j];
@@ -183,8 +256,20 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
     }
   }
   for (int i = 0; i < n; ++i) o.c[i] -= dadj[i];
+  // gradient of the strata without risk-set sums: sum_i a_i w_i (delta_i - r_i c_i)
+  if (grad) for (int s = 0; s < ns; ++s) {
+    if (!mart[s]) continue;
+    for (int jj = d.sb[s]; jj < d.sb[s + 1]; ++jj) {
+      const int i = d.ord1[jj];
+      const double mr = d.wt[i] * ((d.ev[i] ? 1.0 : 0.0) - r[i] * o.c[i]);
+      if (mr == 0) continue;
+      for (int j = 0; j < p; ++j) o.g[j] += mr * d.X(i, j);
+      for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) o.g[p + d.zi[k]] += mr * d.zx[k];
+    }
+  }
   if (derivs) {
     flush();
+    if (Rm.size()) { o.H.noalias() -= Rm; o.H.noalias() -= Rm.transpose(); }
     // first part of the information: sum_i w r c a a'
     Vec coef(n);
     for (int i = 0; i < n; ++i) coef[i] = d.wt[i] * r[i] * o.c[i];
@@ -244,6 +329,13 @@ SEXP cox_new(NumericVector start, NumericVector stop, IntegerVector event, Integ
   d->sb.clear(); d->sb.push_back(0);
   for (int j = 1; j < n; ++j) if (d->strat[d->ord1[j]] != d->strat[d->ord1[j - 1]]) d->sb.push_back(j);
   d->sb.push_back(n);
+  const int ns = (int)d->sb.size() - 1;
+  d->noentry.assign(ns, 1);
+  for (int s = 0; s < ns; ++s) {
+    double mxs = -INFINITY, mne = INFINITY;
+    for (int j = d->sb[s]; j < d->sb[s + 1]; ++j) { int i = d->ord1[j]; mxs = std::max(mxs, d->start[i]); if (d->ev[i]) mne = std::min(mne, d->stop[i]); }
+    d->noentry[s] = mxs < mne;
+  }
   XPtr<CoxData> ptr(d, true);
   return ptr;
 }
@@ -280,7 +372,7 @@ List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, Eigen::SparseMatr
   SpMat L = Lam;
   auto evalAt = [&](const Vec& be, const Vec& uu, bool derivs, CoxOut& o, Vec& G, Mat& I) -> double {
     Vec bb = q ? Vec(L * uu) : Vec::Zero(0);
-    sweep(d, cox_eta(d, be, bb), derivs, false, o);
+    sweep(d, cox_eta(d, be, bb), derivs, false, o, nullptr, derivs);
     double ppl = o.ll - 0.5 * uu.squaredNorm();
     if (derivs) {
       G.resize(m); I.resize(m, m);

@@ -10,10 +10,12 @@ using namespace Rcpp;
 typedef Eigen::MatrixXd Mat;
 typedef Eigen::VectorXd Vec;
 typedef Eigen::SparseMatrix<double> SpMat;
+typedef Eigen::SparseMatrix<double, Eigen::RowMajor> RSp;
 
 struct MnlData {
   int n = 0, K = 0, P = 0, q = 0;
-  Mat A;                         // n (K-1) x P
+  RSp A;                         // n (K-1) x P, sparse by rows: each row holds one category's block (and, for factor
+                                 // designs, few nonzeros), so products cost the nonzeros, not P per row
   std::vector<int> zp, zi;       // CSR over the n (K-1) rows
   std::vector<double> zx;
   Mat Y;                         // n x K counts
@@ -21,17 +23,20 @@ struct MnlData {
   Vec w;                         // n prior weights
 };
 
+static inline double rowdot(const RSp& A, int r, const Vec& c) {
+  double s = 0; for (RSp::InnerIterator it(A, r); it; ++it) s += it.value() * c[it.col()]; return s;
+}
+
 static double mnl_eval(const MnlData& d, const Vec& coef, const Vec& b, bool derivs, Vec& g, Mat& H) {
   const int K1 = d.K - 1, m = d.P + d.q;
   double ll = 0;
   if (derivs) { g = Vec::Zero(m); H = Mat::Zero(m, m); }
   Vec eta(K1), pr(K1);
-  Mat Ad(K1, d.P);                // dense part of the rows of observation i
   for (int i = 0; i < d.n; ++i) {
     double mx = 0;
     for (int k = 0; k < K1; ++k) {
       const int r = i * K1 + k;
-      double e = d.off[r] + d.A.row(r).dot(coef);
+      double e = d.off[r] + rowdot(d.A, r, coef);
       for (int j = d.zp[r]; j < d.zp[r + 1]; ++j) e += d.zx[j] * b[d.zi[j]];
       eta[k] = e; mx = std::max(mx, e);
     }
@@ -45,17 +50,27 @@ static double mnl_eval(const MnlData& d, const Vec& coef, const Vec& b, bool der
     // score in eta and information W = m (diag(p) - p p')
     Vec se(K1); for (int k = 0; k < K1; ++k) se[k] = d.w[i] * (d.Y(i, k + 1) - mi * pr[k]);
     Mat W = (-d.w[i] * mi) * pr * pr.transpose(); for (int k = 0; k < K1; ++k) W(k, k) += d.w[i] * mi * pr[k];
-    for (int k = 0; k < K1; ++k) Ad.row(k) = d.A.row(i * K1 + k);
-    g.head(d.P).noalias() += Ad.transpose() * se;
-    H.topLeftCorner(d.P, d.P).noalias() += Ad.transpose() * W * Ad;
+    // fixed-effect score and information from the nonzeros of the rows: H_AA += sum_kl W_kl a_k a_l' (lower triangle)
+    for (int k = 0; k < K1; ++k) {
+      const int rk = i * K1 + k;
+      for (RSp::InnerIterator ia(d.A, rk); ia; ++ia) {
+        const int ca = ia.col(); const double va = ia.value();
+        g[ca] += va * se[k];
+        for (int l = 0; l < K1; ++l) {
+          const double wkl = W(k, l) * va;
+          if (wkl == 0) continue;
+          for (RSp::InnerIterator ib(d.A, i * K1 + l); ib; ++ib) if (ib.col() <= ca) H(ca, ib.col()) += wkl * ib.value();
+        }
+      }
+    }
     for (int k = 0; k < K1; ++k) {
       const int r = i * K1 + k;
       for (int j = d.zp[r]; j < d.zp[r + 1]; ++j) {
         const int a = d.P + d.zi[j]; const double va = d.zx[j];
         g[a] += va * se[k];
-        // cross with the dense part: sum_l W_kl A_l
-        Vec cr = Ad.transpose() * W.col(k);
-        for (int c = 0; c < d.P; ++c) H(a, c) += va * cr[c];
+        // cross with the fixed-effect part: sum_l W_lk a_l
+        for (int l = 0; l < K1; ++l) { const double wlk = W(l, k) * va; if (wlk == 0) continue;
+          for (RSp::InnerIterator ib(d.A, i * K1 + l); ib; ++ib) H(a, ib.col()) += wlk * ib.value(); }
         for (int l = 0; l < K1; ++l) {
           const int r2 = i * K1 + l; const double wkl = W(k, l);
           if (wkl == 0) continue;
@@ -65,17 +80,27 @@ static double mnl_eval(const MnlData& d, const Vec& coef, const Vec& b, bool der
     }
   }
   if (derivs) {
-    // fill the upper triangle: the dense block is already full; Z-Z and Z-A entries were written below the diagonal
-    for (int a = d.P; a < m; ++a) for (int c = 0; c < a; ++c) H(c, a) = H(a, c);
+    // fill the upper triangle: every entry was written on or below the diagonal
+    for (int a = 0; a < m; ++a) for (int c = 0; c < a; ++c) H(c, a) = H(a, c);
   }
   return ll;
 }
 
 // [[Rcpp::export]]
-SEXP mnl_new(NumericMatrix A, List zrows, int q, NumericMatrix Y, NumericVector offset, NumericVector weights) {
+SEXP mnl_new(SEXP A, List zrows, int q, NumericMatrix Y, NumericVector offset, NumericVector weights) {
   MnlData* d = new MnlData();
-  d->K = Y.ncol(); d->n = Y.nrow(); d->P = A.ncol(); d->q = q;
-  d->A = Eigen::Map<Mat>(A.begin(), A.nrow(), A.ncol());
+  d->K = Y.ncol(); d->n = Y.nrow(); d->q = q;
+  if (Rf_isNewList(A)) {                 // compressed rows: list(p, i, x, nrow, ncol), 0-based column indices
+    List a(A); IntegerVector ap = a["p"], ai = a["i"]; NumericVector ax = a["x"];
+    const int nr = as<int>(a["nrow"]), nc = as<int>(a["ncol"]);
+    std::vector<Eigen::Triplet<double>> tr; tr.reserve(ax.size());
+    for (int r = 0; r < nr; ++r) for (int e = ap[r]; e < ap[r + 1]; ++e) tr.emplace_back(r, ai[e], ax[e]);
+    d->A.resize(nr, nc); d->A.setFromTriplets(tr.begin(), tr.end()); d->P = nc;
+  } else {
+    NumericMatrix Ad(A); d->P = Ad.ncol();
+    d->A = Eigen::Map<Mat>(Ad.begin(), Ad.nrow(), Ad.ncol()).sparseView();
+  }
+  d->A.makeCompressed();
   d->Y = Eigen::Map<Mat>(Y.begin(), Y.nrow(), Y.ncol());
   d->off = Eigen::Map<Vec>(offset.begin(), offset.size());
   d->w = Eigen::Map<Vec>(weights.begin(), weights.size());
@@ -162,7 +187,7 @@ NumericMatrix mnl_probs(SEXP ptr, NumericVector coef, NumericVector b) {
   NumericMatrix out(d.n, d.K);
   for (int i = 0; i < d.n; ++i) {
     std::vector<double> e(K1); double mx = 0;
-    for (int k = 0; k < K1; ++k) { const int r = i * K1 + k; double v = d.off[r] + d.A.row(r).dot(c);
+    for (int k = 0; k < K1; ++k) { const int r = i * K1 + k; double v = d.off[r] + rowdot(d.A, r, c);
       for (int j = d.zp[r]; j < d.zp[r + 1]; ++j) v += d.zx[j] * bb[d.zi[j]]; e[k] = v; mx = std::max(mx, v); }
     double den = std::exp(-mx); for (int k = 0; k < K1; ++k) den += std::exp(e[k] - mx);
     out(i, 0) = std::exp(-mx) / den;
@@ -311,14 +336,14 @@ List mnl_lg(SEXP ptr, NumericVector coef, NumericVector b) {
   std::vector<double> eta(K1);
   for (int i = 0; i < d.n; ++i) {
     double mx = 0;
-    for (int k = 0; k < K1; ++k) { const int r = i * K1 + k; double e = d.off[r] + d.A.row(r).dot(c);
+    for (int k = 0; k < K1; ++k) { const int r = i * K1 + k; double e = d.off[r] + rowdot(d.A, r, c);
       for (int j = d.zp[r]; j < d.zp[r + 1]; ++j) e += d.zx[j] * bb[d.zi[j]]; eta[k] = e; mx = std::max(mx, e); }
     double den = std::exp(-mx); for (int k = 0; k < K1; ++k) den += std::exp(eta[k] - mx);
     const double lden = mx + std::log(den); double m = 0; for (int k = 0; k < d.K; ++k) m += d.Y(i, k);
     double li = -m * lden;
     for (int k = 0; k < K1; ++k) { const int r = i * K1 + k; li += d.Y(i, k + 1) * eta[k];
       const double se = d.w[i] * (d.Y(i, k + 1) - m * std::exp(eta[k] - lden));
-      gc.noalias() += se * d.A.row(r).transpose();
+      for (RSp::InnerIterator it(d.A, r); it; ++it) gc[it.col()] += se * it.value();
       for (int j = d.zp[r]; j < d.zp[r + 1]; ++j) gb[d.zi[j]] += d.zx[j] * se; }
     ll += d.w[i] * li;
   }

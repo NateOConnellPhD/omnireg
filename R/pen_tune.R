@@ -84,7 +84,7 @@ status_matrix <- function(path) {
 }
 
 pen_threads <- function(nthreads = NULL) {
-  k <- nthreads %||% getOption("omnireg.threads", parallel::detectCores(logical = FALSE))
+  k <- nthreads %||% getOption("omnireg.threads", physical_cores())
   if (is.null(k) || is.na(k) || k < 1) 1L else as.integer(k)
 }
 
@@ -232,9 +232,9 @@ pen_oconnell <- function(x, resp, w, sp, nfolds = 2, nrep = 20, certify = TRUE, 
   nb <- nrow(bnd)
 
   warns <- c(maxit = 0, short = 0)
-  run <- function(f, pts, grid = lambda, spec = sp) {
+  run <- function(f, pts, grid = lambda, spec = sp, cache = NULL) {
     if (binom) check_classes(y, w, f)
-    cv <- pen_cv_curves_cpp(x, y, w, spec, f, grid, nthreads, FALSE, off, pts)
+    cv <- pen_cv_curves_cpp(x, y, w, spec, f, grid, nthreads, FALSE, off, pts, cache)
     warns["maxit"] <<- warns["maxit"] + sum(cv$maxit)
     warns["short"] <<- warns["short"] + sum(cv$short)
     cv
@@ -242,8 +242,11 @@ pen_oconnell <- function(x, resp, w, sp, nfolds = 2, nrep = 20, certify = TRUE, 
   curves <- matrix(numeric(0), 0, L)
   slopes <- matrix(numeric(0), 0, nb)
   allfold <- matrix(integer(0), n, 0)
+  # two folds, squared error: the full-data sums and cross-products are shared by every call below; the
+  # partitions' own sums are kept only during the search, which evaluates the same partitions repeatedly
+  bcache <- pen_block_cache_new(); pen_block_cache_keep(bcache, FALSE)
   add <- function(f, need) {
-    cv <- run(f, bnd$b[need])
+    cv <- run(f, bnd$b[need], cache = bcache)
     sl <- matrix(NA_real_, ncol(f), nb)
     if (length(need)) sl[, need] <- cv$slopes
     curves <<- rbind(curves, cv$curves)
@@ -326,11 +329,13 @@ pen_oconnell <- function(x, resp, w, sp, nfolds = 2, nrep = 20, certify = TRUE, 
   # threshold
   strict <- sp
   if (inherits(x, "sparseMatrix") || sp$family == 0L) strict$thresh <- min(sp$thresh, 1e-14) else strict$polish <- TRUE
-  # each fold fit starts from the full-data fit at the largest penalty asked for
+  # each fold fit starts from the full-data fit at the largest penalty asked for; the partitions' fold-block
+  # sums (two folds, squared error) are kept from one round of the search to the next
+  pen_block_cache_keep(bcache, TRUE)
   evaluate <- function(pts) {
     spec <- strict
     if (!(sp$family %in% c(4L, 5L, 6L))) spec$warm <- as.numeric(interp_coef(full, max(pts))[, 1])
-    run(allfold, pts, max(pts), spec)
+    run(allfold, pts, max(pts), spec, bcache)
   }
   live <- in_search(ok)
   mesh <- search_mesh(evaluate, lambda, cvm, okk, kgrid, R, extra = bnd$b[live])

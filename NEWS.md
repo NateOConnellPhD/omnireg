@@ -1,3 +1,53 @@
+# omnireg (development version)
+
+## Speed
+
+Times below are on a 2-core Linux machine with OpenBLAS, against omnireg 1.0.0 on the same data; the results are
+the same unless stated.
+
+* Linear mixed models are fitted by Newton's method with the average-information matrix (Gilmour, Thompson and
+  Cullis 1995) and the exact gradient, in place of L-BFGS-B: 4 to 8 iterations instead of 20 to 35. The
+  information comes from the random-effects cross-products (no pass over the data), with the residual variance
+  profiled out. A standard deviation heading to zero, where its information vanishes, hands the fit to L-BFGS-B.
+  Over 120 simulated models, many with zero variances, the deviance agreed with L-BFGS-B's in 112; in the other
+  8 (over-parameterized `(x + z | g)` models with several optima) lme4 reached the same optimum as the new path in
+  5 and as the old one in 3.
+* Generalized mixed models (Laplace, no dispersion or other extra parameters) use the same iterations on fixed
+  effects and covariance parameters together, with the information of the working linear mixed model at the
+  conditional modes. Structured covariances (through the parameter map's Jacobian) use them too.
+* The engine's inner loops over random-effects blocks are written out for small blocks (2 x 1, 2 x 2, 3 x 3, ...)
+  and run in threads where they are independent; crossed designs update the Schur complement column by column and
+  read each level's block of its inverse through symmetry.
+* Dense linear algebra in the engine uses the BLAS and LAPACK that R links or Eigen's own kernels, whichever is
+  faster on the machine (timed once per session; `options(omnireg.blas = "blas" | "eigen")` chooses). R's
+  reference BLAS, the default on macOS and Windows, is several times slower than Eigen.
+* Together: an LMM with `(1 + x | g) + (1 | h)` on 1,000,000 rows fits in 2.1 s (was 9.0) and its Satterthwaite
+  summary takes 1.0 s (2.7); a crossed LMM with 1,000 x 1,500 levels on 200,000 rows fits in 3.0 s (15.6; lme4
+  22.7); binomial and Poisson GLMMs with `(1 + x | g) + (1 | h)` on 200,000 rows fit in 2.4 and 2.2 s (7.8 and
+  8.2); sleepstudy fits in 2.3 ms (6.5; lmer 13).
+* O'Connell's tuning procedure with two folds (squared error): each partition computes the sums and
+  cross-products of one fold only, the other fold's being the full data's minus these, and the validation losses
+  and slopes come from those sums; the full-data cross-products are shared by every call of the procedure, and the
+  partitions' own sums are kept between the rounds of the final search, which evaluates the same partitions at
+  new penalties. The default lasso tuning on 10,000 rows and 100 predictors takes 6.8 s (23.4), with the same
+  penalty.
+* Bayesian fits run their chains in threads, each with its own random stream (xoshiro256**, seeded from R's
+  generator, so `seed` still makes a fit reproducible; the draws do not depend on the number of threads, but they
+  are not those of 1.0.0 for the same seed). The binomial-logit and Poisson-log likelihoods are evaluated with
+  vector exp and log1p. A logistic regression on 2,000 rows (4 chains x 2,000 iterations) takes 0.42 s with 2
+  threads (2.2).
+* GLMs without random effects are fitted by Newton's method with the exact observed information X'WX (extra
+  parameters by differences of the exact gradient) and one full step after convergence: binomial, n = 100,000,
+  21 coefficients, 0.18 s (0.69; glm 0.29); Poisson 0.17 (0.52); Gamma 0.30 (1.7); NB2 0.49 (glm.nb 1.5).
+* Multinomial models store their design by rows (compressed) and accumulate the information from each row's
+  nonzeros: 20,000 rows with a 100-level factor in 0.28 s (5.96; nnet 3.9).
+* Cox models with random effects: without delayed entry the information comes from sums over pairs of
+  observations (suffix sums of the risk sets) and the gradient from the martingale residuals, so the line search
+  skips both. Random intercept, n = 5,000 in 200 groups, 0.84 s (3.17); random slope on `eortc` 0.77 s (1.64).
+* Simulated residuals draw and summarize all simulations in one pass in C++.
+* Cluster-deletion influence refits from the kept model frame instead of rebuilding it from the data.
+* Small fits: the physical core count is read once per session (it ran a system command on every fit).
+
 # omnireg 1.0.0
 
 ## Fixes for the first release

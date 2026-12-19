@@ -8,6 +8,8 @@
 #define OMNIREG_PEN_CV_H
 
 #include <thread>
+#include <cstdint>
+#include <memory>
 #include <atomic>
 #include <mutex>
 #include <limits>
@@ -210,6 +212,14 @@ struct DataGram {
         return;
       }
     }
+    // squared error on dense data: the columns already carry sqrt(w) (centred: no intercept row), so their
+    // products are taken in place
+    if (dense_sq && !icpt) {
+      std::vector<const double*> cp(nf);
+      for (int t = 0; t < nf; ++t) cp[t] = P.Z.data() + static_cast<size_t>(F[t]) * n;
+      penk::syrk_cols(cp.data(), n, m, H);
+      return;
+    }
     // columns (intercept first) and the same scaled by the weights; H = A' (h A) by a matrix product
     Eigen::MatrixXd A(n, m), B(n, m);
     if (icpt) for (int i = 0; i < n; ++i) A(i, 0) = 1.0;
@@ -241,6 +251,7 @@ struct DataGram {
   CholUp pc;
   std::vector<int> pcols;                   // -1 the intercept, else a predictor, in factor order
   std::vector<double> ph, u, xr, xz, xp, xq, xh;
+  std::vector<double> fH, fbuf; std::vector<const double*> fC;   // fresh(): Gram and scaled columns, reused
   double plam = 0.0;
   bool pvalid = false, pexact = false;
   const double* xcol(int c) const { return c < 0 ? ones.data() : P.Z.data() + static_cast<size_t>(c) * P.n; }
@@ -262,17 +273,41 @@ struct DataGram {
     }
     for (; t < m; ++t) out[t] = penk::dot(xcol(cols[t]), u.data(), n) + ridge(cols[t], lam) * v[t];
   }
+  // the cached cross-product z_a'z_b of the covariance updates (squared error, dense), or null
+  const double* vcol(int a) const {
+    if (!dense_sq || !view || !view->pool || a < 0) return nullptr;
+    return view->col(a);
+  }
   bool fresh(const std::vector<int>& cols, double lam) {
     const int n = P.n, m = static_cast<int>(cols.size());
     ph.assign(h.begin(), h.end()); plam = lam;
-    std::vector<double> H(static_cast<size_t>(m) * m), C(static_cast<size_t>(n) * m);
-    for (int t = 0; t < m; ++t) {
-      const double* xc = xcol(cols[t]);
-      double* c = C.data() + static_cast<size_t>(t) * n;
-      if (dense_sq) std::copy(xc, xc + n, c);
-      else for (int i = 0; i < n; ++i) c[i] = std::sqrt(h[i]) * xc[i];
+    // squared error with the covariance cache: the Gram from the cached columns, no pass over the data
+    bool cached = dense_sq && view && view->pool;
+    for (int t = 0; t < m && cached; ++t) cached = vcol(cols[t]) != nullptr;
+    if (cached) {
+      fH.resize(static_cast<size_t>(m) * m);
+      for (int c = 0; c < m; ++c) { const double* vc = vcol(cols[c]); for (int a = 0; a < m; ++a) fH[static_cast<size_t>(c) * m + a] = vc[cols[a]]; }
+      pc = CholUp();
+      pc.reserve(m + 8);
+      for (int t = 0; t < m; ++t)
+        if (!pc.add(fH.data() + static_cast<size_t>(t) * m, fH[static_cast<size_t>(t) * m + t] + ridge(cols[t], lam))) { pvalid = false; return false; }
+      pcols = cols; pvalid = true; pexact = true;
+      return true;
     }
-    penk::syrk(C.data(), n, m, H.data());
+    // squared error on dense data: the columns are used in place; otherwise sqrt(h) x in a reused buffer
+    fH.resize(static_cast<size_t>(m) * m); fC.resize(m);
+    if (dense_sq) for (int t = 0; t < m; ++t) fC[t] = xcol(cols[t]);
+    else {
+      if (fbuf.size() < static_cast<size_t>(n) * m) fbuf.resize(static_cast<size_t>(n) * m);
+      for (int t = 0; t < m; ++t) {
+        const double* xc = xcol(cols[t]);
+        double* c = fbuf.data() + static_cast<size_t>(t) * n;
+        for (int i = 0; i < n; ++i) c[i] = std::sqrt(h[i]) * xc[i];
+        fC[t] = c;
+      }
+    }
+    penk::syrk_cols(fC.data(), n, m, fH.data());
+    std::vector<double>& H = fH;
     pc = CholUp();
     pc.reserve(m + 8);
     for (int t = 0; t < m; ++t)
@@ -285,6 +320,17 @@ struct DataGram {
     const int n = P.n;
     std::vector<double> g;
     for (int c : cs) {
+      if (const double* vc = vcol(c)) {                 // cached cross-products: no pass over the data
+        bool all = true;
+        for (int pk : pcols) all = all && pk >= 0;
+        if (all) {
+          g.resize(pcols.size());
+          for (size_t k = 0; k < pcols.size(); ++k) g[k] = vc[pcols[k]];
+          if (!pc.add(g.data(), vc[c] + ridge(c, plam))) return false;
+          pcols.push_back(c);
+          continue;
+        }
+      }
       const double* xc = xcol(c);
       xh.resize(n);
       if (dense_sq) std::copy(xc, xc + n, xh.data());
@@ -358,7 +404,8 @@ struct DataGram {
       if (fpos[t] >= 0) continue;
       const double* xc = xcol(cols[t]);
       double s = 0.0;
-      if (dense_sq) s = penk::dot(xc, xc, n);
+      if (const double* vc = vcol(cols[t])) s = vc[cols[t]];
+      else if (dense_sq) s = penk::dot(xc, xc, n);
       else for (int i = 0; i < n; ++i) s += h[i] * xc[i] * xc[i];
       mdiag[t] = s + ridge(cols[t], lam);
       if (!(mdiag[t] > 0.0)) return false;
@@ -634,6 +681,68 @@ inline void deriv_original(const Prob& P, const Settings& S, const std::vector<d
 // needs; a training set's cross-products are the total minus its held-out block, and the
 // validation loss of a fold comes from the block's sums. Dense predictors are centred by the
 // full-data means first, to keep the subtractions accurate; sparse ones are used raw.
+// Two folds on dense data (squared error): the full-data sums and cross-products, centred at the full-data
+// means, shared by every partition of a call (and by the calls of one search, through BlockCache). A
+// partition then computes the sums and cross-products of one fold only; the other fold's are the full
+// ones minus these. Cross-product columns are computed once, when a partition first asks for them.
+struct TwoFoldShared {
+  const double* x = nullptr; const double* y = nullptr; const double* w = nullptr;
+  int n = 0, p = 0;
+  std::vector<double> mfull; double yfull = 0.0;
+  double W = 0.0, Sy = 0.0, Syy = 0.0;
+  std::vector<double> Sx, Sxy, Sxx;
+  std::vector<std::vector<double>> G;
+  std::vector<char> done;
+  std::mutex mtx;
+  void init(const penr::XIn& in, const double* y_, const double* w_, const std::vector<double>& m, double ym) {
+    x = in.x; y = y_; w = w_; n = in.n; p = in.p; mfull = m; yfull = ym;
+    W = Sy = Syy = 0.0;
+    for (int i = 0; i < n; ++i) { const double yc = y[i] - yfull; W += w[i]; Sy += w[i] * yc; Syy += w[i] * yc * yc; }
+    Sx.assign(p, 0.0); Sxy.assign(p, 0.0); Sxx.assign(p, 0.0);
+    for (int j = 0; j < p; ++j) {
+      const double* xj = x + static_cast<size_t>(j) * n; const double m = mfull[j];
+      double a1 = 0.0, a2 = 0.0, a3 = 0.0;
+      for (int i = 0; i < n; ++i) { const double v = xj[i] - m, wv = w[i] * v; a1 += wv; a2 += wv * (y[i] - yfull); a3 += wv * v; }
+      Sx[j] = a1; Sxy[j] = a2; Sxx[j] = a3;
+    }
+    G.assign(p, std::vector<double>()); done.assign(p, 0);
+  }
+  bool matches(const penr::XIn& in, const double* y_, const double* w_) const {
+    return x == in.x && y == y_ && w == w_ && n == in.n && p == in.p;
+  }
+  // column k of sum_i w_i (x_i - m)(x_i - m)'
+  const double* col(int k) {
+    std::lock_guard<std::mutex> lock(mtx);
+    if (done[k]) return G[k].data();
+    std::vector<double> t(n);
+    const double* xk = x + static_cast<size_t>(k) * n; const double mk = mfull[k];
+    for (int i = 0; i < n; ++i) t[i] = w[i] * (xk[i] - mk);
+    G[k].assign(p, 0.0);
+    std::vector<int> rows;
+    for (int j = 0; j < p; ++j) { if (done[j]) G[k][j] = G[j][k]; else rows.push_back(j); }   // symmetry
+    // four columns at a time, centred in chunks of rows (no centred copy of the data)
+    const int CH = 2048;
+    std::vector<double> buf(static_cast<size_t>(4) * CH);
+    double o4[4];
+    const int nr = static_cast<int>(rows.size());
+    for (int a0 = 0; a0 < nr; a0 += 4) {
+      const int nj = std::min(4, nr - a0);
+      for (int i0 = 0; i0 < n; i0 += CH) {
+        const int len = std::min(CH, n - i0);
+        for (int q = 0; q < 4; ++q) {
+          double* b = buf.data() + static_cast<size_t>(q) * CH;
+          if (q < nj) { const int j = rows[a0 + q]; const double* xj = x + static_cast<size_t>(j) * n + i0; const double m = mfull[j]; for (int i = 0; i < len; ++i) b[i] = xj[i] - m; }
+          else std::fill(b, b + len, 0.0);
+        }
+        penk::dot4(t.data() + i0, buf.data(), buf.data() + CH, buf.data() + 2 * CH, buf.data() + 3 * CH, len, o4);
+        for (int q = 0; q < nj; ++q) G[k][rows[a0 + q]] += o4[q];
+      }
+    }
+    done[k] = 1;
+    return G[k].data();
+  }
+};
+
 struct BlockCV {
   const penr::XIn& in;
   const Layout& Lo;
@@ -647,6 +756,43 @@ struct BlockCV {
   std::vector<double> sx, sxy, sxx, mn, mx;
   std::vector<std::vector<double>> B;
   std::vector<double> tmp;
+  // two folds (dense): block 0 only is laid out (xa, rows ord0, weights wc); block 1 comes from the shared sums
+  TwoFoldShared* sh = nullptr;
+  const double* X0 = nullptr;                 // the data (in.x at construction; the same R matrix in later calls)
+  std::vector<int> ord0;
+  std::vector<double>* xa = nullptr;          // block 0, centred (n0 x p); a thread's scratch, null once released
+  int n0 = 0;
+  uint64_t key = 0;
+
+  BlockCV(const penr::XIn& in_, const Layout& Lo_, const double* y_, const double* w_, TwoFoldShared& sh_,
+          std::vector<double>& xa_)
+      : in(in_), Lo(Lo_), y(y_), w(w_), mfull(sh_.mfull), yfull(sh_.yfull), n(in_.n), p(in_.p), K(2), B(in_.p), sh(&sh_), X0(in_.x), xa(&xa_) {
+    n0 = Lo.start[1];
+    ord0.assign(Lo.order.begin(), Lo.order.begin() + n0);
+    W.assign(2, 0.0); Sy.assign(2, 0.0); Syy.assign(2, 0.0);
+    sx.assign(static_cast<size_t>(2) * p, 0.0); sxy = sx; sxx = sx; mn = sx; mx = sx;
+    yc.resize(n0); wc.resize(n0);
+    for (int t = 0; t < n0; ++t) { yc[t] = y[ord0[t]] - yfull; wc[t] = w[ord0[t]]; W[0] += wc[t]; Sy[0] += wc[t] * yc[t]; Syy[0] += wc[t] * yc[t] * yc[t]; }
+    W[1] = sh->W - W[0]; Sy[1] = sh->Sy - Sy[0]; Syy[1] = sh->Syy - Syy[0];
+    xa->resize(static_cast<size_t>(n0) * p);
+    for (int j = 0; j < p; ++j) {
+      const double* xj = in.x + static_cast<size_t>(j) * n;
+      double* dst = xa->data() + static_cast<size_t>(j) * n0;
+      const double m = mfull[j];
+      double a1 = 0.0, a2 = 0.0, a3 = 0.0, lo = std::numeric_limits<double>::infinity(), hi = -lo;
+      for (int t = 0; t < n0; ++t) {
+        const double v = xj[ord0[t]] - m, wv = wc[t] * v;
+        dst[t] = v; a1 += wv; a2 += wv * yc[t]; a3 += wv * v; lo = std::min(lo, v); hi = std::max(hi, v);
+      }
+      double lo1 = std::numeric_limits<double>::infinity(), hi1 = -lo1;
+      for (int t = n0; t < n; ++t) { const double v = xj[Lo.order[t]] - m; lo1 = std::min(lo1, v); hi1 = std::max(hi1, v); }
+      sx[j] = a1; sxy[j] = a2; sxx[j] = a3; mn[j] = lo; mx[j] = hi;
+      sx[p + j] = sh->Sx[j] - a1; sxy[p + j] = sh->Sxy[j] - a2; sxx[p + j] = sh->Sxx[j] - a3; mn[p + j] = lo1; mx[p + j] = hi1;
+    }
+  }
+  // block sums kept for a later call of the same search: the laid-out block is dropped (later columns are read
+  // through the row order)
+  void release() { xa = nullptr; }
 
   BlockCV(const penr::XIn& in_, const Layout& Lo_, const double* y_, const double* w_,
           const std::vector<double>& mfull_, double yfull_)
@@ -705,6 +851,58 @@ struct BlockCV {
     for (int k : ks_all) if (B[k].empty()) ks.push_back(k);
     if (ks.empty()) return;
     for (int k : ks) B[k].assign(static_cast<size_t>(K) * p, 0.0);
+    if (sh) {                                      // two folds: block 0 here, block 1 = full minus block 0
+      const int m = static_cast<int>(ks.size());
+      tmp.resize(static_cast<size_t>(m) * n0);
+      for (int c = 0; c < m; ++c) {
+        double* tc = tmp.data() + static_cast<size_t>(c) * n0;
+        if (xa) { const double* xk = xa->data() + static_cast<size_t>(ks[c]) * n0; for (int t = 0; t < n0; ++t) tc[t] = wc[t] * xk[t]; }
+        else { const double* xk = X0 + static_cast<size_t>(ks[c]) * n; const double mk = mfull[ks[c]];
+               for (int t = 0; t < n0; ++t) tc[t] = wc[t] * (xk[ord0[t]] - mk); }
+      }
+      if (xa) {
+        // rows j of columns computed earlier come from symmetry (B[k][j] = B[j][k] in block 0)
+        std::vector<char> isnew(p, 0);
+        for (int k : ks) isnew[k] = 1;
+        std::vector<int> rows;
+        rows.reserve(p);
+        for (int j = 0; j < p; ++j) {
+          if (!isnew[j] && !B[j].empty()) { for (int k : ks) B[k][j] = B[j][k]; continue; }
+          rows.push_back(j);
+        }
+        const int nr = static_cast<int>(rows.size());
+        double t4[4];
+        const int c4 = m - m % 4;
+        if (c4 > 0)
+          for (int j : rows) {
+            const double* xj = xa->data() + static_cast<size_t>(j) * n0;
+            for (int c = 0; c < c4; c += 4) {
+              penk::dot4(xj, tmp.data() + static_cast<size_t>(c) * n0, tmp.data() + static_cast<size_t>(c + 1) * n0,
+                         tmp.data() + static_cast<size_t>(c + 2) * n0, tmp.data() + static_cast<size_t>(c + 3) * n0, n0, t4);
+              for (int q = 0; q < 4; ++q) B[ks[c + q]][j] = t4[q];
+            }
+          }
+        for (int c = c4; c < m; ++c) {                 // the remaining columns: four rows of the cross-products at a time
+          const double* tc = tmp.data() + static_cast<size_t>(c) * n0;
+          int a = 0;
+          for (; a + 4 <= nr; a += 4) {
+            penk::dot4(tc, xa->data() + static_cast<size_t>(rows[a]) * n0, xa->data() + static_cast<size_t>(rows[a + 1]) * n0,
+                       xa->data() + static_cast<size_t>(rows[a + 2]) * n0, xa->data() + static_cast<size_t>(rows[a + 3]) * n0, n0, t4);
+            for (int q = 0; q < 4; ++q) B[ks[c]][rows[a + q]] = t4[q];
+          }
+          for (; a < nr; ++a) B[ks[c]][rows[a]] = penk::dot(xa->data() + static_cast<size_t>(rows[a]) * n0, tc, n0);
+        }
+      } else {
+        std::vector<double> xg(n0);
+        for (int j = 0; j < p; ++j) {
+          const double* xj = X0 + static_cast<size_t>(j) * n; const double mj = mfull[j];
+          for (int t = 0; t < n0; ++t) xg[t] = xj[ord0[t]] - mj;
+          for (int c = 0; c < m; ++c) B[ks[c]][j] = penk::dot(xg.data(), tmp.data() + static_cast<size_t>(c) * n0, n0);
+        }
+      }
+      for (int k : ks) { const double* g = sh->col(k); double* bk = B[k].data(); for (int j = 0; j < p; ++j) bk[p + j] = g[j] - bk[j]; }
+      return;
+    }
     if (!in.sparse) {
       double t4[4];
       for (int b = 0; b < K; ++b) {
@@ -747,6 +945,21 @@ struct BlockCV {
   double total(const std::vector<double>& v, int j) const { double s = 0.0; for (int b = 0; b < K; ++b) s += v[static_cast<size_t>(b) * p + j]; return s; }
   double bsum(int k, int j) const { double s = 0.0; for (int b = 0; b < K; ++b) s += B[k][static_cast<size_t>(b) * p + j]; return s; }
 };
+
+// Fold-block sums of the two-fold partitions of one search (the refinement rounds of O'Connell's procedure
+// evaluate the same partitions at new penalties): kept between calls, with the cross-product columns already
+// computed, so a later round reads no data unless a coefficient enters that no earlier round needed.
+struct BlockCache {
+  TwoFoldShared shared;
+  bool ready = false;
+  std::vector<std::unique_ptr<BlockCV>> parts;
+  bool keep_parts = true;                     // false: only the full-data sums are shared (partitions seen once)
+};
+inline uint64_t fold_key(const int* f, int n) {
+  uint64_t h = 1469598103934665603ULL;
+  for (int i = 0; i < n; ++i) { h ^= static_cast<uint64_t>(f[i]); h *= 1099511628211ULL; }
+  return h;
+}
 
 // ------------------------------------------------------------------------------------------------
 // Exact status knots of the squared-error lasso. With the signs of the free coefficients fixed, the
@@ -931,7 +1144,8 @@ inline bool interrupted() { return R_ToplevelExec(check_interrupt_fn, nullptr) =
 // grid is then the default sequence, and fold paths stop where the full-data path stopped).
 inline void cv_run(const penr::XIn& in, const double* y, const double* w, const double* off, const Settings& S,
                    const std::vector<int>& fold, int R, const std::vector<double>& ulam, int nthreads, int full_mode,
-                   int nlam, double ratio, CVResult& res, const std::vector<double>& spts = std::vector<double>()) {
+                   int nlam, double ratio, CVResult& res, const std::vector<double>& spts = std::vector<double>(),
+                   BlockCache* cache = nullptr) {
   if (S.family == GAUSS) off = nullptr;     // squared error: offsets are taken out of y in R
   const int n = in.n, p = in.p, L = static_cast<int>(ulam.size());
   const int NS = static_cast<int>(spts.size());
@@ -977,11 +1191,25 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
   // with two folds each training set is one block: nothing to share
   const bool block = S.family == GAUSS && S.covariance && S.penalty == ENET && Kmax >= 3 &&
                      static_cast<double>(Kmax) * p * p <= 1e7;
+  // two folds on dense data, squared error, paths by coordinate descent (the exact homotopy, taken when slope
+  // points cover much of the grid, needs the data): fold-block sums with the second fold's from the full data
+  const bool homotopy_call = L > 1 && 2 * NS >= ML;
+  const bool block2 = !block && !in.sparse && S.family == GAUSS && S.covariance && S.penalty == ENET && Kmax == 2 && !S.polish &&
+                      !homotopy_call && static_cast<double>(p) * p <= 1e7;
   std::vector<double> mfull(p, 0.0);
   double yfull = 0.0;
-  if (block && !in.sparse) {
+  if ((block || block2) && !in.sparse) {
     for (int j = 0; j < p; ++j) mfull[j] = penk::dot(w, in.x + static_cast<size_t>(j) * n, n) / wtot;
     yfull = penk::dot(w, y, n) / wtot;
+  }
+  TwoFoldShared local_sh;
+  TwoFoldShared* sh = nullptr;
+  const bool keep = block2 && cache && cache->keep_parts && static_cast<double>(p) * R <= 2.5e5;   // partitions kept for the next round
+  if (block2) {
+    if (cache && cache->ready && cache->shared.matches(in, y, w)) sh = &cache->shared;
+    else if (cache) { cache->parts.clear(); cache->shared.init(in, y, w, mfull, yfull); cache->ready = true; sh = &cache->shared; }
+    else { local_sh.init(in, y, w, mfull, yfull); sh = &local_sh; }
+    if (keep && cache->parts.size() < static_cast<size_t>(R)) cache->parts.resize(R);
   }
   // validation loss of a fold; for the canonical binomial and Poisson models the exponentials and
   // logarithms are computed over the fold at once, in scratch vectors that the calling task owns (no
@@ -1019,8 +1247,18 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
   };
 
   // squared error from fold-block sums
-  auto task_block = [&](int r, const Layout& Lo, double* cr, double* sr, double* sv, std::vector<int>& nfits) {
-    BlockCV BC(in, Lo, y, w, mfull, yfull);
+  auto task_block = [&](int r, const Layout& Lo, double* cr, double* sr, double* sv, std::vector<int>& nfits, std::vector<double>& xa) {
+    std::unique_ptr<BlockCV> own;
+    BlockCV* bcp = nullptr;
+    uint64_t key = 0;
+    if (block2) {
+      key = fold_key(fold.data() + static_cast<size_t>(r) * n, n);
+      if (keep && cache->parts[r] && cache->parts[r]->key == key) bcp = cache->parts[r].get();
+      else { own.reset(new BlockCV(in, Lo, y, w, *sh, xa)); own->key = key; bcp = own.get(); }
+    } else {
+      own.reset(new BlockCV(in, Lo, y, w, mfull, yfull)); bcp = own.get();
+    }
+    BlockCV& BC = *bcp;
     const int K = Lo.K;
     const double dy = in.sparse ? 0.0 : yfull;
     std::vector<double> beta;
@@ -1131,16 +1369,36 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
       };
       res.fw[static_cast<size_t>(r) * Kmax + h] = BC.W[h];
       Path out;
-      gauss_cov(P, S, mlam, ML, 1.0, nullptr, false, out, cb, g0, fill);
+      // a start near the solutions (the full-data fit), on this training set's scale
+      Start st;
+      const bool warm = S.warm.size() == static_cast<size_t>(p) + 1;
+      if (warm) {
+        st.b.assign(p, 0.0);
+        for (int j = 0; j < p; ++j) if (P.use[j] && S.warm[j + 1] != 0.0) st.b[j] = S.warm[j + 1] * P.s[j] / P.ys;
+        st.b0.assign(1, 0.0);
+        st.lam = mlam[0] / P.ys;
+      }
+      gauss_cov(P, S, mlam, ML, 1.0, warm ? &st : nullptr, false, out, cb, g0, fill);
       if (out.err != 0) res.maxit_hits[r]++;
       nfits.push_back(out.nfit);
+    }
+    if (block2) {
+      BC.release();
+      if (keep && own) {
+        size_t ncol = 0; for (auto& b : BC.B) ncol += !b.empty();
+        if (ncol <= 64) cache->parts[r] = std::move(own);
+      }
     }
   };
 
   // data-based partition: training rows as segments of the rows ordered by fold (dense) or through
   // a row map (sparse); validation rows read in place
-  auto task_data = [&](int r, const Layout& Lo, double* cr, double* sr, double* sv, std::vector<int>& nfits) {
-    std::vector<double> Xr, yr(n), wr(n), orr(off ? n : 0);
+  // per-thread buffers reused across partitions: the reordered data and the training problem are
+  // overwritten in place, so no partition pays for allocating, zero-filling and faulting in n x p doubles
+  struct Scratch { std::vector<double> Xr, yr, wr, orr, xa; Prob P; };
+  auto task_data = [&](int r, const Layout& Lo, double* cr, double* sr, double* sv, std::vector<int>& nfits, Scratch& sc) {
+    std::vector<double>& Xr = sc.Xr; std::vector<double>& yr = sc.yr; std::vector<double>& wr = sc.wr; std::vector<double>& orr = sc.orr;
+    yr.resize(n); wr.resize(n); orr.resize(off ? n : 0);
     for (int t = 0; t < n; ++t) { yr[t] = y[Lo.order[t]]; wr[t] = w[Lo.order[t]]; if (off) orr[t] = off[Lo.order[t]]; }
     if (!in.sparse) {
       Xr.resize(static_cast<size_t>(n) * p);
@@ -1159,7 +1417,8 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
     for (int k = 0; k < Lo.K; ++k) {
       const int v0 = Lo.start[k], nv = Lo.start[k + 1] - v0;
       if (nv == 0) continue;
-      Prob P;
+      Prob Psp;
+      Prob& P = in.sparse ? Psp : sc.P;
       if (!in.sparse) {
         std::vector<Seg> seg;
         if (v0 > 0) seg.push_back({0, v0});
@@ -1417,20 +1676,20 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
     }
   };
 
-  auto task = [&](int r) {
+  auto task = [&](int r, Scratch& sc) {
     Layout Lo;
     layout(fold.data() + static_cast<size_t>(r) * n, n, Lo);
     double* cr = res.cur.data() + static_cast<size_t>(r) * L;
     double* sr = res.slo.data() + static_cast<size_t>(r) * NS;
     double* sv = res.sval.data() + static_cast<size_t>(r) * NS;
     std::vector<int> nfits;
-    if (block) task_block(r, Lo, cr, sr, sv, nfits);
-    else task_data(r, Lo, cr, sr, sv, nfits);
+    if (block || block2) task_block(r, Lo, cr, sr, sv, nfits, sc.xa);
+    else task_data(r, Lo, cr, sr, sv, nfits, sc);
     fold_nfit[r] = nfits;
   };
   const bool full = full_mode != 0;
   const int ntask = R + (full ? 1 : 0);
-  auto run = [&](int t) {
+  auto run = [&](int t, Scratch& sc) {
     if (full && t == 0) {
       Prob P;
       std::vector<int> rows(n);
@@ -1442,32 +1701,33 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
         Lstop.store(std::max(1, res.full.nfit));
       }
     } else {
-      task(t - (full ? 1 : 0));
+      task(t - (full ? 1 : 0), sc);
     }
   };
-  auto attempt = [&](int t) {
-    try { run(t); }
+  auto attempt = [&](int t, Scratch& sc) {
+    try { run(t, sc); }
     catch (std::exception& e) {
       std::lock_guard<std::mutex> lock(err_mutex);
       if (err.empty()) err = e.what();
       abort.store(true);
     }
   };
-  auto worker = [&]() {
+  const int nt = std::max(1, std::min(nthreads, ntask));
+  std::vector<Scratch> scratch(nt);
+  auto worker = [&](int id) {
     while (!abort.load()) {
       const int t = next.fetch_add(1);
       if (t >= ntask) break;
-      attempt(t);
+      attempt(t, scratch[id]);
     }
   };
-  const int nt = std::max(1, std::min(nthreads, ntask));
   std::vector<std::thread> pool;
-  for (int t = 1; t < nt; ++t) pool.emplace_back(worker);
+  for (int t = 1; t < nt; ++t) pool.emplace_back(worker, t);
   bool user_stop = false;
   while (!abort.load()) {
     const int t = next.fetch_add(1);
     if (t >= ntask) break;
-    attempt(t);
+    attempt(t, scratch[0]);
     if (interrupted()) { user_stop = true; abort.store(true); }
   }
   for (auto& th : pool) th.join();
