@@ -3,20 +3,21 @@
 [![R-CMD-check](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/NateOConnellPhD/omnireg/actions/workflows/R-CMD-check.yaml)
 
 **Disclosure.** The code in this package was largely written by Claude
-(Anthropic) at my direction. The methods are implemented from their
-published descriptions in the literature. Established R packages that
-implement the same methods serve as benchmarks, not sources. Before
-release the R code was screened for overlap with those packages’
-sources, and the pieces that followed another package’s implementation
-were rewritten from the papers. Every result is benchmarked against the
-established, validated R package that implements the same method (lme4,
-glmmTMB, mgcv, nlme, lmerTest, pbkrtest, emmeans, ordinal, gee, geepack,
-sandwich, GLMMadaptive, MASS, survival, coxme, mmrm, quantreg, nnet,
-VGAM, car, DHARMa, rms, loo, marginaleffects, mice, effectsize, broom,
-cmprsk, riskRegression, flexsurv, icenReg, robustbase, survey, WeightIt,
-mediation, JMbayes2, glmnet, ncvreg, grpreg and others), most to a
-tolerance of 1e-5 or tighter. The [Validation](#validation) section
-lists each comparison and its tolerance, and the test suite checks them.
+(Anthropic) at my direction, particularly including the C++ engine. The
+methods are implemented from their published descriptions in the
+literature. Established R packages that implement the same methods serve
+as benchmarks, not sources. Before release the R code was screened for
+overlap with those packages’ sources, and the pieces that followed
+another package’s implementation were rewritten from the papers. Every
+result is benchmarked against the established, validated R package that
+implements the same method (lme4, glmmTMB, mgcv, nlme, lmerTest,
+pbkrtest, emmeans, ordinal, gee, geepack, sandwich, GLMMadaptive, MASS,
+survival, coxme, mmrm, quantreg, nnet, VGAM, car, DHARMa, rms, loo,
+marginaleffects, mice, effectsize, broom, cmprsk, riskRegression,
+flexsurv, icenReg, robustbase, survey, WeightIt, mediation, JMbayes2,
+glmnet, ncvreg, grpreg and others), most to a tolerance of 1e-5 or
+tighter. The [Validation](#validation) section lists each comparison and
+its tolerance, and the test suite checks them.
 
 Regression in one package, with or without random effects: likelihood
 fits (ML, REML, Laplace, quadrature), generalized estimating equations,
@@ -928,9 +929,16 @@ deviance terms, the Laplace gradient’s third-derivative terms), the
 joint-model and quantile-mixed-model likelihoods, mediation integrals
 and the standardized-survival influence functions run in threads; sums
 are formed in row order after the parallel part, so results do not
-depend on the thread count. Refits (bootstrap, simulation power,
-cluster-deletion influence, Bayesian chains) run in parallel under a
-`future` plan.
+depend on the thread count. Bayesian chains run in threads, each with
+its own random stream. Refits (bootstrap, simulation power,
+cluster-deletion influence) run in parallel under a `future` plan.
+
+Dense linear algebra in the mixed-model engine uses the BLAS and LAPACK
+that R links or Eigen’s own kernels, whichever is faster on the machine
+(timed once per session; `options(omnireg.blas = "blas" | "eigen")`
+chooses). R’s reference BLAS, the default on macOS and Windows, is
+several times slower than Eigen; with an optimized BLAS (Accelerate,
+OpenBLAS, MKL) the BLAS is used.
 
 Seconds for one call, median of up to 5 runs, single-threaded BLAS, same
 data generators and seed as the profiling suite. The reference times are
@@ -948,7 +956,11 @@ LMMs (REML) vs lme4:
 
 At n = 1,000 to 100,000 the speedups are 8x to 30x. The vector-valued
 block path stacks each level’s neighbour blocks and updates the Schur
-complement with BLAS rank-k updates.
+complement with BLAS rank-k updates where the neighbourhoods are dense,
+column by column where they are sparse. The covariance parameters are
+fitted by Newton’s method with the average-information matrix and the
+exact gradient (4 to 8 iterations). These tables are from 1.0.0; the
+development version is faster again (see NEWS).
 
 GLMMs (Laplace):
 

@@ -51,7 +51,7 @@ summary(fit)                     # REML, Satterthwaite df
 anova(fit, ddf = "Kenward-Roger")
 #> Type III tests of fixed effects (Kenward-Roger df)
 #>         NumDF DenDF        F       p
-#> day         1 28.00 195.5562 < 1e-04
+#> day         1 28.00 195.5563 < 1e-04
 #> trt         1 28.00   0.0026 0.95945
 #> day:trt     1 28.00   9.0721 0.00545
 ```
@@ -103,7 +103,7 @@ summary(g)
 #>             Estimate      SE      z       p     Lower   Upper
 #> (Intercept)  -0.8651 0.28360 -3.051 0.00228 -1.421000 -0.3094
 #> day           0.1872 0.05912  3.167 0.00154  0.071360  0.3031
-#> trtactive     0.5258 0.26650  1.973 0.04850  0.003461  1.0480
+#> trtactive     0.5258 0.26650  1.973 0.04850  0.003462  1.0480
 #> 
 #> Note: singular fit (at least one random-effect SD is estimated at zero).
 #> 

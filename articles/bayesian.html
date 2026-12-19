@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">omnireg</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,25 +77,27 @@ chains, 2,000 iterations) in practice.</p>
 <span><span class="va">d</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fl">1</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">d</span><span class="op">$</span><span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">G</span>, <span class="fl">0</span>, <span class="fl">0.8</span><span class="op">)</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">g</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">G</span> <span class="op">*</span> <span class="fl">8</span>, <span class="fl">0</span>, <span class="fl">0.6</span><span class="op">)</span></span>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">x</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">g</span><span class="op">)</span>, <span class="va">d</span>, method <span class="op">=</span> <span class="st">"bayes"</span>, chains <span class="op">=</span> <span class="fl">2</span>, iter <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>         prior <span class="op">=</span> <span class="fu"><a href="../reference/reg_prior.html">reg_prior</a></span><span class="op">(</span>b <span class="op">=</span> <span class="st">"normal(0, 5)"</span>, sd <span class="op">=</span> <span class="st">"half_cauchy(0, 2)"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning in fit_bayes(fit0, prior, chains = chains, iter = iter, warmup =</span></span>
+<span><span class="co">#&gt; warmup, : R-hat above 1.01 for sd(g: (Intercept)); run longer chains</span></span>
 <span><span class="va">b</span></span>
 <span><span class="co">#&gt; Bayesian linear mixed model [omnireg]</span></span>
 <span><span class="co">#&gt; Formula: y ~ x + (1 | g)</span></span>
-<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.2 s | fixed and random effects integrated out analytically, then drawn exactly</span></span>
+<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.1 s | fixed and random effects integrated out analytically, then drawn exactly</span></span>
 <span><span class="co">#&gt; Priors: b normal(0, 5) | SDs half_cauchy(0, 2) | sigma uniform | cor lkj(1)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Posterior summary (95% equal-tailed intervals)</span></span>
 <span><span class="co">#&gt;                      Mean      SD Median  Lower  Upper  Rhat ESS_bulk ESS_tail</span></span>
-<span><span class="co">#&gt; (Intercept)        1.4110 0.18680 1.4110 1.0390 1.7930 1.000     1095      978</span></span>
-<span><span class="co">#&gt; x                  0.4674 0.05648 0.4652 0.3637 0.5830 0.999      908      948</span></span>
-<span><span class="co">#&gt; sigma              0.6162 0.03922 0.6142 0.5477 0.6996 1.001      719      348</span></span>
-<span><span class="co">#&gt; sd(g: (Intercept)) 0.8104 0.15220 0.7905 0.5672 1.1570 1.002      840      564</span></span>
+<span><span class="co">#&gt; (Intercept)        1.4090 0.18840 1.4070 1.0340 1.7870 1.000      956      850</span></span>
+<span><span class="co">#&gt; x                  0.4706 0.05762 0.4722 0.3514 0.5833 1.001      899      940</span></span>
+<span><span class="co">#&gt; sigma              0.6144 0.03717 0.6114 0.5467 0.6909 1.001      729      484</span></span>
+<span><span class="co">#&gt; sd(g: (Intercept)) 0.8009 0.15040 0.7786 0.5744 1.1400 1.015      888      602</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Divergences 0 | max treedepth hits 0 | E-BFMI 1.12, 0.99</span></span></code></pre></div>
+<span><span class="co">#&gt; Divergences 0 | max treedepth hits 0 | E-BFMI 1.15, 1.16</span></span></code></pre></div>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects</a></span><span class="op">(</span><span class="va">b</span>, <span class="op">~</span> <span class="va">x</span>, at <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Estimated slope of x (link scale; asymptotic df; 95% CI)</span></span>
 <span><span class="co">#&gt;  estimate std.error conf.low conf.high statistic p.value</span></span>
-<span><span class="co">#&gt;    0.4674   0.05648   0.3566    0.5781     8.274  &lt;1e-04</span></span>
+<span><span class="co">#&gt;    0.4706   0.05762   0.3577    0.5835     8.168  &lt;1e-04</span></span>
 <span><span class="fu"><a href="../reference/reg_mcmc_plot.html">reg_mcmc_plot</a></span><span class="op">(</span><span class="va">b</span>, <span class="st">"trace"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="bayesian_files/figure-html/unnamed-chunk-2-1.png" class="r-plt" alt="" width="576"></p>
 <p>Cox, multinomial and quantile models sample their own likelihoods
@@ -105,19 +107,17 @@ likelihood fit of these types, nonlinear models from
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lung</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.omit</a></span><span class="op">(</span><span class="fu">survival</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/pkg/survival/man/lung.html" class="external-link">lung</a></span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"time"</span>, <span class="st">"status"</span>, <span class="st">"age"</span>, <span class="st">"sex"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">time</span>, <span class="va">status</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">lung</span>, method <span class="op">=</span> <span class="st">"bayes"</span>, chains <span class="op">=</span> <span class="fl">2</span>, iter <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning in reg_bayes(f0, if (is.null(prior)) reg_prior() else prior, chains, :</span></span>
-<span><span class="co">#&gt; R-hat above 1.01 for sex; run longer chains</span></span>
 <span><span class="co">#&gt; Cox proportional hazards model (efron ties): Bayesian fit by NUTS [omnireg]</span></span>
 <span><span class="co">#&gt; Formula: Surv(time, status) ~ age + sex</span></span>
-<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.3 s | random effects sampled (non-centred)</span></span>
+<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.2 s | random effects sampled (non-centred)</span></span>
 <span><span class="co">#&gt; Priors: b flat | SDs uniform | cor lkj(1)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Posterior summary (95% equal-tailed intervals)</span></span>
-<span><span class="co">#&gt;         Mean       SD  Median     Lower    Upper  Rhat ESS_bulk ESS_tail</span></span>
-<span><span class="co">#&gt; age  0.01691 0.009167  0.0174 -0.001585  0.03416 1.005     1085      740</span></span>
-<span><span class="co">#&gt; sex -0.51780 0.165600 -0.5134 -0.837000 -0.19540 1.012      966      654</span></span>
+<span><span class="co">#&gt;         Mean       SD   Median     Lower    Upper  Rhat ESS_bulk ESS_tail</span></span>
+<span><span class="co">#&gt; age  0.01713 0.009342  0.01711 -0.001684  0.03602 1.004      730      523</span></span>
+<span><span class="co">#&gt; sex -0.50980 0.155800 -0.50540 -0.815200 -0.21220 1.006      780      659</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Divergences 0 | max treedepth hits 0 | E-BFMI 1.02, 1.07</span></span></code></pre></div>
+<span><span class="co">#&gt; Divergences 0 | max treedepth hits 0 | E-BFMI 1.10, 1.24</span></span></code></pre></div>
 <p>The quantile fits use the asymmetric Laplace working likelihood;
 their posterior SDs do not describe the sampling variability of a
 quantile estimate, so use the likelihood fit’s sandwich or bootstrap
