@@ -1,2 +1,2 @@
-# Surv() is re-exported from survival (documented in man/reexports.Rd); .fgw is a column made by fg_expand()
+# columns made inside the fitting code
 utils::globalVariables(c(".fgw", ".ipw", ".outcome", ".pw_w"))

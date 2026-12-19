@@ -16,9 +16,9 @@ reg_aipw(
 )
 }
 \arguments{
-\item{outcome}{formula of the outcome model given covariates, `y ~ covariates` (fitted in each arm)}
+\item{outcome}{formula of the outcome model given covariates, \code{y ~ covariates} (fitted in each arm)}
 
-\item{treatment}{formula of the propensity model, `treat ~ covariates`}
+\item{treatment}{formula of the propensity model, \code{treat ~ covariates}}
 
 \item{data}{data frame}
 
@@ -37,5 +37,5 @@ future.apply) does not rely on either model being right.}
 \description{
 The ATE (or ATT) of a binary treatment from a logistic propensity model and outcome models fitted separately
 in each arm (consistent if either model is right): mean difference (or the risk difference, risk ratio and odds
-ratio for binary outcomes) with influence-function standard errors. Propensity scores are bounded by `trim`.
+ratio for binary outcomes) with influence-function standard errors. Propensity scores are bounded by \code{trim}.
 }

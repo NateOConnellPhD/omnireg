@@ -143,8 +143,8 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
   if (!is.null(correlation)) {
     cls <- class(correlation)[1]
     fo <- stats::formula(correlation)
-    grp <- nlme::getGroupsFormula(fo)
-    cov_f <- nlme::getCovariateFormula(fo)
+    grp <- form_groups(fo)
+    cov_f <- form_covariates(fo)
     cl <- if (is.null(grp)) rep(1L, n) else { g <- eval(grp[[2]], d, mf$env); as.integer(factor(interaction(g, drop = TRUE))) }
     check_re(cl)
     cvars <- all.vars(cov_f)
@@ -211,12 +211,12 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
       if (vcls == "varFixed") {
         v <- as.numeric(eval(fo[[2]], d, mf$env)); rs <- add_var(rs, list(type = "fixed", s = sqrt(v)), numeric(0), numeric(0), numeric(0), character(0))
       } else if (vcls == "varIdent") {
-        grp <- nlme::getGroupsFormula(fo); if (is.null(grp)) stop("varIdent needs form = ~ 1 | group")
+        grp <- form_groups(fo); if (is.null(grp)) stop("varIdent needs form = ~ 1 | group")
         rs <- ident_comp(rs, eval(grp[[2]], d, mf$env))
       } else if (vcls %in% c("varPower", "varExp", "varConstPower")) {
-        cv <- nlme::getCovariateFormula(fo)
+        cv <- form_covariates(fo)
         if (identical(all.vars(cv), "fitted")) stop(vcls, "(form = ~ fitted(.)) is not supported; use a covariate")
-        v <- as.numeric(eval(cv[[2]], d, mf$env)); grp <- nlme::getGroupsFormula(fo)
+        v <- as.numeric(eval(cv[[2]], d, mf$env)); grp <- form_groups(fo)
         if (!is.null(grp)) stop(vcls, " with a grouping factor is not supported")
         if (vcls == "varPower" && any(v == 0)) stop("varPower: covariate has zeros")
         if (vcls == "varConstPower") rs <- add_var(rs, list(type = "constpower", v = v), c(0, 0), c(-Inf, -Inf), c(Inf, Inf), c("log_const", "power"))

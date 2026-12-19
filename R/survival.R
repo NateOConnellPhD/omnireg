@@ -17,11 +17,146 @@
 #' cluster-robust (sandwich) standard errors. `Surv(start, stop, event)` counting-process data give
 #' time-varying covariates and delayed entry.
 #'
-#' @param ties "efron" (default, as coxph) or "breslow"
+#' Tied event times: "efron" (default, as coxph) and "breslow" approximate the partial likelihood; "exact" is
+#' the exact partial likelihood of the discrete-time model (Kalbfleisch and Prentice 1973; coxph's "exact"): at
+#' each time the tied events against the risk set form one matched set, computed by the recursion for elementary
+#' symmetric polynomials. With "exact", martingale and deviance residuals and survival curves use the Breslow
+#' form at the exact estimate (as survival does); case weights, `cluster()` and random effects are not available.
+#'
+#' Time-transformed covariates (coxph's `tt()`): a term `tt(x)` enters as `tt(x, t, ...)` evaluated at each event
+#' time t for every subject at risk then, with `tt` given here (one function, or a list with one per `tt()`
+#' term, called as `f(x, t, riskset, weights)` with vectors over the expanded rows). The data are split at the
+#' event times of each stratum (one row per subject per event time it is at risk for), as coxph does.
+#'
+#' Shared gamma frailty (`frailty = "gamma"`, coxph's `frailty(g, distribution = "gamma")`): with one random
+#' intercept `(1 | g)`, the frailties exp(omega_g) are gamma with mean 1 and variance theta. For fixed theta the
+#' penalized partial likelihood PL(beta, omega) - (1 / theta) sum(exp(omega_g) - omega_g) is maximized by Newton
+#' steps that need one pass over the data each: the exact gradient, the exact information of beta and of beta with
+#' omega (from the score and Schoenfeld residuals), and the omega block as its diagonal less one rank-one term per
+#' stratum (exact along the common shift of omega, which the partial likelihood cannot see), solved by the Schur
+#' complement and the Woodbury identity in O(n p + p^2 q); a line search keeps each step an ascent, so the limit is
+#' the exact maximum. That maximum is the EM fixed point of the marginal likelihood (Klein 1992; Therneau, Grambsch
+#' and Pankratz 2003), and theta maximizes the integrated likelihood on the partial-likelihood scale (coxph's
+#' "I-likelihood"): PL(beta, omega) plus, over groups g, lgamma(1/theta + D_g) - lgamma(1/theta) + D_g log theta -
+#' (1/theta + D_g) log(1 + theta A_g) - D_g omega_g + exp(omega_g) A_g, with D_g the group's events and A_g its
+#' cumulative hazard. By the envelope theorem its derivative in theta is the partial derivative with A held fixed, so
+#' theta is the root of that score (bracketed, then Brent's root finder, each inner fit warm-started); theta = 0 (no
+#' frailty) when that is larger. Coefficient SEs are from the inverse of the exact penalized information (coxph's
+#' `se(coef)` uses a diagonal approximation of the frailty block when there are more than 5 groups, so it differs
+#' slightly). With `theta` given, it is held fixed. The default lognormal frailty is the Gaussian random intercept of
+#' the Laplace-approximated integrated partial likelihood (coxme).
+#'
+#' @param ties "efron" (default, as coxph), "breslow" or "exact"
+#' @param tt function (or list of functions) for `tt()` terms
+#' @param frailty distribution of a random intercept's frailty: "lognormal" (default) or "gamma"
+#' @param theta for `frailty = "gamma"`, a fixed frailty variance (default `NULL`: estimated)
 #' @return a family object for `reg()`
 #' @export
-cox <- function(ties = c("efron", "breslow")) {
-  structure(list(family = "cox", link = "log", ties = match.arg(ties)), class = "family")
+cox <- function(ties = c("efron", "breslow", "exact"), tt = NULL, frailty = c("lognormal", "gamma"), theta = NULL) {
+  frailty <- match.arg(frailty)
+  if (!is.null(theta) && (frailty != "gamma" || length(theta) != 1 || !is.finite(theta) || theta <= 0)) stop("`theta` is a positive frailty variance for frailty = \"gamma\"")
+  structure(list(family = "cox", link = "log", ties = match.arg(ties), tt = tt, frailty = frailty, theta = theta), class = "family")
+}
+
+# shared gamma frailty for one random intercept: theta by the root of the profile score, the
+# penalized partial likelihood maximized at each theta (warm starts) by cox_gamma_inner on a fixed-effects-only
+# CoxData (ptr0) with the log-frailties as an offset, O(n p) per step
+cox_gamma_fit <- function(ptr0, p, q, codes, status, w, theta = NULL) {
+  D <- numeric(q); D[sort(unique(codes + 1L))] <- rowsum(w * (status == 1), codes + 1L, reorder = TRUE)[, 1]
+  st <- list(beta = rep(0, p), omega = rep(0, q))
+  inner <- function(th, s0) cox_gamma_inner(ptr0, s0$beta, s0$omega, codes, D, 1 / th)
+  # integrated likelihood on the partial-likelihood scale: PL(beta, omega) plus the gamma integral with the
+  # conditional frailty terms removed (exact for Breslow ties; the same form with the Efron PL for Efron ties);
+  # expected = exp(omega) A
+  ilik <- function(th, s) {
+    nu <- 1 / th; A <- s$expected * exp(-s$omega)
+    s$loglik + sum(lgamma(nu + D) - lgamma(nu) + D * log(th) - (nu + D) * log1p(th * A)) - sum(D * s$omega) + sum(s$expected)
+  }
+  if (!is.null(theta)) { s <- inner(theta, st); return(list(theta = theta, beta = s$beta, omega = s$omega, ilik = ilik(theta, s), converged = s$converged, fixed = TRUE)) }
+  # theta: the root of the profile score in log theta. At the penalized maximum (beta, H) is the maximum of the marginal
+  # likelihood at that theta (the EM fixed point), so the profile score is the partial derivative in theta with A fixed
+  # (the envelope theorem); bracketed from theta = 0.5 outwards, then Brent's root finder with warm-started inner fits
+  fenv <- function(lt) {
+    th <- exp(lt); s <- inner(th, st); st <<- s; nu <- 1 / th; A <- s$expected * exp(-s$omega)
+    th * sum(-nu^2 * (digamma(nu + D) - digamma(nu)) + D / th + nu^2 * log1p(th * A) - (nu + D) * A / (1 + th * A))
+  }
+  lo <- log(0.5); flo <- fenv(lo); hi <- lo; fhi <- flo; boundary <- FALSE
+  if (flo > 0) { repeat { lo <- hi; flo <- fhi; hi <- hi + 1.5; fhi <- fenv(hi); if (fhi <= 0 || hi > 9) break } }
+  else { repeat { hi <- lo; fhi <- flo; lo <- lo - 2; flo <- fenv(lo); if (flo >= 0) break; if (lo < -14) { boundary <- TRUE; break } } }
+  if (!boundary && fhi > 0) stop("cox(frailty = \"gamma\"): the frailty variance diverges (no maximum below exp(9))")
+  if (boundary) { th <- 0; s <- inner(exp(-30), list(beta = st$beta, omega = rep(0, q))); val <- s$loglik }
+  else {
+    r <- stats::uniroot(fenv, c(lo, hi), f.lower = flo, f.upper = fhi, tol = 1e-10)
+    th <- exp(r$root); s <- inner(th, st); val <- ilik(th, s)
+    # theta -> 0 (the model without frailty) when it is the larger
+    s0 <- inner(exp(-30), list(beta = s$beta, omega = rep(0, q)))
+    if (s0$loglik > val + 1e-10) { th <- 0; s <- s0; val <- s0$loglik }
+  }
+  list(theta = th, beta = s$beta, omega = s$omega, ilik = val, converged = s$converged, fixed = FALSE)
+}
+
+# expand the data for tt() terms: one row per subject per event time of its stratum in (start, stop], the
+# tt() values computed at that time; returns NULL when the formula has no tt() term
+cox_tt_expand <- function(formula, data, family, weights, offset, env) {
+  split_plus <- function(e) if (is.call(e) && identical(e[[1]], as.name("+")) && length(e) == 3) c(split_plus(e[[2]]), list(e[[3]])) else list(e)
+  is_tt <- function(e) is.call(e) && deparse(e[[1]]) %in% c("tt", "survival::tt")
+  parts <- split_plus(formula[[3]])
+  wh <- which(vapply(parts, is_tt, NA))
+  if (!length(wh)) {
+    if ("tt" %in% all.names(formula[[3]])) stop("tt() must be a separate term of the formula")
+    return(NULL)
+  }
+  ttf <- family$tt
+  if (is.null(ttf)) stop("tt() terms need the time transform: cox(tt = function(x, t, ...) ...)")
+  ttl <- if (is.function(ttf)) rep(list(ttf), length(wh)) else rep_len(as.list(ttf), length(wh))
+  # complete cases on the model's variables, as the model frame would keep
+  vars <- intersect(all.vars(formula), names(data))
+  keep <- stats::complete.cases(data[vars])
+  if (!is.null(weights)) keep <- keep & !is.na(weights)
+  if (!is.null(offset)) keep <- keep & !is.na(offset)
+  data <- data[keep, , drop = FALSE]; weights <- weights[keep]; offset <- offset[keep]
+  sv <- surv_parts(eval(formula[[2]], data, env)); n <- nrow(data)
+  ss <- split_specials(formula)
+  strat <- if (length(ss$specials$strata)) { sl <- eval_specials(ss$specials$strata, data, env); as.integer(factor(if (length(sl) == 1) sl[[1]] else interaction(sl, drop = TRUE))) } else rep(1L, n)
+  rows <- jj <- integer(0); tj <- tprev <- numeric(0)
+  idx <- seq_len(n); out_rows <- vector("list", max(strat)); out_t <- out_s <- out_ev <- out_rows
+  for (s in sort(unique(strat))) {
+    ii <- idx[strat == s]
+    et <- sort(unique(sv$stop[ii][sv$status[ii] == 1]))
+    if (!length(et)) next
+    lo <- findInterval(sv$start[ii], et); hi <- findInterval(sv$stop[ii], et)
+    cnt <- pmax(hi - lo, 0L)
+    r <- rep(ii, cnt); j <- sequence(cnt, from = lo + 1L)
+    out_rows[[s]] <- r; out_t[[s]] <- et[j]
+    out_s[[s]] <- ifelse(j == rep(lo + 1L, cnt), sv$start[r], et[pmax(j - 1L, 1L)])
+    out_ev[[s]] <- as.integer(sv$status[r] == 1L & sv$stop[r] == et[j])
+  }
+  r <- unlist(out_rows); tt_t <- unlist(out_t); labs <- character(0)
+  nd <- data[r, , drop = FALSE]
+  nd$.tt_start <- unlist(out_s); nd$.tt_stop <- tt_t; nd$.tt_status <- unlist(out_ev)
+  for (k in seq_along(wh)) {
+    e <- parts[[wh[k]]]
+    x <- eval(e[[2]], data, env)
+    xr <- if (is.matrix(x)) x[r, , drop = FALSE] else x[r]
+    v <- ttl[[k]](xr, tt_t, strat[r], if (is.null(weights)) rep(1, length(r)) else weights[r])
+    nm <- paste0(".tt", k); labs[nm] <- paste(deparse(e, width.cutoff = 500L), collapse = "")
+    nd[[nm]] <- v
+    parts[[wh[k]]] <- as.name(nm)
+  }
+  f2 <- formula
+  f2[[3]] <- Reduce(function(a, b) call("+", a, b), parts)
+  f2[[2]] <- quote(Surv(.tt_start, .tt_stop, .tt_status))
+  list(formula = f2, data = nd, weights = if (is.null(weights)) NULL else weights[r], offset = if (is.null(offset)) NULL else offset[r],
+       rows = which(keep)[r], nsubjects = n, labels = labs)
+}
+
+# coefficient names: the placeholder columns of tt() terms get the terms' labels (as coxph names them)
+rename_coefs <- function(fit, map) {
+  rn <- function(v) { if (is.null(v)) return(v); for (k in names(map)) v <- sub(k, map[[k]], v, fixed = TRUE); v }
+  names(fit$beta) <- rn(names(fit$beta)); colnames(fit$X) <- rn(colnames(fit$X))
+  dn <- function(M) { if (!is.null(M) && !is.null(dimnames(M))) dimnames(M) <- lapply(dimnames(M), rn); M }
+  fit$vcov <- dn(fit$vcov); fit$cox$V$model <- dn(fit$cox$V$model); fit$cox$V$robust <- dn(fit$cox$V$robust)
+  fit
 }
 
 is_surv_lhs <- function(formula) {
@@ -54,18 +189,30 @@ eval_specials <- function(sp, d, env) {
   lapply(sp, function(e) { e[[1]] <- as.name(sub("^survival::", "", deparse(e[[1]]))); eval(e, d, ev) })
 }
 
-# sparse Lambda = blockdiag(I_L (x) T) in the level-major layout of the random effects
+# sparse Lambda = blockdiag(I_L (x) T) in the level-major layout of the random effects, as a triplet list
+# (i, j, x, n) with every lower-triangular position of each T (zeros included, so Lambdas at different parameter
+# values share one pattern and can be combined entrywise)
 lambda_sparse <- function(Ts, nlev, offs) {
   ii <- jj <- integer(0); xx <- numeric(0)
   for (t in seq_along(Ts)) {
     Tm <- Ts[[t]]; k <- nrow(Tm); L <- nlev[t]
-    nz <- which(Tm != 0 & lower.tri(Tm, diag = TRUE), arr.ind = TRUE)
-    if (!nrow(nz)) next
+    nz <- which(lower.tri(Tm, diag = TRUE), arr.ind = TRUE)
     base <- offs[t] + rep((seq_len(L) - 1L) * k, each = nrow(nz))
     ii <- c(ii, base + rep(nz[, 1], L)); jj <- c(jj, base + rep(nz[, 2], L)); xx <- c(xx, rep(Tm[nz], L))
   }
   q <- sum(vapply(seq_along(Ts), function(t) nrow(Ts[[t]]) * nlev[t], 0))
-  Matrix::sparseMatrix(i = ii, j = jj, x = xx, dims = c(q, q))
+  list(i = as.integer(ii), j = as.integer(jj), x = xx, n = as.integer(q))
+}
+sp_empty <- function() list(i = integer(0), j = integer(0), x = numeric(0), n = 0L)
+# (A - B) / h for two triplet lists on one pattern
+sp_diff <- function(A, B, h) { A$x <- (A$x - B$x) / h; A }
+# diag(Lambda V Lambda') for Lambda = blockdiag(I_L (x) T): per level, diag(T V_ll T')
+lambda_condvar <- function(Ts, nlev, offs, V) {
+  out <- numeric(nrow(V))
+  for (t in seq_along(Ts)) { Tm <- Ts[[t]]; k <- nrow(Tm)
+    for (l in seq_len(nlev[t])) { r <- offs[t] + (l - 1L) * k + seq_len(k)
+      out[r] <- rowSums((Tm %*% V[r, r, drop = FALSE]) * Tm) } }
+  out
 }
 
 surv_parts <- function(yr) {
@@ -81,9 +228,15 @@ surv_parts <- function(yr) {
 #' `reg(Surv(time, cause) ~ x, data, family = fine_gray("relapse"))` fits the proportional
 #' subdistribution hazards model of Fine and Gray (1999) for one cause of failure, where `cause` is a
 #' factor whose first level means censored. Subjects who fail from a competing cause stay in the risk
-#' set with inverse-probability-of-censoring weights: the data are expanded with
-#' `survival::finegray()` and fitted as a weighted Cox model, so strata and random effects work as in
-#' `cox()`. Standard errors are robust by subject (models without random effects).
+#' set with inverse-probability-of-censoring weights: the data are expanded (Geskus 2011) and fitted as a
+#' weighted Cox model, so strata and random effects work as in `cox()`. Standard errors are robust by subject (models without random effects).
+#'
+#' Delayed entry: `Surv(entry, time, status)` (one row per subject). The weights then also carry the truncation
+#' distribution (Geskus 2011): r(t) / r(T) with r(t) = Y(t) / S(t-), the number under observation over the
+#' all-cause product-limit survival, which is n G(t-) without truncation; the null model's cumulative incidence is
+#' then the Aalen-Johansen estimate with delayed entry. The censoring and truncation distributions use the case
+#' weights. The expanded data have one row per subject plus, for each competing-cause subject, one row per run of
+#' event times with a common weight (built in C++).
 #' @param cause the failure type of interest (a level of the status factor)
 #' @param ties "efron" (default) or "breslow" (cmprsk::crr's estimating equations)
 #' @export
@@ -91,22 +244,51 @@ fine_gray <- function(cause, ties = c("efron", "breslow")) {
   structure(list(family = "cox", link = "log", ties = match.arg(ties), cause = cause), class = "family")
 }
 
+# Fine and Gray (1999) as a weighted Cox model on expanded data (Geskus 2011); see fg_weights_cpp(): competing-cause
+# subjects stay in the risk set with weights r(t) / r(T), r(t) = Y(t) / S(t-), which are G(t-) / G(T-) without
+# truncation and also carry the truncation distribution with delayed entry.
 fg_expand <- function(formula, data, family, weights, env) {
   ss <- split_specials(formula)
   lhs <- formula[[2]]
-  d <- as.data.frame(data); d$.fgid <- seq_len(nrow(d))
-  if (!is.null(weights)) d$.fgw <- weights
-  rhs <- if (length(ss$specials$strata)) Reduce(function(a, b) call("+", a, b), c(list(quote(.fgid)), ss$specials$strata)) else quote(.fgid)
-  ff <- stats::as.formula(call("~", lhs, rhs), env = env)
+  d <- as.data.frame(data)
   yv <- eval(lhs, d, env)
   if (!inherits(yv, "Surv") || !attr(yv, "type") %in% c("mright", "mcounting"))
-    stop("fine_gray(): the response must be Surv(time, status) with status a factor whose first level means censored")
-  fg <- if (is.null(weights)) survival::finegray(ff, data = d, etype = family$cause, prefix = ".fg")
-        else survival::finegray(ff, data = d, etype = family$cause, prefix = ".fg", weights = .fgw)
-  cols <- setdiff(names(d), names(fg))
-  fg <- cbind(fg, d[fg$.fgid, cols, drop = FALSE])
+    stop("fine_gray(): the response must be Surv(time, status) or Surv(entry, time, status) with status a factor whose first level means censored")
+  states <- attr(yv, "states"); k <- match(family$cause, states)
+  if (is.na(k)) stop("fine_gray(): cause '", family$cause, "' is not a level of the status factor")
+  cnt <- attr(yv, "type") == "mcounting"
+  tm <- as.numeric(yv[, if (cnt) "stop" else "time"]); stv <- as.integer(yv[, "status"])
+  en <- if (cnt) as.numeric(yv[, "start"]) else rep(-Inf, nrow(d))
+  w0 <- if (is.null(weights)) rep(1, nrow(d)) else as.numeric(weights)
+  ok <- !is.na(tm) & !is.na(stv) & !is.na(w0) & !is.na(en)
+  svars <- intersect(unlist(lapply(ss$specials$strata, all.vars)), names(d))
+  if (length(svars)) ok <- ok & stats::complete.cases(d[, svars, drop = FALSE])
+  rows <- which(ok)
+  strata_v <- if (length(ss$specials$strata)) { sl <- eval_specials(ss$specials$strata, d[rows, , drop = FALSE], env)
+    if (length(sl) == 1) factor(sl[[1]]) else interaction(sl, sep = ", ", drop = TRUE) } else NULL
+  grp <- if (is.null(strata_v)) list(seq_along(rows)) else split(seq_along(rows), strata_v)
+  tmin <- min(c(tm[rows], en[rows][is.finite(en[rows])])); t0 <- if (tmin >= 0) 0 else tmin - 1
+  st3 <- ifelse(stv == 0L, 0L, ifelse(stv == k, 1L, 2L))
+  labs <- if (is.null(strata_v)) "all" else names(grp)
+  rho_t <- rho_v <- vector("list", length(grp)); extra <- vector("list", length(grp))
+  for (g in seq_along(grp)) {
+    r <- rows[grp[[g]]]; fw <- fg_weights_cpp(en[r], tm[r], st3[r], w0[r], t0)
+    rho_t[[g]] <- fw$times; rho_v[[g]] <- fw$r
+    # competing-cause subjects with a later event of interest: a row after T with case weight 1 / r(T)
+    cj <- which(st3[r] == 2L & !is.na(fw$rT) & fw$rT > 0)
+    if (length(fw$times)) cj <- cj[tm[r][cj] < max(fw$times)] else cj <- integer(0)
+    extra[[g]] <- if (length(cj)) data.frame(id = r[cj], start = tm[r][cj], stop = max(fw$times), wt = 1 / fw$rT[cj]) else NULL
+  }
+  ex <- do.call(rbind, extra)
+  ids <- c(rows, if (!is.null(ex)) ex$id); nb <- length(rows)
+  out <- structure(lapply(d, function(v) v[ids]), class = "data.frame", row.names = .set_row_names(length(ids)))   # no row-name bookkeeping
+  en0 <- ifelse(is.finite(en[rows]), en[rows], t0)
+  out$.fgid <- ids; out$.fgstart <- c(en0, if (!is.null(ex)) ex$start); out$.fgstop <- c(tm[rows], if (!is.null(ex)) ex$stop)
+  out$.fgstatus <- c(as.integer(st3[rows] == 1L), if (!is.null(ex)) rep(0L, nrow(ex)))
+  out$.fgwt <- c(w0[rows], if (!is.null(ex)) ex$wt * w0[ex$id]); out$.fgflag <- c(rep(0L, nb), if (!is.null(ex)) rep(1L, nrow(ex)))
+  rownames(out) <- NULL
   f2 <- formula; f2[[2]] <- quote(Surv(.fgstart, .fgstop, .fgstatus))
-  list(data = fg, formula = f2)
+  list(data = out, formula = f2, rho = list(labels = labs, times = rho_t, values = rho_v))
 }
 
 fit_cox <- function(formula, data, family, weights, offset, cov, control, contrasts, cl, env, start = NULL) {
@@ -118,10 +300,24 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
     has_re <- any(vapply(rhs_terms(formula[[3]]), function(p) is_re_term(p$expr), NA))
     f2 <- fx$formula
     if (!has_re) f2[[3]] <- call("+", f2[[3]], quote(cluster(.fgid)))
+    fam2$fg <- fx$rho
     out <- fit_cox(f2, fx$data, fam2, fx$data$.fgwt, NULL, cov, control, contrasts, cl, env, start)
     out$cox$fine_gray <- list(cause = family$cause, formula = formula, nsubjects = nrow(data))
     out$formula <- formula
     return(out)
+  }
+  tx <- cox_tt_expand(formula, data, family, weights, offset, env)
+  if (!is.null(tx)) {
+    fam2 <- family; fam2$tt <- NULL
+    out <- fit_cox(tx$formula, tx$data, fam2, tx$weights, tx$offset, cov, control, contrasts, cl, env, start)
+    out <- rename_coefs(out, tx$labels)
+    out$formula <- formula; out$family$tt <- family$tt
+    out$cox$tt <- list(rows = tx$rows, nsubjects = tx$nsubjects, expanded_formula = tx$formula, labels = tx$labels)
+    return(out)
+  }
+  if (identical(family$ties, "exact")) {
+    fit <- fit_cox(formula, data, utils::modifyList(family, list(ties = "breslow")), weights, offset, cov, control, contrasts, cl, env, start)
+    return(cox_exact_refine(fit))
   }
   ctrl <- utils::modifyList(list(inner_tol = 1e-10, maxit = 50L, rel_tol = 1e-10), control)
   ties <- if (is.null(family$ties)) "efron" else family$ties
@@ -160,7 +356,13 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
   nlev <- vapply(re, function(r) length(r$levels), 0L); kk <- vapply(re, function(r) ncol(r$Xt), 0L)
   offs <- c(0L, cumsum(nlev * kk)); q <- if (nore) 0L else as.integer(sum(nlev * kk))
   zterms <- lapply(seq_along(re), function(t) list(codes = as.integer(re[[t]]$codes), Xt = as.matrix(re[[t]]$Xt), off = as.integer(offs[t])))
-  ptr <- cox_new(sv$start, sv$stop, sv$status, as.integer(strat), w, off, X, zterms, q, ties == "efron")
+  fgarg <- NULL
+  if (!is.null(family$fg)) {
+    lv <- if (is.null(strata_f)) "all" else levels(factor(strata_f))
+    k <- match(lv, family$fg$labels); if (anyNA(k)) stop("internal: Fine-Gray strata do not match")
+    fgarg <- list(flag = as.integer(data$.fgflag[mf$rows]), times = family$fg$times[k], values = family$fg$values[k])
+  }
+  ptr <- cox_new(sv$start, sv$stop, sv$status, as.integer(strat), w, off, X, zterms, q, ties == "efron", fgarg)
   t1 <- as.numeric(Sys.time())
   # null partial likelihood
   ll0 <- cox_eval(ptr, rep(0, p), rep(0, q), FALSE)$loglik
@@ -168,7 +370,7 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
   st$beta <- if (!is.null(start$beta)) rep_len(start$beta, p) else rep(0, p); st$u <- rep(0, q)
   Ts_of <- function(psi) lapply(seq_along(structs), function(t) structs[[t]]$Tfun(psi[map$poff[t] + seq_len(structs[[t]]$npar)]))
   mode_at <- function(psi) {
-    L <- if (nore) Matrix::sparseMatrix(i = integer(0), j = integer(0), x = numeric(0), dims = c(0L, 0L)) else lambda_sparse(Ts_of(psi), nlev, offs)
+    L <- if (nore) sp_empty() else lambda_sparse(Ts_of(psi), nlev, offs)
     m <- cox_mode(ptr, st$beta, st$u, L, ctrl$maxit, ctrl$inner_tol)
     if (all(is.finite(m$beta)) && all(is.finite(m$u))) { st$beta <- m$beta; st$u <- m$u }
     m$L <- L
@@ -180,7 +382,21 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
     if (!is.finite(v)) 1e100 else v
   }
   psi <- numeric(0); Hpsi <- matrix(0, 0, 0); conv <- 0L; msg <- "converged"
-  if (!nore) {
+  gamma_fr <- identical(family$frailty, "gamma")
+  if (gamma_fr) {
+    if (length(re) != 1 || ncol(re[[1]]$Xt) != 1 || any(re[[1]]$Xt != 1)) stop("cox(frailty = \"gamma\"): one random intercept (1 | g)")
+    codes_g <- as.integer(re[[1]]$codes)
+    ptr0 <- cox_new(sv$start, sv$stop, sv$status, as.integer(strat), w, off, X, list(), 0L, ties == "efron", fgarg)
+    gf <- cox_gamma_fit(ptr0, p, q, codes_g, sv$status, w, family$theta)
+    psi <- sqrt(gf$theta); npsi <- 1L; Hpsi <- matrix(NA_real_, 1, 1)
+    # the information of the penalized partial likelihood at the maximum (coefficient SEs as coxph's se(coef))
+    Ig <- cox_eval(ptr, gf$beta, gf$omega, TRUE)$info
+    if (gf$theta > 0) { ii <- p + seq_len(q); Ig[cbind(ii, ii)] <- Ig[cbind(ii, ii)] + exp(gf$omega) / gf$theta }
+    mode_at <- function(psi) list(beta = gf$beta, u = gf$omega, b = gf$omega, info = Ig, ppl = gf$ilik, logdet = 0,
+                                  loglik = cox_eval(ptr, gf$beta, gf$omega, FALSE)$loglik, converged = gf$converged, L = sp_empty())
+    if (!isTRUE(gf$converged)) { conv <- 1L; msg <- "Newton iterations for the penalized partial likelihood did not converge" }
+  }
+  if (!nore && !gamma_fr) {
     lo <- map$lower; up <- pmin(map$upper, ifelse(map$sdpar, 20, map$upper))
     p0 <- pmin(pmax(map$start, lo), up)
     o <- stats::nlminb(p0, objective, lower = lo, upper = up, control = list(rel.tol = ctrl$rel_tol, eval.max = 400, iter.max = 200))
@@ -209,7 +425,7 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
   t2 <- as.numeric(Sys.time())
   cn <- colnames(X)
   beta <- stats::setNames(m$beta, cn)
-  Vfull <- tryCatch(solve(m$info), error = function(e) pinv(m$info))
+  Vfull <- tryCatch(chol2inv(chol(m$info)), error = function(e) tryCatch(solve(m$info), error = function(e) pinv(m$info)))
   Vb <- Vfull[seq_len(p), seq_len(p), drop = FALSE]; dimnames(Vb) <- list(cn, cn)
   det <- cox_details(ptr, m$beta, m$b)
   # robust (sandwich) covariance from the score residuals (fixed effects only)
@@ -219,7 +435,7 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
     D <- (det$score %*% Vb) * w
     if (!is.null(cluster_v)) { D <- rowsum(D, cluster_v, reorder = FALSE); G <- nrow(D) } else G <- n
     Vrob <- crossprod(D); dimnames(Vrob) <- list(cn, cn)
-  } else if (!is.null(cluster_v)) stop("cluster() with random effects: the random effects already model the clustering")
+  } else if (!is.null(cluster_v) && !nore) stop("cluster() with random effects: the random effects already model the clustering")
   vdefault <- if (!is.null(Vrob) && (!is.null(cluster_v) || nonint_w)) "robust" else "model"
   # random effects, their covariances and conditional variances
   varcor <- ranef <- psi_list <- list(); condvar <- NULL
@@ -233,16 +449,17 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
     }
     nm <- vapply(re, `[[`, "", "group"); names(varcor) <- names(ranef) <- names(psi_list) <- nm
     Vu <- Vfull[p + seq_len(q), p + seq_len(q), drop = FALSE]
-    condvar <- Matrix::diag(m$L %*% Vu %*% Matrix::t(m$L))
+    condvar <- if (gamma_fr) list(diag(Vu)) else lambda_condvar(Ts, nlev, offs, Vu)
   }
   ll <- if (nore) m$loglik else m$ppl - 0.5 * m$logdet
   npsi <- length(psi)
   # global tests against the null model (no covariates, no random effects)
-  sc <- cox_eval(ptr, rep(0, p), rep(0, q), TRUE)
+  # (at b = 0 the coefficient block is that of the model without random effects: no (p + q)^2 information needed)
+  ptr_fx <- if (!q) ptr else if (gamma_fr) ptr0 else cox_new(sv$start, sv$stop, sv$status, as.integer(strat), w, off, X, list(), 0L, ties == "efron", fgarg)
+  sc <- cox_eval(ptr_fx, rep(0, p), numeric(0), TRUE)
   score_test <- if (p) tryCatch(drop(crossprod(sc$gradient[seq_len(p)], solve(sc$info[seq_len(p), seq_len(p), drop = FALSE], sc$gradient[seq_len(p)]))), error = function(e) NA_real_) else NA_real_
   wald <- if (p) tryCatch(drop(crossprod(m$beta, solve(Vb, m$beta))), error = function(e) NA_real_) else NA_real_
-  conc <- cox_concordance(sv$start, sv$stop, sv$status, det$eta, as.integer(strat), w)
-  cindex <- unname((conc["concordant"] + conc["tied.x"] / 2) / (conc["concordant"] + conc["discordant"] + conc["tied.x"]))
+
   fam <- list(family = "cox", link = "log", code = -2L, ties = ties, linkfun = log, linkinv = exp, mu.eta = exp, ordinal = FALSE,
               jet = FALSE, truncated = FALSE, count = FALSE, trials = FALSE, zero = "none", nx = 0L, nsp = 0L)
   re_Xt <- lapply(re, `[[`, "Xt"); re_codes <- lapply(re, `[[`, "codes")
@@ -250,12 +467,13 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
   out <- list(call = cl, formula = formula, family = fam, type = "cox",
               beta = beta, vcov = if (vdefault == "robust") Vrob else Vb, sigma = 1,
               cox = list(ties = ties, V = list(model = Vb, robust = Vrob), vdefault = vdefault, clusters = G,
+                         frailty = if (gamma_fr) list(distribution = "gamma", theta = gf$theta, fixed = gf$fixed, group = re[[1]]$group) else NULL,
                          loglik_null = ll0, loglik_ppl = m$ppl, loglik_fixed = m$loglik, nevent = sum(sv$status),
                          surv = sv, strata = strata_f, strat = strat, cluster = cluster_v, details = det,
                          tests = c(LRT = if (nore) 2 * (m$loglik - ll0) else 2 * (ll - ll0), Wald = wald, score = score_test, df = p),
-                         concordance = c(C = cindex, conc), ptr = ptr, Lambda = if (nore) NULL else m$L, u = m$u, b = m$b,
+                         concordance = NULL, ptr = ptr, Lambda = if (nore) NULL else m$L, u = m$u, b = m$b,
                          info = m$info, iterations = m$iterations, special_formula = ss$formula,
-                         new_args = list(sv$start, sv$stop, sv$status, as.integer(strat), w, off, X, zterms, q, ties == "efron"), offs = offs),
+                         new_args = list(sv$start, sv$stop, sv$status, as.integer(strat), w, off, X, zterms, q, ties == "efron", fgarg), offs = offs),
               varcor = varcor, ranef = ranef, psi = psi_list, condvar = condvar, smooth_coef = list(), smooth_var = list(),
               thresholds = NULL, extra = numeric(0), REML = FALSE, deviance = -2 * ll, logLik = ll, npar = p + npsi,
               nobs = n, ngrps = if (nore) integer(0) else stats::setNames(nlev, vapply(re, `[[`, "", "group")),
@@ -287,10 +505,13 @@ cox_header <- function(x, digits = 4) {
 
 print_cox <- function(x, digits = 4) {
   cox_header(x, digits)
-  if (length(x$varcor)) {
+  if (!is.null(x$cox$frailty)) cat(sprintf("\nShared gamma frailty for %s: variance theta = %.4g%s (integrated likelihood %.4f)\n", x$cox$frailty$group, x$cox$frailty$theta,
+                                         if (isTRUE(x$cox$frailty$fixed)) " (fixed)" else "", x$logLik))
+  else if (length(x$varcor)) {
     cat("\nRandom effects (SD on the diagonal, correlations below):\n")
     for (g in names(x$varcor)) { cat(" ", g, "\n"); print(round(sdcor_mat(x$varcor[[g]]), digits), na.print = "") }
   }
+  if (!length(x$beta)) { cat("\nNo covariates (null model)\n"); return(invisible(x)) }
   cat(sprintf("\nCoefficients (log %s ratios):\n", if (identical(x$family$family, "clogit")) "odds" else "hazard")); print(round(x$beta, digits))
   invisible(x)
 }
@@ -298,7 +519,9 @@ print_cox <- function(x, digits = 4) {
 print_cox_summary <- function(x, digits = 4) {
   fit <- x$fit
   cox_header(fit, digits)
-  if (!is.null(x$random) && nrow(x$random)) {
+  if (!is.null(fit$cox$frailty)) cat(sprintf("\nShared gamma frailty for %s: variance theta = %.4g%s (integrated likelihood %.4f)\n",
+                                             fit$cox$frailty$group, fit$cox$frailty$theta, if (isTRUE(fit$cox$frailty$fixed)) " (fixed)" else "", fit$logLik))
+  else if (!is.null(x$random) && nrow(x$random)) {
     cat(sprintf("\nRandom effects (Wald %g%% CIs on the log-SD / atanh-correlation scale)\n", 100 * x$level))
     rt <- x$random
     print(data.frame(Group = rt$group, Term = rt$term, ` ` = rt$type, Estimate = signif(rt$estimate, digits), Lower = signif(rt$conf.low, digits),
@@ -313,7 +536,7 @@ print_cox_summary <- function(x, digits = 4) {
                     Upper = signif(exp(fx$conf.high), digits), row.names = fx$term, check.names = FALSE)
   if (cl_) names(tab)[c(1, 3)] <- c("log OR", "OR")
   print(tab)
-  ts <- fit$cox$tests; cc <- fit$cox$concordance
+  ts <- fit$cox$tests; cc <- cox_conc(fit)
   cat(sprintf("\nConcordance %.3f", cc["C"]))
   if (ts["df"] > 0) {
     if (fit$nore) cat(sprintf(" | likelihood ratio %.2f on %d df, p = %s | Wald %.2f, p = %s | score %.2f, p = %s",
@@ -332,6 +555,8 @@ print_cox_summary <- function(x, digits = 4) {
 cox_residuals <- function(fit, type = c("martingale", "deviance", "score", "schoenfeld", "dfbeta", "dfbetas", "scaledsch")) {
   type <- match.arg(type)
   if (is.null(fit$cox$details)) stop("residuals are not available for exact conditional logistic fits (use clogistic('efron'))")
+  if (identical(fit$cox$ties, "exact") && !type %in% c("martingale", "deviance"))
+    stop(type, " residuals are not available for the exact partial likelihood (martingale and deviance residuals are)")
   det <- fit$cox$details; st <- fit$cox$surv$status
   w <- if (is.null(fit$weights)) rep(1, fit$nobs) else fit$weights
   mart <- st - exp(det$eta - det$shift) * det$cumhaz
@@ -453,16 +678,18 @@ cox_basehaz <- function(fit) {
              ndeath = det$ndeath, nrisk_w = det$S0)[order(det$stratum, det$time), ]
 }
 
-#' Survival curves from a Cox model
+#' Survival curves from a survival model
 #'
-#' For flexible parametric (`flexsurv_rp()`) and piecewise exponential (`pw_exp()`) models the curves are the
-#' model's, with delta-method standard errors of the cumulative hazard, at `times` (default a grid over follow-up).
+#' For parametric models (`aft()`, `flexsurv_rp()`, `pw_exp()`, `psurv()`) the curves are the model's, with
+#' delta-method standard errors of the log cumulative hazard from the parameters' joint covariance (for AFT models,
+#' the coefficients and log sigma together), at `times` (default a grid over follow-up). For restricted mean
+#' survival times of the same profiles, see [reg_rmst()] with a fitted model.
 #' For Cox models:
 #' Predicted survival curves S(t | x) = exp(-H0(t) exp(eta)) for each row of `newdata`, with the
 #' baseline hazard estimated as in the fit (Breslow or Efron) and standard errors of the cumulative
 #' hazard that include the uncertainty of the coefficients (Tsiatis), as survfit.coxph. Confidence
 #' intervals are on the log-survival scale. Random effects enter for known levels when re.form is NULL.
-#' @param fit a Cox fit
+#' @param fit a Cox or parametric survival fit
 #' @param newdata covariate profiles (one curve per row); with strata, the strata variables too
 #' @param times optional times at which to report the curves (step function values)
 #' @param level confidence level
@@ -471,14 +698,17 @@ cox_basehaz <- function(fit) {
 #' @export
 reg_survfit <- function(fit, newdata, times = NULL, level = 0.95, re.form = NA) {
   if (identical(fit$type, "rp") || !is.null(fit$pwexp)) return(param_survfit(fit, newdata, times, level))
-  if (!identical(fit$type, "cox") || identical(fit$family$family, "clogit")) stop("reg_survfit() is for Cox, flexible parametric and piecewise exponential models")
+  if (identical(fit$type, "psurv")) return(psurv_survfit(fit, as.data.frame(newdata), times, level))
+  if (isTRUE(grepl("^aft_", fit$family$family))) return(aft_survfit(fit, as.data.frame(newdata), times, level))
+  if (identical(fit$type, "cure")) return(cure_survfit(fit, as.data.frame(newdata), times, level))
+  if (!identical(fit$type, "cox") || identical(fit$family$family, "clogit")) stop("reg_survfit() is for Cox, AFT, flexible parametric, piecewise exponential and other parametric survival models")
   nd <- as.data.frame(newdata)
   f2 <- fit; f2$type <- "coxlp"
   eta <- stats::predict(f2, nd, re.form = re.form, type = "link")
   # design rows of the new data for the coefficient part of the variance
   X0 <- pop_L(fit, nd)$L
   sc <- cox_strata_new(fit, nd)
-  det <- fit$cox$details; V <- fit$cox$V$model
+  det <- fit$cox$details; V <- if (identical(fit$cox$vdefault, "robust") && !is.null(fit$cox$V$robust)) fit$cox$V$robust else fit$cox$V$model
   z <- stats::qnorm(1 - (1 - level) / 2)
   out <- vector("list", nrow(nd))
   for (i in seq_len(nrow(nd))) {
@@ -554,6 +784,57 @@ fit_clogit <- function(formula, data, family, weights, offset, cov, control, con
 }
 
 
+# exact partial likelihood for tied event times: Newton from the Breslow fit (cox_exact_cpp)
+cox_exact_refine <- function(fit) {
+  if (!isTRUE(fit$nore)) stop("cox(ties = 'exact') with random effects is not available; use ties = 'efron'")
+  if (!is.null(fit$cox$cluster)) stop("cox(ties = 'exact'): cluster-robust standard errors are not available with the exact likelihood")
+  if (!is.null(fit$weights) && any(fit$weights != 1)) stop("cox(ties = 'exact'): case weights are not available with the exact likelihood")
+  fit$family$ties <- fit$cox$ties <- "exact"
+  sv <- fit$cox$surv; strat <- fit$cox$strat
+  ev_t <- paste(strat, sv$stop)[sv$status == 1]
+  if (!anyDuplicated(ev_t)) return(fit)                    # no tied events: the Breslow fit is the exact likelihood
+  X <- fit$X; off <- if (is.null(fit$offset)) rep(0, fit$nobs) else fit$offset
+  ev <- function(b) cox_exact_cpp(sv$start, sv$stop, as.integer(sv$status), as.integer(strat), drop(X %*% b) + off, X)
+  b <- fit$beta; r <- ev(b); it <- 0L
+  for (it in seq_len(100)) {
+    step <- tryCatch(solve(-r$hessian, r$gradient), error = function(e) pinv(-r$hessian) %*% r$gradient)
+    hl <- 1; repeat { bn <- b + hl * drop(step); rn <- ev(bn); if (is.finite(rn$loglik) && rn$loglik >= r$loglik - 1e-10) break; hl <- hl / 2; if (hl < 1e-8) break }
+    conv <- abs(rn$loglik - r$loglik) < 1e-12 * (1 + abs(r$loglik)); b <- bn; r <- rn
+    if (conv) break
+  }
+  V <- tryCatch(solve(-r$hessian), error = function(e) pinv(-r$hessian)); dimnames(V) <- list(names(fit$beta), names(fit$beta))
+  r0 <- ev(rep(0, length(b)))
+  b <- stats::setNames(b, names(fit$beta))
+  fit$beta <- b; fit$vcov <- V; fit$cox$V <- list(model = V, robust = NULL); fit$cox$vdefault <- "model"
+  fit$logLik <- r$loglik; fit$deviance <- -2 * r$loglik; fit$cox$loglik_null <- r0$loglik; fit$cox$loglik_fixed <- fit$cox$loglik_ppl <- r$loglik
+  fit$cox$tests <- c(LRT = 2 * (r$loglik - r0$loglik), Wald = drop(crossprod(b, solve(V, b))),
+                     score = tryCatch(drop(crossprod(r0$gradient, solve(-r0$hessian, r0$gradient))), error = function(e) NA_real_), df = length(b))
+  # martingale residuals and survival curves in the Breslow form at the exact estimate
+  fit$cox$details <- cox_details(fit$cox$ptr, unname(b), numeric(0))
+  eta <- fit$cox$details$eta
+  fit$eta <- fit$eta_fixed <- eta; fit$fitted <- exp(eta); fit$cox$info <- -r$hessian; fit$cox$iterations <- it
+  conc <- cox_concordance(sv$start, sv$stop, sv$status, eta, as.integer(strat), rep(1, fit$nobs))
+  fit$cox$concordance <- c(C = unname((conc["concordant"] + conc["tied.x"] / 2) / (conc["concordant"] + conc["discordant"] + conc["tied.x"])), conc)
+  fit
+}
+
+# survival curves of AFT fits: S(t | x) and its gradient in (beta, log sigma) from the standardization kernel, one
+# profile at a time; delta-method SEs on log H
+aft_survfit <- function(fit, nd, times, level) {
+  sp <- surv_param_spec(fit); z <- stats::qnorm(1 - (1 - level) / 2)
+  if (is.null(times)) { yy <- fit$y; tt <- as.numeric(if (inherits(yy, "Surv") || is.matrix(yy)) yy[, if (ncol(yy) == 3) 2 else 1] else yy)
+    lo <- if (sp$positive) max(tt) / 100 else min(tt); times <- seq(lo, max(tt), length.out = 100) }
+  times <- sort(times); m <- length(times); W <- diag(m)
+  des <- sp$design(nd)
+  out <- lapply(seq_len(nrow(nd)), function(i) {
+    r <- surv_spec_eval(sp, des$L[i, , drop = FALSE], des$eta[i], times, W)
+    S <- drop(r$G); H <- -log(S); J <- t(r$J) / (S * log(S))
+    se <- sqrt(pmax(rowSums((J %*% sp$V) * J), 0))
+    data.frame(curve = i, time = times, surv = S, cumhaz = H, std.err = se, lower = exp(-H * exp(z * se)), upper = exp(-H * exp(-z * se)))
+  })
+  do.call(rbind, out)
+}
+
 # survival curves of parametric survival fits (Royston-Parmar, piecewise exponential), delta-method SEs on log H
 param_survfit <- function(fit, newdata, times, level) {
   nd <- as.data.frame(newdata); z <- stats::qnorm(1 - (1 - level) / 2)
@@ -591,4 +872,15 @@ param_survfit <- function(fit, newdata, times, level) {
     data.frame(curve = i, time = times, surv = S, cumhaz = H, std.err = se, lower = exp(-H * exp(z * se)), upper = exp(-H * exp(-z * se)))
   })
   do.call(rbind, out)
+}
+
+# concordance of a Cox fit, computed when first asked for (it costs as much as the fit itself) and cached
+cox_conc <- function(fit) {
+  if (!is.null(fit$cox$concordance)) return(fit$cox$concordance)
+  if (!is.null(fit$cache) && exists("concordance", envir = fit$cache, inherits = FALSE)) return(get("concordance", envir = fit$cache))
+  sv <- fit$cox$surv; w <- if (is.null(fit$weights)) rep(1, length(sv$stop)) else as.numeric(fit$weights)
+  conc <- cox_concordance(sv$start, sv$stop, sv$status, fit$eta, as.integer(fit$cox$strat), w)
+  out <- c(C = unname((conc["concordant"] + conc["tied.x"] / 2) / (conc["concordant"] + conc["discordant"] + conc["tied.x"])), conc)
+  if (!is.null(fit$cache)) assign("concordance", out, envir = fit$cache)
+  out
 }

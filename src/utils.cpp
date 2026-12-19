@@ -109,3 +109,21 @@ Rcpp::NumericVector re_contrib_add(Rcpp::NumericVector out, Rcpp::IntegerVector 
     if (!std::isnan(v)) op[i] += v; }
   return o;
 }
+
+// Weighted least squares X'WX b = X'W z by one pass of the weighted cross-product kernel (starting values of GLM
+// fits); NA where X'WX is not positive definite
+#include "omni_la.h"
+int omni_threads_get();
+// [[Rcpp::export]]
+Rcpp::NumericVector wls_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::VectorXd> w, const Eigen::Map<Eigen::VectorXd> z) {
+  const int n = X.rows(), p = X.cols();
+  Eigen::VectorXd wz = w.cwiseProduct(z);
+  Eigen::MatrixXd S, G;
+  omnila::wcross(X.data(), n, n, p, w.data(), wz.data(), n, 1, S, &G, n >= 20000 ? omni_threads_get() : 1);
+  Eigen::LLT<Eigen::MatrixXd> ch(S);
+  Rcpp::NumericVector out(p);
+  if (ch.info() != Eigen::Success) { std::fill(out.begin(), out.end(), NA_REAL); return out; }
+  Eigen::VectorXd b = ch.solve(G.col(0));
+  for (int j = 0; j < p; ++j) out[j] = b[j];
+  return out;
+}

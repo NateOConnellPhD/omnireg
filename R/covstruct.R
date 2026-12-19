@@ -125,6 +125,15 @@ cov_struct <- function(type, k, cn, args = list(), custom = NULL, env = parent.f
     },
     penalty = {                     # smooth with several penalties: precision sum_j exp(-2 p_j) P_j (p_j = log SD per penalty)
       P <- args$P; m <- length(P); kq <- nrow(P[[1]]); rv <- kq:1
+      if (all(vapply(P, function(Pj) max(abs(Pj - diag(diag(Pj), kq))) == 0, NA))) {
+        # diagonal penalties (two-penalty smooths are diagonalized together when the term is built): the
+        # precision is diag(d), d = sum_j exp(-2 p_j) diag(P_j), exact however far apart the parameters are
+        w <- vapply(P, diag, numeric(kq)); if (!is.matrix(w)) w <- matrix(w, nrow = kq)
+        dd <- function(p) drop(w %*% exp(-2 * p))
+        list(npar = m, start = rep(0, m), lower = rep(-12, m), upper = rep(12, m), names = paste0("log_sd", seq_len(m)),
+          Tfun = function(p) diag(1 / sqrt(dd(p)), kq),
+          Dfun = function(p) { d <- dd(p); lapply(seq_len(m), function(l) diag(exp(-2 * p[l]) * w[, l] / d^1.5, kq)) })
+      } else
       # lower-triangular T with T T' = Q^{-1}, from the Cholesky factor of Q in reversed order (no explicit inverse:
       # Q can be very ill-conditioned when one penalty is much heavier than another)
       list(npar = m, start = rep(0, m), lower = rep(-12, m), upper = rep(12, m), names = paste0("log_sd", seq_len(m)),
@@ -205,7 +214,33 @@ make_map <- function(structs) {
     }
     J
   }
-  list(identity = identity, theta = theta, jac = jac, npsi = sum(np), ntheta = sum(nt), poff = poff, toff = toff,
+  # second-order term of the map in the Hessian of a function of theta: S_jl = sum_i g_i d2 theta_i / d psi_j d psi_l
+  # (zero for the linear structures), by central differences of the structure's analytic Jacobian, or second
+  # differences of g' theta without one
+  linear <- vapply(structs, function(s) s$type %in% c("us", "diag", "homdiag", "propto", "fixed"), NA)
+  hess2 <- function(psi, gth) {
+    S <- matrix(0, sum(np), sum(np))
+    for (i in which(!linear & np > 0)) {
+      ri <- toff[i] + seq_len(nt[i]); ci <- poff[i] + seq_len(np[i]); p <- psi[ci]; gi <- gth[ri]; st <- structs[[i]]
+      lo <- st$lower; up <- st$upper; m <- np[i]
+      hs <- vapply(seq_len(m), function(l) 1e-5 * max(1, abs(p[l])), 0)
+      shift <- function(q, l, h) { q[l] <- min(max(q[l] + h, lo[l]), up[l]); q }
+      if (!is.null(st$jacfun)) {
+        for (l in seq_len(m)) { a <- shift(p, l, hs[l]); b <- shift(p, l, -hs[l])
+          S[ci, ci[l]] <- drop(crossprod(st$jacfun(a) - st$jacfun(b), gi)) / (a[l] - b[l]) }
+      } else {
+        f <- function(q) sum(gi * st$theta(q)); hs <- hs * 10
+        for (j in seq_len(m)) for (l in j:m) {
+          a1 <- shift(shift(p, j, hs[j]), l, hs[l]); a2 <- shift(shift(p, j, hs[j]), l, -hs[l])
+          a3 <- shift(shift(p, j, -hs[j]), l, hs[l]); a4 <- shift(shift(p, j, -hs[j]), l, -hs[l])
+          v <- (f(a1) - f(a2) - f(a3) + f(a4)) / ((a1[j] - a3[j]) * (a1[l] - a2[l]))
+          if (j == l) { a <- shift(p, j, hs[j]); b <- shift(p, j, -hs[j]); v <- (f(a) - 2 * f(p) + f(b)) / (((a[j] - b[j]) / 2)^2) }
+          S[ci[j], ci[l]] <- S[ci[l], ci[j]] <- v }
+      }
+    }
+    (S + t(S)) / 2
+  }
+  list(identity = identity, theta = theta, jac = jac, hess2 = hess2, linear = all(linear), npsi = sum(np), ntheta = sum(nt), poff = poff, toff = toff,
        start = unlist(lapply(structs, `[[`, "start")), lower = unlist(lapply(structs, `[[`, "lower")),
        upper = unlist(lapply(structs, `[[`, "upper")),
        sdpar = unlist(lapply(structs, function(s) s$lower == 0 & is.finite(s$lower))),

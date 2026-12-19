@@ -43,6 +43,6 @@ exponentiated estimate, exp(b) SE(b), as broom.mixed; broom's glm tidier leaves 
 \item{...}{unused}
 }
 \description{
-One row per coefficient (`effects = "fixed"`), variance parameter (`"ran_pars"`: sd__, cor__ terms and the
-residual SD, as broom.mixed), or random-effect prediction (`"ran_vals"`, with conditional SDs).
+One row per coefficient (\code{effects = "fixed"}), variance parameter (\code{"ran_pars"}: sd__, cor__ terms and the
+residual SD, as broom.mixed), or random-effect prediction (\code{"ran_vals"}, with conditional SDs).
 }

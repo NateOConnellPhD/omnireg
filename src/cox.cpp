@@ -11,6 +11,7 @@ using namespace Rcpp;
 typedef Eigen::MatrixXd Mat;
 typedef Eigen::VectorXd Vec;
 typedef Eigen::SparseMatrix<double> SpMat;
+#include "omni_sp.h"
 
 struct CoxData {
   int n = 0, p = 0, q = 0;
@@ -22,6 +23,10 @@ struct CoxData {
   std::vector<double> zx;
   std::vector<int> sb, ord1, ord2;          // stratum boundaries; by stop desc; by start desc
   std::vector<char> noentry;                // per stratum: no observation leaves a risk set (every start precedes every event)
+  // Fine-Gray: flagged observations enter each risk set with the extra factor rho(t), given per stratum code at the
+  // event times (ascending); empty when unused
+  std::vector<char> fgf;
+  std::vector<std::vector<double>> rt, rv;
 };
 
 // one sweep over the risk sets. eta: linear predictor (offset included). Outputs filled when requested.
@@ -55,6 +60,8 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
   o.c.assign(n, 0.0);
   std::vector<double> Hadd(n, 0.0), dadj(n, 0.0);
   Vec S1 = Vec::Zero(m), dS1 = Vec::Zero(m), abar(m);
+  const bool anyfg = !d.fgf.empty();
+  Vec S1f, S1e; Mat S2f; if (anyfg) { S1f = Vec::Zero(m); S1e = Vec::Zero(m); }
   std::vector<int> touched; touched.reserve(64);
   // buffered rows of A (A'A is the second part of the information)
   const int BS = 128;
@@ -106,9 +113,23 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
   for (int s = 0; s < ns; ++s) {
     const int lo = d.sb[s], hi = d.sb[s + 1];
     int p1 = lo, p2 = lo;
-    double S0 = 0, Hrun = 0;
+    double S0 = 0, Hrun = 0, S0f = 0, HrunF = 0;
     S1.setZero();
-    const bool fastH = derivs && q > 0 && d.noentry[s];
+    // Fine-Gray factor rho(t) of this stratum
+    const std::vector<double>* rts = nullptr; const std::vector<double>* rvs = nullptr; bool sfg = false;
+    if (anyfg) { const int sc = d.strat[d.ord1[lo]];
+      if (sc >= 0 && sc < (int)d.rt.size() && !d.rt[sc].empty()) { rts = &d.rt[sc]; rvs = &d.rv[sc]; }
+      for (int j = lo; j < hi && !sfg; ++j) sfg = d.fgf[d.ord1[j]] != 0;
+      S1f.setZero(); if (gobs) S2f = Mat::Zero(p, p); }
+    auto rho_at = [&](double t) -> double {
+      if (!rts) return 0.0;
+      auto it = std::lower_bound(rts->begin(), rts->end(), t);
+      if (it == rts->end() || *it != t) return 0.0;
+      return (*rvs)[it - rts->begin()];
+    };
+    std::vector<double> HaddF; Mat MaddF; Vec MrunF;
+    if (sfg) { HaddF.assign(n, 0.0); if (details) { MaddF = Mat::Zero(n, p); MrunF = Vec::Zero(p); } }
+    const bool fastH = derivs && q > 0 && d.noentry[s] && !sfg;
     if (fastH) { ec.clear(); ee.clear(); eh_.clear(); evD.clear(); evDp.assign(1, 0); addIdx.assign(hi - lo, -1); }
     // the risk-set sums S1 (p + q per update) are needed only for the per-event rank-one information, the residual
     // details and the proportional-hazards test; otherwise the gradient is taken afterwards from the martingale
@@ -130,6 +151,14 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
         if (fastH) addIdx[p1 - lo] = (int)ec.size();
         int i = d.ord1[p1++];
         double wr = d.wt[i] * r[i];
+        if (sfg && d.fgf[i]) {
+          S0f += wr; HaddF[i] = HrunF;
+          if (zph) S2f.noalias() += wr * d.X.row(i).transpose() * d.X.row(i);
+          if (needS1) { for (int j = 0; j < p; ++j) S1f[j] += wr * d.X(i, j);
+            for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) S1f[p + d.zi[k]] += wr * d.zx[k]; }
+          if (details) MaddF.row(i) = MrunF.transpose();
+          continue;
+        }
         S0 += wr; Hadd[i] = Hrun;
         if (zph) S2.noalias() += wr * d.X.row(i).transpose() * d.X.row(i);
         if (needS1) {
@@ -144,6 +173,16 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
       while (p2 < hi && d.start[d.ord2[p2]] >= t) {
         int i = d.ord2[p2++];
         double wr = d.wt[i] * r[i];
+        if (sfg && d.fgf[i]) {
+          S0f -= wr; o.c[i] = HrunF - HaddF[i];
+          if (zph) S2f.noalias() -= wr * d.X.row(i).transpose() * d.X.row(i);
+          if (needS1) { for (int j = 0; j < p; ++j) S1f[j] -= wr * d.X(i, j);
+            for (int k = d.zp[i]; k < d.zp[i + 1]; ++k) S1f[p + d.zi[k]] -= wr * d.zx[k]; }
+          if (details) { Vec dm = MrunF - MaddF.row(i).transpose();
+            for (int j = 0; j < p; ++j) o.score(i, j) -= r[i] * (o.c[i] * d.X(i, j) - dm[j]); }
+          Hadd[i] = NAN;
+          continue;
+        }
         S0 -= wr; o.c[i] = Hrun - Hadd[i];
         if (zph) S2.noalias() -= wr * d.X.row(i).transpose() * d.X.row(i);
         if (needS1) {
@@ -171,17 +210,21 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
       }
       const int K = d.efron ? nd : 1;
       const double mw = d.efron ? dw / nd : dw;
+      const double rho = sfg ? rho_at(t) : 0.0;
+      const double S0e = S0 + rho * S0f;
+      if (sfg && needS1) S1e = S1 + rho * S1f;
+      const Vec& S1u = (sfg && needS1) ? S1e : S1;
       double h = 0, gadj = 0, h2 = 0, cs = 0, es = 0, hs = 0;
       if (details) { Mt.setZero(); }
       Vec abarsum, Madjv;
       if (details) { abarsum = Vec::Zero(p); Madjv = Vec::Zero(p); }
       for (int k = 0; k < K; ++k) {
         const double frac = d.efron ? (double)k / nd : 0.0;
-        const double d2 = S0 - frac * dS0;
+        const double d2 = S0e - frac * dS0;
         o.ll -= mw * std::log(d2);
         h += mw / d2; gadj += mw * frac / d2; h2 += mw / (d2 * d2);
         if (needS1) {
-          abar = (S1 - frac * dS1) / d2;
+          abar = (S1u - frac * dS1) / d2;
           o.g -= mw * abar;
         }
         if (fastH) { const double c2 = mw / (d2 * d2); cs += c2; es += c2 * frac; hs += c2 * frac * frac; }
@@ -192,7 +235,7 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
         if (zph) {
           const double gt = (*gobs)[D[0]];
           Vec ab = abar.head(p);
-          Mat C = mw * ((S2 - frac * dS2) / d2 - ab * ab.transpose());
+          Mat C = mw * (((sfg ? Mat(S2 + rho * S2f) : S2) - frac * dS2) / d2 - ab * ab.transpose());
           o.zI.topLeftCorner(p, p) += C; o.zI.topRightCorner(p, p) += gt * C; o.zI.bottomRightCorner(p, p) += gt * gt * C;
           o.zu -= mw * gt * ab;
         }
@@ -205,7 +248,7 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
       if (fastH) { ec.push_back(cs); ee.push_back(es); eh_.push_back(hs); for (int i : D) evD.push_back(i); evDp.push_back((int)evD.size()); }
       if (zph) for (int i : D) for (int j = 0; j < p; ++j) o.zu[j] += d.wt[i] * (*gobs)[i] * d.X(i, j);
       if (details) {
-        o.et.push_back(t); o.eh.push_back(h); o.eh2.push_back(h2); o.es0.push_back(S0); o.estr.push_back(s); o.end.push_back(nd);
+        o.et.push_back(t); o.eh.push_back(h); o.eh2.push_back(h2); o.es0.push_back(S0e); o.estr.push_back(s); o.end.push_back(nd);
         eab_rows.emplace_back(Mt.data(), Mt.data() + p);
         for (int i : D) {
           std::vector<double> row(p);
@@ -213,8 +256,9 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
           sch_rows.push_back(row); o.schoen_row.push_back(i);
         }
         Mrun += Mt;
+        if (sfg) MrunF += rho * Mt;
       }
-      Hrun += h;
+      Hrun += h; HrunF += rho * h;
     }
     if (fastH) {
       // second pass over the stratum in the same order: additions carry the suffix sums of c_t; at each event time the
@@ -250,8 +294,9 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
     for (int j = lo; j < p1; ++j) {
       int i = d.ord1[j];
       if (std::isnan(Hadd[i])) continue;
-      o.c[i] = Hrun - Hadd[i];
-      if (details) { Vec dm = Mrun - Madd.row(i).transpose();
+      const bool fi = sfg && d.fgf[i];
+      o.c[i] = fi ? HrunF - HaddF[i] : Hrun - Hadd[i];
+      if (details) { Vec dm = fi ? Vec(MrunF - MaddF.row(i).transpose()) : Vec(Mrun - Madd.row(i).transpose());
         for (int jj = 0; jj < p; ++jj) o.score(i, jj) -= r[i] * (o.c[i] * d.X(i, jj) - dm[jj]); }
     }
   }
@@ -295,8 +340,13 @@ static void sweep(const CoxData& d, const Vec& eta, bool derivs, bool details, C
 
 // [[Rcpp::export]]
 SEXP cox_new(NumericVector start, NumericVector stop, IntegerVector event, IntegerVector strata, NumericVector weights,
-             NumericVector offset, NumericMatrix X, List zterms, int q, bool efron) {
+             NumericVector offset, NumericMatrix X, List zterms, int q, bool efron, SEXP fg = R_NilValue) {
   CoxData* d = new CoxData();
+  if (!Rf_isNull(fg)) {
+    List F(fg); IntegerVector fl = F["flag"]; List tt = F["times"], vv = F["values"];
+    d->fgf.assign(fl.begin(), fl.end());
+    for (int k = 0; k < tt.size(); ++k) { NumericVector a = tt[k], b = vv[k]; d->rt.emplace_back(a.begin(), a.end()); d->rv.emplace_back(b.begin(), b.end()); }
+  }
   d->n = stop.size(); d->p = X.ncol(); d->q = q; d->efron = efron;
   d->start.assign(start.begin(), start.end()); d->stop.assign(stop.begin(), stop.end());
   d->ev.assign(event.begin(), event.end()); d->strat.assign(strata.begin(), strata.end());
@@ -363,13 +413,13 @@ List cox_eval(SEXP ptr, NumericVector beta, NumericVector b, bool derivs = true)
 
 // Newton's method for the mode of PL(beta, Lambda u) - u'u / 2 over (beta, u)
 // [[Rcpp::export]]
-List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, Eigen::SparseMatrix<double> Lam, int maxit = 50,
+List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, List Lam, int maxit = 50,
               double tol = 1e-10, IntegerVector fixed = IntegerVector(0)) {
   XPtr<CoxData> dp(ptr); const CoxData& d = *dp;
   const int p = d.p, q = d.q, m = p + q;
   Vec beta = as<Vec>(beta0), u = q ? as<Vec>(u0) : Vec::Zero(0);
   std::vector<char> isfix(p, 0); for (int j : fixed) isfix[j - 1] = 1;
-  SpMat L = Lam;
+  SpMat L = sp_from_list(Lam);
   auto evalAt = [&](const Vec& be, const Vec& uu, bool derivs, CoxOut& o, Vec& G, Mat& I) -> double {
     Vec bb = q ? Vec(L * uu) : Vec::Zero(0);
     sweep(d, cox_eta(d, be, bb), derivs, false, o, nullptr, derivs);
@@ -393,8 +443,8 @@ List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, Eigen::SparseMatr
   };
   CoxOut o; Vec G; Mat I;
   double ppl = evalAt(beta, u, true, o, G, I);
-  int it = 0; bool conv = false;
-  for (it = 1; it <= maxit; ++it) {
+  int it = 0; bool conv = m == 0;                          // a null model (strata only): nothing to estimate
+  for (it = 1; it <= maxit && m > 0; ++it) {
     Eigen::LLT<Mat> llt(I);
     Vec step;
     if (llt.info() == Eigen::Success) step = llt.solve(G);
@@ -423,6 +473,130 @@ List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, Eigen::SparseMatr
   return List::create(_["beta"] = beta, _["u"] = u, _["b"] = q ? Vec(L * u) : Vec::Zero(0), _["loglik"] = o.ll, _["ppl"] = ppl,
                       _["logdet"] = ldu, _["info"] = I, _["gradient"] = G, _["iterations"] = it, _["converged"] = conv,
                       _["info_b"] = o.H, _["shift"] = o.shift);
+}
+
+// shared gamma frailty: Newton's method for the maximum of PL(beta, omega) - nu sum_g (exp(omega_g) - omega_g) over
+// (beta, omega), one random intercept (omega enters eta through the random-effect columns, b = omega)
+// [[Rcpp::export]]
+List cox_gamma_mode(SEXP ptr, NumericVector beta0, NumericVector om0, double nu, int maxit = 100, double tol = 1e-11) {
+  XPtr<CoxData> dp(ptr); const CoxData& d = *dp;
+  const int p = d.p, q = d.q, m = p + q;
+  Vec beta = as<Vec>(beta0), om = as<Vec>(om0);
+  auto evalAt = [&](const Vec& be, const Vec& w, bool derivs, CoxOut& o, Vec& G, Mat& I) -> double {
+    sweep(d, cox_eta(d, be, w), derivs, false, o, nullptr, derivs);
+    double pen = 0; for (int g = 0; g < q; ++g) pen += std::exp(w[g]) - w[g];
+    if (derivs) {
+      G = o.g; I = o.H;
+      for (int g = 0; g < q; ++g) { const double e = std::exp(w[g]); G[p + g] -= nu * (e - 1); I(p + g, p + g) += nu * e; }
+    }
+    return o.ll - nu * pen;
+  };
+  CoxOut o; Vec G; Mat I;
+  double ppl = evalAt(beta, om, true, o, G, I);
+  int it = 0; bool conv = false;
+  for (it = 1; it <= maxit; ++it) {
+    Eigen::LLT<Mat> llt(I);
+    Vec step;
+    if (llt.info() == Eigen::Success) step = llt.solve(G);
+    else { Mat I2 = I; I2.diagonal().array() += 1e-8 * (1 + I.diagonal().array().abs()); step = I2.ldlt().solve(G); }
+    double a = 1.0, pn = -INFINITY; Vec bn, wn;
+    for (int h = 0; h < 40; ++h) {
+      bn = beta + a * step.head(p); wn = om + a * step.tail(q);
+      CoxOut o2; Vec G2; Mat I2;
+      pn = evalAt(bn, wn, false, o2, G2, I2);
+      if (std::isfinite(pn) && pn >= ppl - 1e-13 * (1 + std::fabs(ppl))) break;
+      a *= 0.5;
+    }
+    if (!std::isfinite(pn)) break;
+    const double dec = pn - ppl;
+    beta = bn; om = wn;
+    ppl = evalAt(beta, om, true, o, G, I);
+    if (std::fabs(dec) < tol * (1 + std::fabs(ppl)) && step.cwiseAbs().maxCoeff() * a < 1e-8) { conv = true; break; }
+  }
+  return List::create(_["beta"] = beta, _["omega"] = om, _["loglik"] = o.ll, _["ppl"] = ppl, _["info"] = I,
+                      _["iterations"] = it, _["converged"] = conv);
+}
+
+// shared gamma frailty, one random intercept, on a fixed-effects-only CoxData with the log-frailties omega entering as an
+// offset: maximizes PPL = PL(beta, omega) - nu sum_g (exp(omega_g) - omega_g) by Newton's method with the exact gradient,
+// the exact beta block of the information, the exact beta-omega block (from the score and Schoenfeld residuals:
+// I_{beta, g} = sum_{i in g} w_i (delta_i s_i - L_i)) and the diagonal of the omega block (the expected counts, without
+// the O(share^2) between-group terms), solved by the Schur complement in O(n p + p^2 q) per step; the line search keeps
+// every step an ascent, so the iterations converge to the exact maximum. Returns the expected counts per group.
+// [[Rcpp::export]]
+List cox_gamma_inner(SEXP ptr, NumericVector beta0, NumericVector om0, IntegerVector codes, NumericVector Dg, double nu,
+                     int maxit = 500, double tol = 1e-12) {
+  XPtr<CoxData> dp(ptr); const CoxData& d = *dp;
+  const int n = d.n, p = d.p, q = om0.size();
+  Vec beta = as<Vec>(beta0), om = as<Vec>(om0);
+  const Vec D = as<Vec>(Dg);
+  const Vec empty = Vec::Zero(0);
+  auto etaAt = [&](const Vec& be, const Vec& w) { Vec e = cox_eta(d, be, empty); for (int i = 0; i < n; ++i) e[i] += w[codes[i]]; return e; };
+  auto pen = [&](const Vec& w) { double s = 0; for (int g = 0; g < q; ++g) s += std::exp(w[g]) - w[g]; return s; };
+  const int ns_ = (int)d.sb.size() - 1;
+  std::vector<int> sidx(n, 0);
+  for (int s = 0; s < ns_; ++s) for (int j = d.sb[s]; j < d.sb[s + 1]; ++j) sidx[d.ord1[j]] = s;
+  Vec Eg(q), gw(q), dg(q); Mat B(p, q);
+  // the full evaluation (information and residuals) at a point; reused when the next step is accepted whole
+  CoxOut o; Vec eta = etaAt(beta, om); sweep(d, eta, true, true, o);
+  double ppl = o.ll - nu * pen(om);
+  int it = 0; bool conv = false;
+  for (it = 1; it <= maxit; ++it) {
+    Eg.setZero(); B.setZero();
+    Mat Uw = Mat::Zero(q, ns_);
+    for (int i = 0; i < n; ++i) {
+      const int g = codes[i];
+      const double mu = d.wt[i] * std::exp(eta[i] - o.shift) * o.c[i];
+      Eg[g] += mu; Uw(g, sidx[i]) += mu;
+      for (int j = 0; j < p; ++j) B(j, g) -= d.wt[i] * o.score(i, j);
+    }
+    for (int k = 0; k < (int)o.schoen_row.size(); ++k) {
+      const int i = o.schoen_row[k], g = codes[i];
+      for (int j = 0; j < p; ++j) B(j, g) += d.wt[i] * o.schoen(k, j);
+    }
+    for (int g = 0; g < q; ++g) { const double e = std::exp(om[g]); gw[g] = D[g] - Eg[g] - nu * (e - 1); dg[g] = Eg[g] + nu * e; }
+    Vec gb = o.g.head(p);
+    // omega block: diag(expected + nu exp(omega)) - M, M = sum_t d_t a_t a_t' (a_t the groups' shares of the risk set),
+    // approximated by sum_s E_s E_s' / sum(E_s) over strata (E_s the stratum's expected counts by group): exact along
+    // each stratum's common shift of omega (M 1 = E), the direction the partial likelihood cannot see. Inverse by
+    // Woodbury, O(q S) per right-hand side.
+    for (int k = 0; k < ns_; ++k) { const double t = Uw.col(k).sum(); if (t > 0) Uw.col(k) /= std::sqrt(t); }
+    const Vec Dinv = dg.cwiseInverse();
+    Mat DU = Dinv.asDiagonal() * Uw;
+    Mat Cw = Mat::Identity(ns_, ns_) - Uw.transpose() * DU;
+    Eigen::LDLT<Mat> cl(Cw);
+    auto Ainv = [&](const Mat& R) -> Mat { Mat Y = Dinv.asDiagonal() * R; return Y + DU * cl.solve(DU.transpose() * R); };
+    Vec sb = Vec::Zero(p), sw(q);
+    if (p) {
+      Mat AB = Ainv(B.transpose());                      // q x p
+      Mat S = o.H.topLeftCorner(p, p) - B * AB;
+      Vec rhs = gb - AB.transpose() * gw;
+      Eigen::LDLT<Mat> ld(S); sb = ld.solve(rhs);
+      sw = Ainv(gw - B.transpose() * sb);
+    } else sw = Ainv(gw);
+    // the whole step with a full evaluation (kept for the next iteration when it is an ascent), else backtracking
+    double a = 1.0, pn = -INFINITY; Vec bn = beta + sb, wn = om + sw;
+    CoxOut on; Vec etan = etaAt(bn, wn); sweep(d, etan, true, true, on);
+    pn = on.ll - nu * pen(wn);
+    bool whole = std::isfinite(pn) && pn >= ppl - 1e-14 * (1 + std::fabs(ppl));
+    if (!whole) {
+      for (int h = 1; h < 50; ++h) {
+        a *= 0.5; bn = beta + a * sb; wn = om + a * sw;
+        CoxOut o2; sweep(d, etaAt(bn, wn), false, false, o2, nullptr, false);
+        pn = o2.ll - nu * pen(wn);
+        if (std::isfinite(pn) && pn >= ppl - 1e-14 * (1 + std::fabs(ppl))) break;
+      }
+      if (!std::isfinite(pn)) break;
+      etan = etaAt(bn, wn); on = CoxOut(); sweep(d, etan, true, true, on);
+    }
+    const double dec = pn - ppl, smax = a * std::max(sb.size() ? sb.cwiseAbs().maxCoeff() : 0.0, sw.size() ? sw.cwiseAbs().maxCoeff() : 0.0);
+    beta = bn; om = wn; o = std::move(on); eta = std::move(etan); ppl = pn;
+    if (std::fabs(dec) < tol * (1 + std::fabs(pn)) && smax < 1e-9) { conv = true; break; }
+  }
+  Eg.setZero();
+  for (int i = 0; i < n; ++i) Eg[codes[i]] += d.wt[i] * std::exp(eta[i] - o.shift) * o.c[i];
+  return List::create(_["beta"] = beta, _["omega"] = om, _["loglik"] = o.ll, _["ppl"] = o.ll - nu * pen(om), _["expected"] = Eg,
+                      _["iterations"] = it, _["converged"] = conv);
 }
 
 // residual and baseline-hazard pieces at (beta, b)

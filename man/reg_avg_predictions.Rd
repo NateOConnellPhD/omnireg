@@ -65,11 +65,11 @@ reg_avg_slopes(
 \item{step}{change of a numeric variable for comparisons (default 1)}
 }
 \description{
-g-computation over the observed (or given) data: `reg_avg_predictions()` averages the predictions, overall
-or within groups of `by`; `reg_avg_comparisons()` averages the change in prediction when a variable moves
-from each level to the reference (factors) or by `step` (numeric), as a difference (risk difference) or a
-ratio of averages (risk ratio, "ratio", tested against 1) or log ratio; `reg_avg_slopes()` averages the derivative of the
+g-computation over the observed (or given) data: \code{reg_avg_predictions()} averages the predictions, overall
+or within groups of \code{by}; \code{reg_avg_comparisons()} averages the change in prediction when a variable moves
+from each level to the reference (factors) or by \code{step} (numeric), as a difference (risk difference) or a
+ratio of averages (risk ratio, "ratio", tested against 1) or log ratio; \code{reg_avg_slopes()} averages the derivative of the
 prediction with respect to numeric variables. Standard errors by the delta method with the exact
-Jacobian in the coefficients and any covariance of summary() (`vcov = "CR2"`, robust...). Random effects
-are set to zero (`re.form = NA`) unless `re.form = NULL`.
+Jacobian in the coefficients and any covariance of summary() (\code{vcov = "CR2"}, robust...). Random effects
+are set to zero (\code{re.form = NA}) unless \code{re.form = NULL}.
 }

@@ -91,14 +91,14 @@ smooth_edf <- function(fit, part = "cond") {
 }
 
 # Wood (2013) Wald test of a smooth at reference rank r (wood_stat_cpp); the null law of the statistic is a weighted
-# sum of chi-squares, evaluated with mgcv::psum.chisq (Davies' algorithm), or F-type when the scale is estimated
+# sum of chi-squares (Imhof's inversion, saddlepoint in the far tail), or F-type when the scale is estimated
 smooth_test_stat <- function(p, X, V, rank, res.df = -1) {
   qx <- qr(as.matrix(X), tol = 0); piv <- qx$pivot                         # R factor of the smooth's model matrix
   r <- wood_stat_cpp(as.numeric(p)[piv], qr.R(qx), as.matrix(V)[piv, piv, drop = FALSE], rank)
   tail1 <- function(d) {
     if (r$fractional) {
       w <- r$weights
-      if (res.df <= 0) mgcv::psum.chisq(d, w) else { k0 <- max(1, round(res.df)); mgcv::psum.chisq(0, c(w, -d / k0), df = c(rep(1, length(w)), k0)) }
+      if (res.df <= 0) sl_psum_chisq(d, w) else { k0 <- max(1, round(res.df)); sl_psum_chisq(0, c(w, -d / k0), df = c(rep(1, length(w)), k0)) }
     } else if (res.df <= 0) stats::pchisq(d, r$rank, lower.tail = FALSE) else stats::pf(d / r$rank, r$rank, res.df, lower.tail = FALSE)
   }
   pval <- (tail1(r$d) + tail1(r$d1)) / 2
@@ -133,8 +133,8 @@ smooth_re_test <- function(fit, lab, bsc, res.df, part = "cond") {
   ev[ev < 0] <- 0
   rank <- sum(ev > max(ev) * .Machine$double.eps^0.8)
   if (!rank) return(list(stat = stat, pval = 1, rank = 0))
-  pval <- if (res.df > 0) { k0 <- max(1, round(res.df)); mgcv::psum.chisq(0, c(ev, -stat / k0), df = c(rep(1, length(ev)), k0)) }
-          else mgcv::psum.chisq(stat, ev)
+  pval <- if (res.df > 0) { k0 <- max(1, round(res.df)); sl_psum_chisq(0, c(ev, -stat / k0), df = c(rep(1, length(ev)), k0)) }
+          else sl_psum_chisq(stat, ev)
   list(stat = stat, pval = pval, rank = rank)
 }
 

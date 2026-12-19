@@ -27,6 +27,6 @@ reg_plot_spaghetti(
 \item{level}{confidence level of the mean curve}
 }
 \description{
-Each cluster's observed trajectory over `time` (thin lines), with the model's population-level mean curve
-and confidence band over it (for numeric `time`), optionally by a factor.
+Each cluster's observed trajectory over \code{time} (thin lines), with the model's population-level mean curve
+and confidence band over it (for numeric \code{time}), optionally by a factor.
 }

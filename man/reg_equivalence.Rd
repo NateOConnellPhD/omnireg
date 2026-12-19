@@ -16,7 +16,7 @@ reg_equivalence(x, bounds, alpha = 0.05, which = c("contrasts", "means"))
 \item{which}{for effects() results, "contrasts" (default) or "means"}
 }
 \description{
-Two one-sided tests that an estimate lies within `bounds` (Schuirmann 1987): p = max of the two one-sided
+Two one-sided tests that an estimate lies within \code{bounds} (Schuirmann 1987): p = max of the two one-sided
 p-values, with the (1 - 2 alpha) confidence interval. Works on the coefficients of a fit, on the
 contrasts or means of effects(), or on any table with estimate, std.error and df columns.
 }

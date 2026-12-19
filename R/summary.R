@@ -179,7 +179,7 @@ print.summary.regfit <- function(x, digits = 4, ...) {
     gee_header(fit, digits)
     fx <- x$fixed; vt <- attr(fx, "vcov")
     vlab <- switch(vt, robust = "robust (sandwich) SE", model = "model-based (naive) SE", MD = "Mancl-DeRouen bias-corrected robust SE",
-                   KC = "Kauermann-Carroll bias-corrected robust SE", FG = "Fay-Graubard bias-corrected robust SE", CR1 = "robust SE x G/(G-1)")
+                   KC = "Kauermann-Carroll bias-corrected robust SE", FG = "Fay-Graubard bias-corrected robust SE", MBN = "Morel-Bokossa-Neerchal small-sample robust SE", CR1 = "robust SE x G/(G-1)")
     cat(sprintf("\nCoefficients (%s; %s; %g%% CI)\n", vlab, if (attr(fx, "ddf") == "cluster") sprintf("t tests, %d df", fit$gee$clusters - length(fit$beta)) else "z tests", 100 * x$level))
     tab <- data.frame(Estimate = signif(fx$estimate, digits), SE = signif(fx$std.error, digits), stat = sprintf("%.3f", fx$statistic), p = fmt_p(fx$p.value),
                       Lower = signif(fx$conf.low, digits), Upper = signif(fx$conf.high, digits), row.names = fx$term, check.names = FALSE)
@@ -264,6 +264,7 @@ print.summary.regfit <- function(x, digits = 4, ...) {
                                        else "Zero-inflation model (logit of the structural-zero probability)")
     else cat(if (fit$family$zero == "hurdle") "\nHurdle model (logit of P(y = 0))\n" else "\nZero-inflation model (logit of the structural-zero probability)\n")
     aux_smooth_tab("zi") }
+  for (blk in fit$aux_blocks) aux_tab(blk$est, blk$V, blk$title)
   if (isTRUE(fit$aux$user_disp)) { h <- hide_null(fit$disp_coef, fit$vcov_disp, "disp")
     if (length(h$b)) aux_tab(h$b, h$V, sprintf("Dispersion model (log of %s)", fit$family$disp_name))
     else cat(sprintf("\nDispersion model (log of %s)\n", fit$family$disp_name))

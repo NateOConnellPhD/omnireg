@@ -7,7 +7,7 @@
 reg_sampling_law(object, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
 }
 \arguments{
-\item{object}{a `reg()` fit tuned by O'Connell's procedure (lasso, with an intercept, without
+\item{object}{a \code{reg()} fit tuned by O'Connell's procedure (lasso, with an intercept, without
 observation weights; gaussian, binomial or Poisson)}
 
 \item{signals}{optional names or indices of the coefficients to treat as signals}
@@ -19,21 +19,21 @@ observation weights; gaussian, binomial or Poisson)}
 \item{seed}{seed for the simulation (the session's random number stream is left untouched)}
 }
 \value{
-a list of class `"reg_sampling_law"`: `coefficients` (role, retained, `p.retain`, the
-  probability over datasets that the corrected analysis retains it, and `sampling.var`),
-  `target` (mean and standard deviation over datasets of the target penalty, on the scale of
-  \eqn{\hat\lambda}), `expected.disagreements` and `signals`
+a list of class \code{"reg_sampling_law"}: \code{coefficients} (role, retained, \code{p.retain}, the
+probability over datasets that the corrected analysis retains it, and \code{sampling.var}),
+\code{target} (mean and standard deviation over datasets of the target penalty, on the scale of
+\eqn{\hat\lambda}), \code{expected.disagreements} and \code{signals}
 }
 \description{
 Repetition removes the variation that comes from the folds. What remains is variation over
 datasets: with the folds averaged out, the corrected analysis retains the signals and those null
 coefficients that survive thresholding at the target penalty, and both the target and the
 surviving set change from one dataset to the next (Section 5.3 of O'Connell, "The target and
-stability of cross-validated lasso"). `reg_sampling_law()` estimates that law by simulating the
+stability of cross-validated lasso"). \code{reg_sampling_law()} estimates that law by simulating the
 paper's local experiment with its unknowns replaced by estimates: the score \eqn{W} is drawn
 from \eqn{N(0, \hat\Omega)}; for each draw the target is the minimizer of
 \eqn{E\{\mathcal C(u; a_K W + K^{-1/2} Z) \mid W\}} (Theorem 1), the expectation taken over
-`ncopy` copies \eqn{Z}; and the retained set is the support of the local fit at that target.
+\code{ncopy} copies \eqn{Z}; and the retained set is the support of the local fit at that target.
 }
 \details{
 The Hessian \eqn{\hat H} is that of the loss at the reported model, and

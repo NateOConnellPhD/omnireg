@@ -12,66 +12,138 @@ reg_mediate(
   a_star = NULL,
   m_cde = NULL,
   at = NULL,
+  compare = FALSE,
   scale = c("difference", "ratio", "odds ratio"),
   ci = c("delta", "sims", "boot"),
   sims = 1000,
   B = 1000,
+  boot_type = c("percentile", "bca"),
+  cluster = NULL,
   level = 0.95,
   weights = NULL,
   nodes = "auto",
+  random = c("conditional", "marginal"),
+  time = NULL,
+  outcome_level = NULL,
   seed = NULL,
   population = TRUE
 )
 }
 \arguments{
-\item{mediator}{fitted mediator model (`reg()`), response = the mediator}
+\item{mediator}{fitted mediator model (\code{\link[=reg]{reg()}}), or a list of them in causal order; each response is a plain variable}
 
-\item{outcome}{fitted outcome model (`reg()`) containing the mediator and the treatment}
+\item{outcome}{fitted outcome model (\code{\link[=reg]{reg()}}) containing the mediators and the treatment}
 
 \item{treatment}{name of the treatment variable}
 
-\item{a, a_star}{treatment and reference values (defaults: 1 and 0, or the second and first factor levels)}
+\item{a, a_star}{treatment and reference values (defaults: 1 and 0, or the second and first factor levels); \code{a} may
+be a vector (contrasts of several treatment values against \code{a_star}, e.g. for a continuous treatment)}
 
-\item{m_cde}{mediator values for controlled direct effects}
+\item{m_cde}{mediator values for controlled direct effects: a vector (one mediator) or a named list of vectors of
+equal length (several)}
 
-\item{at}{named list of covariate values to condition on (default: average over the data)}
+\item{at}{named list of covariate values to condition on (default: average over the data), or a list of such lists
+(effects at each setting: moderated mediation)}
+
+\item{compare}{with several \code{at} settings, also give each effect's difference from the first setting}
 
 \item{scale}{"difference", "ratio" (risk or rate ratio) or "odds ratio" (binary outcomes)}
 
-\item{ci}{"delta", "sims" (quasi-Bayesian, as `mediation::mediate()`) or "boot" (nonparametric bootstrap refits)}
+\item{ci}{"delta", "sims" or "boot"}
 
 \item{sims, B}{number of parameter draws or bootstrap samples}
+
+\item{boot_type}{"percentile" or "bca"}
+
+\item{cluster}{optional cluster variable (name or vector) for the bootstrap: whole clusters are resampled}
 
 \item{level}{confidence level}
 
 \item{weights}{optional weights for averaging over the rows (e.g. survey weights)}
 
-\item{nodes}{Gauss-Hermite nodes for Gaussian mediators with a nonlinear outcome link; "auto" takes the fewest
-that agree with a rule of twice as many to 1e-10 on the rows where the mediator matters most}
+\item{nodes}{Gauss-Hermite nodes for Gaussian mediators and integrated random effects; "auto" takes the fewest that
+agree with a rule of twice as many to 1e-10}
 
-\item{seed}{random seed for `sims` and `boot`}
+\item{random}{"conditional" or "marginal" treatment of random effects (see Models)}
+
+\item{time}{time at which survival probabilities are compared (Cox and AFT outcomes)}
+
+\item{outcome_level}{ordinal outcomes: the effects concern P(Y >= outcome_level) (default: the highest level)}
+
+\item{seed}{random seed for \code{sims} and \code{boot}}
 
 \item{population}{include the sampling variability of the covariate distribution the effects average over (as the
-bootstrap does); FALSE gives intervals conditional on the observed covariates (as `mediation::mediate()`)}
+bootstrap does); FALSE gives intervals conditional on the observed covariates (as \code{mediation::mediate()})}
+}
+\value{
+an object of class \code{"reg_mediate"}: \code{effects} (table), \code{estimates}, \code{potential} (mean potential outcomes),
+and the settings.
 }
 \description{
-Natural direct and indirect effects of a treatment through one mediator, from a fitted mediator model and a fitted
-outcome model (the outcome model includes the mediator and the treatment, and may include their interaction and
-interactions with covariates). Effects are differences (or ratios) of mean potential outcomes averaged over the
-rows of the data (or set at covariate values with `at`), by the mediation formula: Gaussian mediators are
-integrated by Gauss-Hermite quadrature, binary mediators exactly, Poisson and negative binomial mediators by
-summing their probabilities, so no Monte Carlo error enters the estimates. With linear mediator and outcome models
-the estimates are VanderWeele's closed forms and, without interaction, the delta-method SE of the indirect effect is
-Sobel's.
+Natural direct and indirect effects of a treatment through one or several mediators, from fitted mediator models and
+a fitted outcome model, by the mediation formula (Pearl 2001; Imai, Keele and Tingley 2010; VanderWeele 2015):
+the mean potential outcome \eqn{E[Y(a, M_1(a_1), \ldots, M_K(a_K))]} is integrated exactly over the mediators'
+fitted distributions given the covariates of each row (Gaussian mediators by Gauss-Hermite rules, binary and
+ordinal mediators by their categories, Poisson and negative binomial mediators by their probabilities), then
+averaged over the rows (or set at covariate values with \code{at}). No Monte Carlo error enters the estimates. With
+linear models the estimates are VanderWeele's closed forms and, with one mediator and no interaction, the
+delta-method SE of the indirect effect is Sobel's.
 }
-\details{
-Effects returned (mediation package names in brackets): indirect effect under treatment (total NIE, ACME treated),
-indirect effect under control (pure NIE, ACME control), direct effect under control (pure NDE, ADE control),
-direct effect under treatment (total NDE, ADE treated), total effect, proportion mediated (total NIE / TE; on the
-ratio scale VanderWeele's RR_NDE (RR_NIE - 1) / (RR_TE - 1)), and controlled direct effects at `m_cde`.
+\section{Effects}{
 
-Supported models: mediator lm, LMM (with an identity-link outcome), binary glm (any link), Poisson or nbinom2;
-outcome lm, glm (identity, logit, probit, cloglog, log or inverse link), or LMM. The identification assumptions
-(no unmeasured treatment-outcome, mediator-outcome or treatment-mediator confounding, and no mediator-outcome
-confounder affected by treatment) are not testable; `reg_evalue()` and sensitivity analysis address them.
+For a contrast of treatment values \code{a} against \code{a_star} (mediation package names in brackets): the indirect effect
+under treatment (total NIE, ACME treated), under control (pure NIE, ACME control), the direct effect under control
+(pure NDE, ADE control) and under treatment (total NDE, ADE treated), the total effect, the proportion mediated
+(total NIE / TE; on ratio scales VanderWeele's RR_NDE (RR_NIE - 1) / (RR_TE - 1)), and controlled direct effects at
+the mediator values \code{m_cde}. With several mediators these are joint effects through all of them, and the joint
+indirect effect is split along the causal order given by the list (VanderWeele and Vansteelandt 2014; Daniel et al.
+2015): the part through mediator j is the change in the outcome when mediator j and those after it are drawn under
+\code{a} instead of \code{a_star}, those before it under \code{a_star}; it includes the paths from mediator j through later
+mediators. Mediators that do not depend on one another (parallel mediators) are drawn independently given treatment
+and covariates: their residuals are assumed independent.
+}
+
+\section{Models}{
+
+Mediators: Gaussian (identity link), binary (numeric 0/1 or a two-level factor; any link), Poisson, negative
+binomial (\code{nbinom2}) and ordinal (\code{cumulative()}) models; a mediator's model may contain earlier mediators.
+Outcomes: Gaussian, binomial, Poisson, negative binomial, Gamma, beta and other GLM families (identity, logit,
+probit, cloglog, log or inverse link), ordinal outcomes (effects on the probability of a category at or above
+\code{outcome_level}), Cox models (effects on the survival probability at \code{time}) and AFT models (\code{aft()}: survival
+probability at \code{time}, or mean log time when \code{time} is missing, whose differences are log time ratios). Each model
+must be linear in each mediator (products of mediators and interactions with treatment and covariates are fine).
+Any model may have random effects (LMM, GLMM): \code{random = "conditional"} adds each row's predicted random effects,
+\code{random = "marginal"} integrates them over their fitted normal distribution (the effect for a new cluster).
+}
+
+\section{Intervals}{
+
+\code{ci = "delta"}: delta method in all model parameters (and, with \code{population = TRUE}, the sampling of the covariate
+distribution the effects average over). \code{"sims"}: quasi-Bayesian draws of the parameters (King, Tomz and Wittenberg
+2000; as \code{mediation::mediate()}). \code{"boot"}: nonparametric bootstrap refits of every model, percentile or BCa
+(\code{boot_type}; acceleration from a jackknife: delete one row up to 200 rows or one cluster, else 100 delete-a-group
+blocks), resampling whole clusters with \code{cluster}.
+
+The identification assumptions (no unmeasured treatment-outcome, mediator-outcome or treatment-mediator
+confounding, and no mediator-outcome confounder affected by treatment) cannot be tested; \code{\link[=reg_medsens]{reg_medsens()}} gives the
+sensitivity analysis of Imai, Keele and Yamamoto (2010).
+}
+
+\examples{
+set.seed(1); n <- 400
+d <- data.frame(x = rnorm(n), t = rbinom(n, 1, 0.5))
+d$m <- 0.5 + 0.8 * d$t + 0.4 * d$x + rnorm(n)
+d$y <- rbinom(n, 1, plogis(-1 + 0.4 * d$t + 0.6 * d$m + 0.2 * d$x))
+fm <- reg(m ~ t + x, d); fy <- reg(y ~ t * m + x, d, family = binomial)
+reg_mediate(fm, fy, "t")
+reg_mediate(fm, fy, "t", scale = "odds ratio", at = list(list(x = -1), list(x = 1)), compare = TRUE)
+}
+\references{
+Imai, K., Keele, L. and Tingley, D. (2010). A general approach to causal mediation analysis.
+Psychological Methods 15, 309-334. Imai, K., Keele, L. and Yamamoto, T. (2010). Identification, inference and
+sensitivity analysis for causal mediation effects. Statistical Science 25, 51-71. VanderWeele, T. J. (2015).
+Explanation in Causal Inference. Oxford University Press. VanderWeele, T. J. and Vansteelandt, S. (2014).
+Mediation analysis with multiple mediators. Epidemiologic Methods 2, 95-115. Daniel, R. M., De Stavola, B. L.,
+Cousens, S. N. and Vansteelandt, S. (2015). Causal mediation analysis with multiple mediators. Biometrics 71,
+1-14. Tingley, D. et al. (2014). mediation: R package for causal mediation analysis. JSS 59(5).
 }

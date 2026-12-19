@@ -1,0 +1,154 @@
+url: https://nateoconnellphd.github.io/omnireg/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+
+reference:
+  - title: Fitting models
+    contents:
+      - reg
+      - reg_families
+      - numFactor
+      - reg_cov
+      - us
+      - rcs
+      - reg_nl
+      - reg_multi
+      - quantile_reg
+      - reg_quantiles
+      - robust
+      - svy_design
+      - multinomial
+      - acat
+      - cumulative
+      - cratio
+  - title: Penalized regression
+    contents:
+      - reg_penalties
+      - reg_tune
+      - reg_penalized
+      - reg_grid_law
+      - reg_sampling_law
+      - plot.reg_pen
+      - predict.reg_penmm
+  - title: Survival
+    contents:
+      - cox
+      - fine_gray
+      - aft
+      - clogistic
+      - ic_cox
+      - flexsurv_rp
+      - pw_exp
+      - psurv
+      - rmst_reg
+      - pseudo_reg
+      - addhaz
+      - aalen_reg
+      - cure_reg
+      - meta_reg
+      - meta_mh
+      - reg_egger
+      - reg_leave1out
+      - reg_trimfill
+      - reg_mcf
+      - reg_transmat
+      - reg_msprep
+      - reg_expand_covs
+      - reg_msfit
+      - reg_probtrans
+      - reg_elos
+      - reg_survfit
+      - reg_zph
+      - reg_rmst
+      - reg_logrank
+      - reg_cif
+      - reg_surv_ate
+      - reg_td_accuracy
+      - reg_joint
+      - reg_plot_survival
+  - title: Causal inference and mediation
+    contents:
+      - reg_ipw
+      - reg_aipw
+      - reg_evalue
+      - reg_mediate
+      - reg_med
+      - reg_medsens
+      - reg_specs
+  - title: Inference and tests
+    contents:
+      - summary.regfit
+      - anova.regfit
+      - drop1.regfit
+      - confint.regfit
+      - reg_profile
+      - reg_boot
+      - reg_hypothesis
+      - reg_equivalence
+      - reg_qic
+  - title: Effects, contrasts and marginal effects
+    contents:
+      - effects.regfit
+      - reg_means
+      - reg_slopes
+      - reg_contrasts
+      - reg_avg_predictions
+      - reg_jn
+      - reg_derivatives
+      - reg_smooths
+      - reg_smooth_estimates
+      - reg_vcov_smooth
+  - title: Effect sizes, power and imputation
+    contents:
+      - reg_eta2
+      - reg_cohens_d
+      - reg_std_coef
+      - reg_r2
+      - reg_power
+      - reg_mi
+  - title: Diagnostics and performance
+    contents:
+      - reg_check
+      - reg_simres
+      - reg_simtests
+      - reg_influence
+      - reg_vif
+      - reg_binned
+      - reg_kcheck
+      - reg_concurvity
+      - reg_performance
+      - reg_roc
+      - reg_ppcheck
+  - title: Prediction, simulation and plots
+    contents:
+      - predict.regfit
+      - simulate.regfit
+      - plot.regfit
+      - plot.reg_effects
+      - reg_plot_partial
+      - reg_plot_spaghetti
+      - reg_plot_ordinal
+      - reg_ranef
+  - title: Tables and tidiers
+    contents:
+      - reg_table
+      - reg_docx
+      - reg_univariable
+      - reg_tidy
+      - tidy.regfit
+      - glance.regfit
+      - augment.regfit
+  - title: Bayesian fits
+    contents:
+      - reg_prior
+      - reg_bayes
+      - reg_draws
+      - reg_mcmc_plot
+      - reg_bayes_r2
+      - reg_loo
+      - reg_loglik_draws

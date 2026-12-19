@@ -25,9 +25,9 @@ reg_mi_effects(x, specs, ..., level = 0.95)
 \item{specs}{passed to effects()}
 }
 \description{
-`reg_mi(y ~ x + (1 | g), imp)` fits `reg()` to every completed data set of a mice `mids` object (or a
+\code{reg_mi(y ~ x + (1 | g), imp)} fits \code{reg()} to every completed data set of a mice \code{mids} object (or a
 list of data frames) and pools the fixed effects by Rubin's rules: total variance T = U + (1 + 1/m) B,
-Barnard-Rubin degrees of freedom with the complete-data df `dfcom` (residual df for models without
+Barnard-Rubin degrees of freedom with the complete-data df \code{dfcom} (residual df for models without
 random effects, the model's df rule otherwise), relative increase in variance, and fraction of missing
-information. `reg_mi_effects()` pools marginal means and contrasts of effects() the same way.
+information. \code{reg_mi_effects()} pools marginal means and contrasts of effects() the same way.
 }

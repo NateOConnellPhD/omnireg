@@ -6,6 +6,15 @@
 cov_specials <- c("us", "diag", "homdiag", "cs", "homcs", "ar1", "hetar1", "toep", "homtoep", "propto", "exp", "gau", "mat", "ou", "rr")
 
 # split the right-hand side into summands, keeping the sign of each
+# the random-effects bars (x | g) and (x || g) anywhere in a formula or term, including inside structure wrappers
+# such as ar1(0 + t | g)
+find_bars <- function(e) {
+  if (!is.call(e)) return(NULL)
+  h <- e[[1]]
+  if (identical(h, as.name("|")) || identical(h, as.name("||"))) return(list(e))
+  unlist(lapply(as.list(e)[-1], find_bars), recursive = FALSE)
+}
+
 rhs_terms <- function(e, sign = 1) {
   if (is.call(e) && identical(e[[1]], as.name("+")) && length(e) == 3) return(c(rhs_terms(e[[2]], sign), rhs_terms(e[[3]], sign)))
   if (is.call(e) && identical(e[[1]], as.name("-")) && length(e) == 3) return(c(rhs_terms(e[[2]], sign), rhs_terms(e[[3]], -sign)))
@@ -73,7 +82,7 @@ build_re_terms <- function(re_specs, d, env, kind = "term") {
 # effects). One penalty per block (s(), t2()): mgcv's smooth2random. Several overlapping penalties (te(), ti(),
 # adaptive smooths): the penalized range space is one block whose precision is sum_j lambda_j P_j.
 smooth_blocks <- function(sm, d, select = FALSE) {
-  if (is.call(sm)) sm <- mgcv::smoothCon(eval(sm, envir = d, enclos = asNamespace("mgcv")), data = d, knots = NULL, absorb.cons = TRUE)[[1]]
+  if (is.call(sm)) sm <- sl_smoothCon(sl_eval_spec(sm, d), d)[[1]]
   smooths <- list(); fixed <- list()
   for (sm in list(sm)) {
     if ((length(sm$S) > 1 || inherits(sm, "tensor.smooth")) && !inherits(sm, "t2.smooth")) {
@@ -86,6 +95,15 @@ smooth_blocks <- function(sm, d, select = FALSE) {
       Dsc <- 1 / sqrt(pmax(diag(Reduce(`+`, P)), 1e-12))          # unit average precision at lambda = 1
       P <- lapply(P, function(Pj) Dsc * t(Dsc * Pj))
       U <- cbind(Ur, Un); D <- c(Dsc, rep(1, ncol(Un)))
+      if (length(P) == 2) {
+        # two penalties: diagonalize them together (W'(P1 + P2)W = I, W'P1W = diag(mu), W'P2W = diag(nu)) so the
+        # precision is diagonal for every pair of smoothing parameters and stays exact when one is far heavier
+        A <- P[[1]] + P[[2]]; Ri <- backsolve(chol((A + t(A)) / 2), diag(ncol(A)))
+        M1 <- crossprod(Ri, P[[1]] %*% Ri); W <- Ri %*% eigen((M1 + t(M1)) / 2, symmetric = TRUE)$vectors
+        P <- lapply(P, function(Pj) diag(pmax(colSums(W * (Pj %*% W)), 0), ncol(W)))
+        Ur <- (Ur * rep(Dsc, each = nrow(Ur))) %*% W; Dsc <- rep(1, ncol(W))
+        U <- cbind(Ur, Un); D <- rep(1, ncol(U))
+      }
       nf <- ncol(Un)
       if (nf) { xf <- X %*% Un; colnames(xf) <- paste0(sm$label, ".lin", seq_len(nf)); fixed[[length(fixed) + 1]] <- xf }
       Xr <- (X %*% Ur) * rep(Dsc, each = nrow(X)); colnames(Xr) <- paste0(sm$label, ".b", seq_len(ncol(Xr)))
@@ -94,7 +112,7 @@ smooth_blocks <- function(sm, d, select = FALSE) {
                                              rcols = seq_len(ncol(Ur)), first = TRUE, penalties = P)
       next
     }
-    r2 <- mgcv::smooth2random(sm, names(d), type = 2)
+    r2 <- sl_smooth2random(sm)
     nf <- if (is.null(r2$Xf)) 0L else ncol(r2$Xf)
     if (nf) { xf <- r2$Xf; colnames(xf) <- paste0(sm$label, ".lin", seq_len(nf)); fixed[[length(fixed) + 1]] <- xf }
     rblk <- split(r2$rind, rep(seq_along(r2$rand), vapply(r2$rand, ncol, 0L)))
@@ -153,28 +171,14 @@ discretize_smooth <- function(spec, d, discrete) {
   list(data = db, key = key, ukey = uk)
 }
 
-# mgcv::smoothCon on distinct rows with each row's count: the default sum-to-zero constraint is the count-weighted
-# column mean (mgcv's colMeans over the full data), set before smoothCon absorbs it
-smooth_con_counts <- function(spec, du, cnt) {
-  ns <- asNamespace("mgcv")
-  if (!exists("smooth.construct.omnicount.smooth.spec", envir = ns$.__S3MethodsTable__., inherits = FALSE))
-    registerS3method("smooth.construct", "omnicount.smooth.spec", smooth_construct_counts, envir = ns)
-  w <- spec; w$omni_cnt <- cnt; class(w) <- c("omnicount.smooth.spec", class(spec))
-  sm <- mgcv::smoothCon(w, data = du, knots = NULL, absorb.cons = TRUE, n = nrow(du))
-  lapply(sm, function(s) { s$omni_cnt <- NULL; class(s) <- setdiff(class(s), "omnicount.smooth.spec"); s })
-}
-smooth_construct_counts <- function(object, data, knots) {
-  cnt <- object$omni_cnt; object$omni_cnt <- NULL; class(object) <- setdiff(class(object), "omnicount.smooth.spec")
-  sm <- mgcv::smooth.construct(object, data, knots)
-  if (is.null(sm$C) && is.null(sm$g.index)) sm$C <- matrix(colSums(cnt * sm$X) / sum(cnt), 1, ncol(sm$X))
-  sm$omni_cnt <- NULL
-  sm
-}
+# smoothCon on distinct rows with each row's count: the default sum-to-zero constraint is the count-weighted
+# column mean (the column mean over the full data)
+smooth_con_counts <- function(spec, du, cnt) sl_smoothCon(spec, du, cnt = cnt)
 
 build_rhs <- function(pieces) {
   if (!length(pieces)) return("1")
   s <- vapply(seq_along(pieces), function(i) {
-    p <- pieces[[i]]; txt <- paste(deparse(p$expr, width.cutoff = 500L), collapse = " ")
+    p <- pieces[[i]]; txt <- paste(deparse(p$expr, width.cutoff = 500L, backtick = TRUE), collapse = " ")
     if (p$sign < 0) paste("-", txt) else if (i == 1) txt else paste("+", txt) }, "")
   s <- paste(s, collapse = " ")
   if (startsWith(s, "-")) s <- paste("1", s)
@@ -194,8 +198,7 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
   re_specs <- expand_re_specs(lapply(pieces[is_re], function(p) parse_re(p$expr)))
   sm_calls <- lapply(pieces[is_sm], function(p) p$expr)
   fixed_rhs <- build_rhs(pieces[!is_re & !is_sm])
-  fixed_f <- stats::as.formula(paste(paste(deparse(formula[[2]], width.cutoff = 500L), collapse = " "), "~", fixed_rhs), env = env)
-  if (length(sm_calls) && !requireNamespace("mgcv", quietly = TRUE)) stop("s() smooth terms need the mgcv package")
+  fixed_f <- stats::as.formula(paste(paste(deparse(formula[[2]], width.cutoff = 500L, backtick = TRUE), collapse = " "), "~", fixed_rhs), env = env)
 
   # rows: complete cases over every variable the model uses
   vars <- unique(c(all.vars(fixed_f), unlist(lapply(re_specs, function(r) c(all.vars(r$lhs), all.vars(r$group)))),
@@ -242,10 +245,10 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
   w <- if (is.null(weights)) NULL else as.numeric(weights[rows])
   if (!is.null(w) && any(w < 0)) stop("negative weights")
 
-  # smooths: mgcv basis split into an unpenalized part (added to X) and a penalized part (random effect)
+  # smooths: basis split into an unpenalized part (added to X) and a penalized part (random effect)
   smooths <- list(); sm_X <- list()
   sml <- list(); skey <- list(); suniq <- list()
-  specs <- lapply(sm_calls, function(sc) eval(sc, envir = d, enclos = asNamespace("mgcv")))
+  specs <- lapply(sm_calls, function(sc) sl_eval_spec(sc, d, env))
   # smooths that share a variable need mgcv's side constraints on full-length designs
   svars <- lapply(specs, function(sp) c(sp$term, if (!is.null(sp$by) && sp$by != "NA") sp$by))
   shared <- length(specs) > 1 && anyDuplicated(unlist(lapply(svars, unique))) > 0
@@ -261,11 +264,11 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
       idx <- match(key, ukey); first <- which(!duplicated(idx)); cnt <- tabulate(idx, length(first))
       s1 <- smooth_con_counts(spec, db[first, , drop = FALSE], cnt)
       uq <- idx
-    } else s1 <- mgcv::smoothCon(spec, data = db, knots = NULL, absorb.cons = TRUE)
+    } else s1 <- sl_smoothCon(spec, db)
     sml <- c(sml, s1); skey <- c(skey, rep(list(key), length(s1))); suniq <- c(suniq, rep(list(uq), length(s1)))
   }
   # identifiability of nested smooths (s(x) + te(x, z), ...): mgcv's side constraints delete the aliased coefficients
-  if (length(sml) > 1 && (shared || all(vapply(suniq, is.null, NA)))) sml <- mgcv::gam.side(sml, X, tol = .Machine$double.eps^0.5)
+  if (length(sml) > 1 && (shared || all(vapply(suniq, is.null, NA)))) sml <- sl_gam_side(sml, X, tol = .Machine$double.eps^0.5)
   for (j in seq_along(sml)) {
     sb <- smooth_blocks(sml[[j]], d, select)
     if (!is.null(suniq[[j]])) {                    # built on distinct rows: expand to the data rows

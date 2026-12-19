@@ -15,5 +15,5 @@ reg_ppcheck(fit, ndraws = 50, seed = NULL)
 }
 \description{
 Overlays the density (continuous) or the frequencies (discrete) of the observed response on those of
-responses simulated from `ndraws` posterior draws (random effects at each draw's values).
+responses simulated from \code{ndraws} posterior draws (random effects at each draw's values).
 }

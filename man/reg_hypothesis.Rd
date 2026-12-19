@@ -18,8 +18,8 @@ reg_hypothesis(fit, expr, null = 0, vcov = NULL, cluster = NULL, level = 0.95)
 \item{level}{confidence level}
 }
 \description{
-`reg_hypothesis(fit, "b_wt / b_hp")` or with a function: estimate, delta-method SE (numerical Jacobian),
-z (or t with the model's df rule) test of equality to `null`, and CI, as car::deltaMethod /
+\code{reg_hypothesis(fit, "b_wt / b_hp")} or with a function: estimate, delta-method SE (numerical Jacobian),
+z (or t with the model's df rule) test of equality to \code{null}, and CI, as car::deltaMethod /
 marginaleffects::hypotheses. In a string, coefficients are referred to by name (backticks for names that
 are not syntactic) or as b1, b2, ... in order.
 }

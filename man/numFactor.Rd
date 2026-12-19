@@ -11,6 +11,6 @@ numFactor(x, ...)
 }
 \description{
 Codes one or more coordinate vectors as a factor whose levels hold the coordinates, "(x,y)", for
-use in `exp()`, `gau()`, `mat()` and `ou()` random-effects terms, e.g.
-`reg(y ~ x + exp(0 + pos | g), d)` with `d$pos <- numFactor(d$lon, d$lat)`.
+use in \code{exp()}, \code{gau()}, \code{mat()} and \code{ou()} random-effects terms, e.g.
+\code{reg(y ~ x + exp(0 + pos | g), d)} with \code{d$pos <- numFactor(d$lon, d$lat)}.
 }

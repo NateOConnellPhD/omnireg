@@ -1,5 +1,246 @@
 # omnireg (development version)
 
+## Meta-analysis
+
+* `reg(yi ~ mods, data, family = meta_reg(~ vi))`: random-effects (or fixed-effect) meta-analysis and
+  meta-regression with known sampling variances, as metafor's `rma()`: tau^2 by REML, ML (Fisher scoring on the
+  exact score), DerSimonian-Laird, Hedges, Sidik-Jonkman, Paule-Mandel, empirical Bayes or Hunter-Schmidt;
+  Knapp-Hartung tests; Q, I^2 and H^2 with Q-profile intervals (`confint()`); pooled and moderator-specific
+  predictions with prediction intervals; forest (`plot()`) and funnel (`reg_funnel()`) plots, Egger's regression
+  test (`reg_egger()`) and leave-one-out analysis (`reg_leave1out()`). Equal to metafor to 1e-8 for every estimator
+  (Paule-Mandel solves its equation exactly, where metafor stops at 2e-5). O(k p^2): no k x k matrices.
+* `reg(cbind(ai, bi, ci, di) ~ 1, data, family = meta_mh("OR"))`: Mantel-Haenszel pooling of 2 x 2 tables (odds
+  ratio with the Robins-Breslow-Greenland variance, risk ratio, risk difference) and Peto's odds ratio, with Cochran's
+  Q, I^2, the CMH test and Tarone's test; equal to metafor's `rma.mh()` and `rma.peto()` to 1e-14, zero cells
+  included.
+* Multilevel and multivariate meta-analysis: `meta_reg(~ vi, random = ~ 1 | study/estimate)` (nested), a list of
+  terms (crossed), or a known sampling covariance `V = `, by REML or ML with the exact gradient, as metafor's
+  `rma.mv()` (equal to its convergence tolerance, log-likelihoods equal or higher). Levels with one row each join
+  the diagonal of the sampling covariance and the rest enter through the Woodbury identity without forming the
+  random-effect design; with one grouped level every step is O(k p): 20,000 estimates in 2,000 studies in 0.17 s
+  (rma.mv would need 20,000 x 20,000 matrices).
+* `reg_trimfill()`: Duval and Tweedie's trim and fill (L0, R0 and Q0 estimators, their SEs and the R0 test), equal to
+  metafor's `trimfill()`.
+
+## GEE
+
+* `vcov = "MBN"`: the Morel, Bokossa and Neerchal (2003) small-sample covariance, c x V_robust + delta x phi x
+  V_model, with the sample-size factor c, the design effect phi = max(1, trace(V_robust V_model^-1) / k) and
+  delta = k / (m - k) (1/2 when m <= 3k), as SAS's `EMPIRICAL=MBN` defaults; it keeps full rank with fewer clusters
+  than coefficients.
+
+## Marginal means
+
+* `reg_means(type = "response", bias_adjust = TRUE, sigma =)`: the second-order bias adjustment for averaging over a
+  normal effect on the link scale (emmeans' `bias.adjust`), with exact link derivatives for the log, logit, probit,
+  cloglog, inverse and sqrt links (emmeans differentiates numerically); sigma defaults to the random intercepts'
+  total SD.
+
+## Dependencies
+
+omnireg no longer imports mgcv, survival, nlme, Matrix, mvtnorm or loo; every computation they did for it is now
+omnireg's own code.
+
+* Smooth terms use omnireg's own bases: thin plate (Wood 2003; knot kernel eigenvectors by block Lanczos),
+  shrinkage thin plate, Duchon, cubic and cyclic cubic regression, P-spline and cyclic P-spline, B-spline,
+  adaptive, Gaussian process (Kammann and Wand 2003), splines on the sphere (Wendelberger 1981; Wahba 1981),
+  random effect, factor-smooth (`fs`, `sz`) and Markov random field bases, with `te()`, `ti()`, `t2()`, by-variables,
+  sum-to-zero constraints, side constraints for nested smooths and prediction. They follow mgcv's conventions, so
+  the bases equal mgcv's to rounding (thin plate and Gaussian process bases: the same space and penalty, in a
+  different parametrization). Basis construction at n = 100,000 is 1.2 to 13 times faster than mgcv's.
+* Smooth-term p-values come from Imhof's inversion of the characteristic function with a saddlepoint
+  approximation in the far tail (in place of Davies' algorithm).
+* `s(..., id = )` and `s(..., sp = )` are now errors; they were ignored before. Soap film smooths are not
+  available.
+
+* `Surv()` is omnireg's own: right, left, interval, `interval2`, counting-process and multi-state responses, with
+  the same arguments and codes as survival's. Fits also accept survival's `Surv` objects.
+* `fine_gray()` expands the data itself (Fine & Gray 1999; Geskus 2011): censoring weights from the Kaplan-Meier
+  estimate of the censoring distribution per stratum, rows split at censoring times. The expanded data agree
+  with survival's `finegray()` in 200 of 200 random designs (with case weights and strata together, survival
+  assigns the weights to the wrong rows; omnireg does not).
+* `fixef()`, `ranef()` and `VarCorr()` are omnireg's generics, also registered as methods of nlme's when nlme is
+  loaded, so either package's generic works on a fit.
+* Sparse and block-diagonal matrices (random-effects covariances, Cox and multinomial information, the
+  penalized-regression interface) use omnireg's own compressed-column and block-diagonal code.
+* Simultaneous intervals and multiplicity-adjusted p-values use omnireg's multivariate t probabilities: exact
+  two-dimensional quadrature when the correlations have one-factor structure (Dunnett-type comparisons), and Genz's
+  lattice quasi-Monte Carlo with a fixed internal generator otherwise (results no longer change with R's seed).
+* `reg_loo()` computes PSIS-LOO itself (Vehtari, Gelman and Gabry 2017; Vehtari et al. 2024): it matches the loo
+  package's elpd, Pareto k and effective sample sizes to 1e-14. Its `...` argument is gone.
+
+## Survival
+
+* Shared gamma frailty Cox models: `cox(frailty = "gamma")` with a random intercept `(1 | g)` is coxph's
+  `frailty(g, distribution = "gamma")`, with strata, counting-process data, case weights and Breslow or Efron ties.
+  Each Newton step for the penalized partial likelihood takes one pass over the data: the exact gradient and
+  coefficient information, the exact coefficient-by-frailty block from the score and Schoenfeld residuals, and the
+  frailty block as its diagonal less one rank-one term per stratum (exact along the common shift that the partial
+  likelihood cannot see), solved by the Schur complement and the Woodbury identity. The variance is the root of the
+  profile score of the integrated likelihood (the envelope theorem gives it with the cumulative hazards fixed).
+  At a fixed variance the estimates equal coxph's to 1e-8 and the SEs equal coxph's exact (`sparse = FALSE`)
+  information to 1e-12; with the variance estimated, the integrated likelihood is equal to or higher than coxph's.
+  2,000 groups and n = 40,000: 1.6 s (coxph 5.0 s). `cox(frailty = "gamma", theta =)` fixes the variance.
+* The score test against the null model of a mixed Cox model no longer forms the (p + q)^2 information.
+* `ic_cox()` now takes any mix of exact, left-, right- and interval-censored times, left truncation (`entry =`
+  or counting-process data), `strata()`, case weights, offsets and a normal random intercept `(1 | g)`
+  (log-normal frailty by adaptive Gauss-Hermite quadrature). Exact times enter with the Breslow likelihood, so
+  exact and right-censored data give the Cox estimate. The baseline is fitted by a constrained Newton method:
+  each step solves the Newton subproblem with the masses kept nonnegative exactly (an active-set method on
+  sparse graph-Laplacian systems), from the smallest set of masses that meets every observation interval;
+  masses whose likelihood only rises are infinite and are handled in closed form. With 14 inspection times and
+  n = 20,000 a fit takes 0.06 s (icenReg 4.8 s); with continuous inspection times and n = 100,000 (45,878
+  Turnbull intervals) 1.5 s (icenReg 22 s), with a log-likelihood equal or higher. Standard errors from the
+  profile likelihood (now fast enough to be the default) or the bootstrap.
+* `reg_logrank()`: log-rank, Peto-Peto and Fleming-Harrington G(rho, gamma) tests for k groups, stratified, with
+  delayed entry, case weights and a trend test; it matches survival's `survdiff()` to 1e-10 and is 2.6 times
+  faster at n = 2,000,000.
+* `cox(ties = "exact")`: the exact partial likelihood for tied event times (Kalbfleisch and Prentice 1973; coxph's
+  `ties = "exact"`), with strata and delayed entry. Without delayed entry the risk sets are nested, so one sweep
+  builds the elementary symmetric polynomials of every risk set, each degree on its own scale: n = 20,000 with 50
+  tied times takes 0.2 s, where coxph overflows (returns NA). Matches coxph to 1e-13 where coxph works.
+* `cox(tt = )` with `tt()` terms: time-transformed covariates as coxph's `tt`, one function or a list (one per
+  term); matches coxph to 1e-9.
+* `aft()` takes left truncation: `Surv(start, stop, event)` data or `aft(dist, entry = ~ e)` with any censoring
+  type; the likelihood is conditional on survival to entry (as flexsurv, whose maximum it equals or exceeds), with
+  random effects too.
+* `psurv("gengamma" / "genf" / "gompertz")`: the generalized gamma (Prentice 1974), generalized F (Prentice
+  1975) and Gompertz models, with right, left and interval censoring, left truncation, weights and offsets, in
+  flexsurv's parametrization; the coefficients' score and information are exact. They reach flexsurv's maximum or
+  a higher one (by up to 1.6e-3 for the generalized F, whose maximum here is on the gamma boundary).
+* `rmst_reg(tau, link)`: regression on the restricted mean survival time (Tian, Zhao and Wei 2014), identity
+  (differences) or log (ratios) link, with inverse-probability-of-censoring weights from the Kaplan-Meier estimate
+  of censoring and sandwich standard errors that include the term for that estimate (they agree with the
+  bootstrap; with an intercept only the estimate is the Kaplan-Meier restricted mean and its SE that of the
+  restricted mean).
+* `pseudo_reg("survival", times) / pseudo_reg("rmst", tau)`: pseudo-observation regression (Andersen, Hansen and Klein
+  2004) through a GEE with robust standard errors. The leave-one-out Kaplan-Meier estimates for all subjects take
+  O(n log n) in all (closed-form factors before, at and after each subject's time) and equal the refits to 1e-13.
+* `addhaz()`: the Lin-Ying (1994) additive hazards model, in closed form from one sweep over the sorted entry
+  and exit times, with robust and model-based covariances and the cumulative baseline hazard; right-censored and
+  counting-process data. Equal to timereg's `aalen()` with `const()` terms to 1e-10 (estimates and both
+  covariances).
+* `Surv(type = "interval2")` treats infinite limits as open ends, as survival does.
+* `pseudo_reg("cif", times, cause =)` and `pseudo_reg("rmtl", tau, cause =)`: pseudo-observations of the Aalen-Johansen
+  cumulative incidence of a cause and of the restricted mean time lost to it, for competing-risks data
+  `Surv(time, cause)`; the leave-one-out estimators are exact closed forms in O(n log n), equal to refits to 1e-15.
+* `aalen_reg()`: Aalen's nonparametric additive hazards model (cumulative coefficients with model-based and robust
+  variances), equal to timereg's `aalen()` to 1e-14, with delayed entry.
+* `reg_surv_ate()` takes parametric survival models (`aft()` with Weibull, exponential, lognormal or log-logistic
+  errors, `flexsurv_rp()`, `pw_exp()`, `psurv()`): standardized survival, risk and RMST with delta-method SEs from
+  the parameters' joint covariance plus the variance of the covariate sample. The RMST uses adaptive Gauss-Kronrod
+  quadrature in log time shared by all rows; one C++ pass per arm gives every row's values and the gradient in every
+  parameter. Equal to brute-force integration to 1e-13 with exact gradients; the parameter-only SEs equal flexsurv's
+  `standsurv()`. 0.5-0.8 s at n = 100,000 for every model (the generalized gamma and F tabulate their incomplete
+  gamma and beta functions over the range of the standardized log time, with Hermite interpolation to 1e-12).
+* `reg_rmst(..., cluster =)`: cluster-robust SEs for the Kaplan-Meier RMST and its contrasts from the estimator's
+  influence function summed within clusters (equal to the cluster bootstrap).
+* `reg_rmst(fit, newdata, tau)`: model-based RMST for covariate profiles, for parametric and Cox models (Cox: the
+  integral of the Breslow curve, equal to survfit's restricted mean; its SEs include the coefficients' uncertainty
+  and agree with the bootstrap, where survfit's `se(rmean)` does not).
+* `reg_survfit()` draws AFT models' survival curves, with delta-method intervals in (beta, log sigma) equal to the
+  delta method on survreg's covariance.
+* Markov multi-state models: `reg_transmat()` (transition matrices; illness-death and competing-risks shortcuts),
+  `reg_msprep()` (wide to long counting-process data, the same rows as mstate's `msprep()`), `reg_expand_covs()`
+  (transition-specific covariates), `reg_msfit()` (each transition's cumulative hazard for a profile from a Cox model
+  stratified by transition, with every pair's covariance, coefficients' part included; equal to mstate's
+  `msfit()`), `reg_probtrans()` (Aalen-Johansen transition probabilities from any starting time, with Aalen- or
+  Greenwood-type SEs, equal to mstate's `probtrans()` to 1e-16) and `reg_elos()` (expected length of stay, equal to
+  mstate's `ELOS()`). For Cox models with covariates, `reg_probtrans()` carries the derivative of the product
+  integral in the coefficients, so their covariance enters across times; `beta = "increments"` gives mstate's
+  approximation, which drops it (the exact form is closer to the bootstrap). One C++ pass over the event times;
+  fit, hazards and probabilities for the EBMT data (5,577 rows, 18 coefficients) in 0.05 s.
+* Fine-Gray models no longer expand the data over censoring times: the competing-cause weight G(t-) / G(T-)
+  factors into G(t-) times 1 / G(T-), so each competing-cause subject gets one extra row with weight 1 / G(T-) and
+  the Cox engine multiplies those rows by G(t-) at each event time. Two rows per subject at most, the same
+  estimates, SEs, curves, residuals and proportional-hazards tests as coxph on survival's `finegray()` data (to
+  1e-14): 0.05 s at n = 10,000 where finegray + coxph takes 15 s on 2 million rows, 0.36 s at n = 100,000 (where
+  the expansion no longer fits in memory) and 6 s at n = 1,000,000.
+* Fine-Gray with delayed entry, `Surv(entry, time, status)`: the weights carry the truncation distribution (Geskus
+  2011), so the null model's cumulative incidence equals the Aalen-Johansen estimate with delayed entry (to 1e-15).
+  The censoring and truncation distributions use the case weights: integer weights give the fit of replicated rows.
+  Fine-Gray models with random effects equal coxme on finegray data.
+* `reg_survfit()` for Cox models uses the fit's default covariance (robust with `cluster()` or Fine-Gray), as
+  survfit.coxph does.
+* Relative survival: `flexsurv_rp(bhazard = ~ h)` and `psurv(bhazard = ~ h)` model the excess hazard over an
+  expected (life-table) hazard, as flexsurv's and rstpm2's `bhazard`; log-likelihoods equal or above flexsurv's.
+* `cure_reg()`: parametric cure models. Mixture (logit cure probability) and promotion-time (non-mixture) models with
+  Weibull, lognormal, log-logistic or exponential AFT latency and separate covariates for the cure part; right-,
+  left- and interval-censored times, left truncation, weights and offsets. Exact score and information from one C++
+  pass, so Newton converges in 5-7 iterations: 0.7 s at n = 100,000. Equal to direct maximization of the
+  likelihood (log-likelihoods equal to 1e-8, the inverse information equal to the numerical Hessian's). `summary()`
+  shows the latency, cure and scale parts; `predict(type = "cure")` and `reg_survfit()` give cure probabilities and
+  population survival with delta-method intervals.
+* `summary()` now shows the ancillary parameters of `psurv()` models and the baseline spline of `flexsurv_rp()`
+  models.
+* Cox models with no covariates (`~ 1`, `~ strata(x)`) no longer crash.
+* Formulas with non-syntactic names (`` `a b` ``, `` `x>1` ``) work.
+* `reg_mcf()`: the mean cumulative function of recurrent events by group, with the Lawless-Nadeau robust variance and
+  group differences; equal to timereg's clustered `aalen()` to 1e-14.
+
+## Penalized mixed models
+
+* With random-effects terms in the formula, `penalty = lasso()`, `elastic_net()`, `ridge()`, `adaptive_lasso()`,
+  `mcp()` and `scad()` penalize the fixed effects of linear mixed models (the penalized marginal likelihood of
+  Schelldorfer, Buhlmann and van de Geer 2011, solved exactly) and of binomial and Poisson mixed models (penalized
+  quasi-likelihood, as glmmLasso and rPQL). Any random-effects terms and covariance structures of `reg()` (slopes,
+  nested, crossed, `diag()`), prior weights and offsets.
+* Two exact steps: coordinate descent in the fixed effects on the Gram matrix X'V^-1 X, built block by block over
+  the connected components of observations and levels by Woodbury (a sweep costs nothing in the number of
+  observations; columns are formed only for coefficients that move), and a Newton iteration in the covariance
+  parameters on their profile, which is continuously differentiable with an analytic gradient (envelope theorem;
+  on the pattern of active coefficients, signs and MCP/SCAD pieces, the fixed effects and residual variance have
+  closed forms). The Hessian carries over along the path. At the solution the KKT conditions hold to 1e-15 against
+  dense formulas, and the covariance parameters are the ML of the residuals to 1e-13.
+* With no penalty the fit equals the ML mixed model (log-likelihood to 1e-12); PQL equals a dense PQL to 1e-8 and
+  its Laplace deviance equals the mixed-model engine's to 1e-12.
+* The penalty is chosen by BIC (default), AIC or, for linear mixed models, cross-validation over whole blocks
+  scored by their marginal likelihood (`reg_tune("bic")`, `"aic"`, `"cv"`).
+* Methods: `print`, `coef` (any penalty of the path), `predict` (with or without the random effects; new levels
+  get zero), `fitted`, `residuals`, `logLik`, `ranef`, `VarCorr`, `plot`.
+* A 50-penalty lasso path for a linear mixed model with random intercepts and slopes, 100,000 observations in
+  5,000 groups and 50 predictors takes 1.6 s (an unpenalized fit takes 0.3 s); the binomial path, 21 s.
+
+## Mediation
+
+* `reg_mediate()` takes several mediators in causal order (a list of fits; a mediator's model may contain earlier
+  mediators): joint natural effects and the path-specific split of the indirect effect along the order (VanderWeele
+  and Vansteelandt 2014; Daniel et al. 2015), equal to the product-of-coefficients forms for linear models and to
+  direct numerical integration otherwise.
+* New mediator models: ordinal (`cumulative()`) and binary factors; new outcomes: ordinal (P(Y >= `outcome_level`)),
+  Cox (survival probability at `time`; the delta method includes the Breslow baseline's covariance with the
+  coefficients, Tsiatis 1981) and AFT (survival probability, or mean log time).
+* Mixed-model mediators and outcomes: `random = "conditional"` adds each row's predicted random effects, `"marginal"`
+  integrates them over their fitted distribution (equal to direct integration to 1e-8).
+* Moderated mediation: `at` takes a list of settings, and `compare = TRUE` adds each effect's difference from the
+  first setting; `a` takes several values (contrasts of a continuous treatment); `m_cde` takes values for several
+  mediators.
+* Bootstrap intervals: percentile or BCa (`boot_type`), resampling rows or whole clusters (`cluster`).
+* `reg_medsens()`: sensitivity analysis for sequential ignorability (Imai, Keele and Yamamoto 2010), with and without
+  a treatment-mediator interaction; equal to the mediation package's `medsens()` at rho = 0 and to 1e-4 elsewhere
+  (residual-variance conventions).
+* `reg(..., mediation = reg_med(...))` fits the mediator models alongside the outcome model and returns the
+  mediation analysis.
+* One general kernel in C++ integrates any chain exactly; a chain of linear Gaussian mediators collapses to one
+  Gauss-Hermite sum over the outcome's linear predictor. Two Gaussian mediators with a logistic outcome at 100,000
+  rows take 2.3 s with delta-method intervals.
+
+## Documentation
+
+* `vignette("reference")`: the reference manual. Part I is a guide by task (models and how to call them, every family
+  with the links it accepts, covariance structures, smooths, penalties, priors, survival, causal methods, the methods
+  of every result class, the computational engines), with its tables generated from the package's code; Part II is
+  every help page, grouped by topic, with a table of contents.
+* Help pages are written in markdown (roxygen `markdown = TRUE`): code, links between pages and lists now render;
+  before, they showed raw backticks and brackets.
+
+## One entry point
+
+* `reg()` fits every model: `nonlinear = reg_nlspec()` (nonlinear mixed models), `multi = reg_mvspec()` (several
+  responses with shared random effects), `joint = reg_jmspec()` (joint longitudinal and survival models), `causal =
+  reg_causalspec()` (IPW and AIPW) and `mediation = reg_med()`, each giving the same fit as its dedicated function.
+  Arguments that do not apply to the model are errors.
+
 ## Speed
 
 Times below are on a 2-core Linux machine with OpenBLAS, against omnireg 1.0.0 on the same data; the results are

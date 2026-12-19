@@ -55,6 +55,32 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #' `type.gaussian` (`"covariance"` or `"naive"` updates for squared error) and `relax` (report the
 #' relaxed fit: the unpenalized refit on the selected support).
 #'
+#' @section Mixed models:
+#' With random-effects terms in the formula (`(1 + t | g)`, nested and crossed terms, the covariance
+#' structures of [reg()]), the lasso, ridge, elastic net, adaptive lasso, MCP and SCAD penalize the
+#' fixed effects of a linear mixed model (gaussian) or a generalized linear mixed model (binomial,
+#' poisson); the result has class `"reg_penmm"`. A linear mixed model minimizes exactly
+#' \deqn{-\ell(\beta, \theta, \sigma^2)/n + \lambda P(\beta),}
+#' the marginal likelihood penalized as in Schelldorfer, Buhlmann and van de Geer (2011). Two exact
+#' steps meet: coordinate descent in the fixed effects at given covariance parameters, run on the
+#' Gram matrix \eqn{X'V^{-1}X} assembled block by block over the connected components of
+#' observations and levels (so a sweep costs nothing in the number of observations), and a Newton
+#' iteration in the covariance parameters on their profile, which is continuously differentiable
+#' with gradient from the envelope theorem: on the pattern of active coefficients, signs and (MCP,
+#' SCAD) pieces the penalty is quadratic and the fixed effects and residual variance have closed
+#' forms. At the solution the Karush-Kuhn-Tucker conditions hold in the fixed effects and the
+#' covariance parameters are stationary. Generalized linear mixed models use penalized
+#' quasi-likelihood (Breslow and Clayton 1993), as glmmLasso (Groll and Tutz 2014) and rPQL (Hui,
+#' Muller and Welsh 2017): the working linear mixed model, with residual variance 1, is solved
+#' exactly at each update of the working response. The penalty level is chosen by BIC (the default
+#' for `tune = "auto"`), `"aic"`, or (linear mixed models) `"cv"`, which leaves out whole blocks and
+#' scores their marginal likelihood; information criteria use the exact (gaussian) or Laplace
+#' likelihood. The adaptive lasso takes its weights from the unpenalized mixed-model fit (ridge with
+#' a small penalty when there are at least as many columns as observations). Methods: `print`,
+#' `coef` (any `lambda` of the path), `predict` (`re.form = NA` for the population level; levels
+#' not in the fit get zero random effects), `fitted`, `residuals`, `logLik`, `ranef`, `VarCorr`,
+#' `plot` (the coefficient path).
+#'
 #' @param alpha elastic-net mixing parameter (1 lasso, 0 ridge)
 #' @param gamma concavity parameter of MCP (default 3) or SCAD (default 3.7)
 #' @param groups group of each column of the design matrix (excluding the intercept): a vector, or
@@ -76,12 +102,25 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #'   regression models with grouped predictors. Statistics and Computing 25, 173-187. Simon, N.,
 #'   Friedman, J., Hastie, T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
 #'   Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101, 1418-1429.
+#'   Schelldorfer, J., Buhlmann, P. and van de Geer, S. (2011). Estimation for high-dimensional
+#'   linear mixed-effects models using l1-penalization. Scandinavian Journal of Statistics 38,
+#'   197-214. Groll, A. and Tutz, G. (2014). Variable selection for generalized linear mixed models
+#'   by L1-penalized estimation. Statistics and Computing 24, 137-154. Hui, F. K. C., Muller, S. and
+#'   Welsh, A. H. (2017). Joint selection in mixed models using regularized PQL. JASA 112,
+#'   1323-1333. Breslow, N. E. and Clayton, D. G. (1993). Approximate inference in generalized
+#'   linear mixed models. JASA 88, 9-25.
 #' @examples
 #' set.seed(1)
 #' d <- data.frame(matrix(rnorm(200 * 10), 200))
 #' d$y <- d$X1 - 0.5 * d$X2 + rnorm(200)
 #' fit <- reg(y ~ ., d, penalty = lasso(), tune = reg_tune(nrep = 10, certify = FALSE))
 #' coef(fit)
+#'
+#' # the fixed effects of a linear mixed model
+#' d$g <- factor(rep(1:20, each = 10)); d$y <- d$y + rnorm(20)[d$g]
+#' fm <- reg(y ~ X1 + X2 + X3 + X4 + X5 + (1 | g), d, penalty = lasso())
+#' fm
+#' predict(fm, newdata = d[1:3, ])
 #' @name reg_penalties
 NULL
 
@@ -180,7 +219,9 @@ pen_label <- function(pen) sub("^Penalty: ", "", utils::capture.output(print.reg
 #' Partitions are drawn with R's random number generator (set a seed for reproducibility) and fold
 #' paths run in `nthreads` threads; results do not depend on the number of threads.
 #'
-#' @param method "auto", "oconnell", "cv" or "none"
+#' @param method "auto", "oconnell", "cv" or "none"; for penalized mixed models also "bic" (what
+#'   "auto" and "oconnell" mean there) and "aic"; mixed-model cross-validation leaves out whole blocks
+#'   (default 5 folds)
 #' @param nfolds number of folds K (default 2 for O'Connell's procedure, 10 for cross-validation)
 #' @param nrep partitions: the pilot of the certification, or the number used (default 20 for
 #'   O'Connell's procedure, 1 for cross-validation)
@@ -205,7 +246,7 @@ pen_label <- function(pen) sub("^Penalty: ", "", utils::capture.output(print.reg
 #'   Houwelingen, H. C. (1993). Cross-validation in survival analysis. Statistics in Medicine 12,
 #'   2305-2314.
 #' @export
-reg_tune <- function(method = c("auto", "oconnell", "cv", "none"), nfolds = NULL, nrep = NULL, certify = TRUE, eta = 0.1,
+reg_tune <- function(method = c("auto", "oconnell", "cv", "none", "bic", "aic"), nfolds = NULL, nrep = NULL, certify = TRUE, eta = 0.1,
                      gamma = 0.05, budget = 640, rule = c("min", "1se"), vars = NULL, candidates = NULL, at = NULL,
                      foldid = NULL, groups = NULL, stratify = FALSE, nsim = 5000, nthreads = NULL) {
   structure(list(method = match.arg(method), nfolds = nfolds, nrep = nrep, certify = certify, eta = eta, gamma = gamma,
@@ -217,7 +258,7 @@ as_reg_tune <- function(tune) {
   if (is.null(tune)) return(reg_tune())
   if (inherits(tune, "reg_tune")) return(tune)
   if (is.character(tune)) return(reg_tune(method = tune))
-  stop("tune must be reg_tune(...) or one of \"auto\", \"oconnell\", \"cv\", \"none\"")
+  stop("tune must be reg_tune(...) or one of \"auto\", \"oconnell\", \"cv\", \"none\", \"bic\", \"aic\"")
 }
 
 # ------------------------------------------------------------------------------------------------
@@ -348,6 +389,7 @@ pen_fit_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercep
     !any(is.finite(sp$lower)) && !any(is.finite(sp$upper))
   if (!is.null(lam_fixed) && length(lam_fixed) == 1) method <- "none"
   if (method == "auto") method <- if (oconnell_ok) "oconnell" else "cv"
+  if (method %in% c("bic", "aic")) stop("tune = \"", method, "\" is for penalized mixed models; here use \"cv\" or \"oconnell\"")
   if (method == "oconnell" && !oconnell_ok)
     stop("O'Connell's procedure covers the lasso and elastic net (alpha > 0) for gaussian, binomial, Poisson and other GLM families ",
          "without coefficient limits; use tune = reg_tune(\"cv\")")
@@ -403,7 +445,7 @@ adaptive_weights <- function(x, y, family, pen, w, off, intercept, pf) {
     if (length(b) != ncol(x)) b <- b[seq_len(ncol(x))]
     # on the scale of standardized predictors, so that the weights do not depend on units
     if (isTRUE(pen$standardize %||% TRUE)) {
-      sdx <- if (inherits(x, "sparseMatrix")) sqrt(pmax(Matrix::colMeans(x^2) - Matrix::colMeans(x)^2, 0)) else sqrt(colMeans(sweep(x, 2, colMeans(x))^2))
+      sdx <- if (inherits(x, "sparseMatrix")) sqrt(pmax(sp_colmeans(x, 2) - sp_colmeans(x, 1)^2, 0)) else sqrt(colMeans(sweep(x, 2, colMeans(x))^2))
       b <- b * sdx
     }
   }
@@ -431,7 +473,7 @@ pen_cv_fitter <- function(x, resp, w, offv, sp, extra, fk, vnames, lpnames, pen,
     # linear predictors of rows at every fit of a path: n_rows x L (x nlp)
     xr <- x[rows, , drop = FALSE]
     if (path$nlp == 1) {
-      eta <- as.matrix(xr %*% path$beta)
+      eta <- csc_mul(xr, path$beta)
       eta <- sweep(eta, 2, path$a0, "+")
       if (!is.null(offv)) eta <- eta + offv[rows, 1]
       return(eta)
@@ -439,7 +481,7 @@ pen_cv_fitter <- function(x, resp, w, offv, sp, extra, fk, vnames, lpnames, pen,
     L <- length(path$lambda); K <- path$nlp
     out <- array(0, c(length(rows), L, K))
     for (k in seq_len(K)) {
-      bk <- path$beta[(k - 1) * p + seq_len(p), , drop = FALSE]
+      bk <- as.matrix(path$beta)[(k - 1) * p + seq_len(p), , drop = FALSE]
       e <- as.matrix(xr %*% bk); e <- sweep(e, 2, path$a0[k, ], "+")
       if (!is.null(offv)) e <- e + offv[rows, min(k, ncol(offv))]
       out[, , k] <- e
@@ -482,7 +524,7 @@ pen_cv_fitter <- function(x, resp, w, offv, sp, extra, fk, vnames, lpnames, pen,
         Lk <- length(fp$lambda); okL <- min(okL, Lk)
         if (fk$kind == "cox") {
           # Verweij and van Houwelingen: l(beta_-k; all) - l(beta_-k; training)
-          eall <- as.matrix(x %*% fp$beta); etr <- eall[tr, , drop = FALSE]
+          eall <- csc_mul(x, fp$beta); etr <- eall[tr, , drop = FALSE]
           if (!is.null(offv)) { eall <- eall + offv[, 1]; etr <- etr + offv[tr, 1] }
           st <- if (is.null(extra$strata)) integer(0) else as.integer(extra$strata)
           la <- pen_cox_loglik_cpp(resp$y, extra$status, extra$start %||% numeric(0), st, w, extra$ties, eall)
@@ -509,8 +551,8 @@ pen_cv_fitter <- function(x, resp, w, offv, sp, extra, fk, vnames, lpnames, pen,
 # ------------------------------------------------------------------------------------------------
 
 fit_penalized <- function(formula, data, family, pen, tune, weights, offset, contrasts, cl, env) {
-  if (inherits(formula, "formula") && length(reformulas::findbars(formula)))
-    stop("penalized fits do not take random-effects terms")
+  if (inherits(formula, "formula") && length(find_bars(formula)))
+    return(fit_penalized_mm(formula, data, family, pen, tune, weights, offset, contrasts, cl, env))
   is_cox <- (is.list(family) && identical(family$family, "cox")) || (is.function(family) && identical(family, cox)) || is_surv_lhs(formula)
   strata <- NULL
   f2 <- formula

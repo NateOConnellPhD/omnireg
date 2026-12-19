@@ -11,6 +11,7 @@ typedef Eigen::MatrixXd Mat;
 typedef Eigen::VectorXd Vec;
 typedef Eigen::SparseMatrix<double> SpMat;
 typedef Eigen::SparseMatrix<double, Eigen::RowMajor> RSp;
+#include "omni_sp.h"
 
 struct MnlData {
   int n = 0, K = 0, P = 0, q = 0;
@@ -120,12 +121,12 @@ List mnl_eval_r(SEXP ptr, NumericVector coef, NumericVector b, bool derivs = tru
 }
 
 // [[Rcpp::export]]
-List mnl_mode(SEXP ptr, NumericVector coef0, NumericVector u0, Eigen::SparseMatrix<double> Lam, int maxit = 60, double tol = 1e-10,
+List mnl_mode(SEXP ptr, NumericVector coef0, NumericVector u0, List LamL, int maxit = 60, double tol = 1e-10,
               bool fixcoef = false) {
   XPtr<MnlData> dp(ptr); const MnlData& d = *dp;
   const int P = d.P, q = d.q, m = P + q;
   Vec cf = as<Vec>(coef0), u = q ? as<Vec>(u0) : Vec::Zero(0);
-  SpMat L = Lam;
+  SpMat L = sp_from_list(LamL);
   auto evalAt = [&](const Vec& c, const Vec& uu, bool derivs, double& llo, Vec& G, Mat& I) -> double {
     Vec bb = q ? Vec(L * uu) : Vec::Zero(0), g; Mat H;
     llo = mnl_eval(d, c, bb, derivs, g, H);
@@ -201,7 +202,8 @@ NumericMatrix mnl_probs(SEXP ptr, NumericVector coef, NumericVector b) {
 // the envelope theorem for the first term; for log|H| the derivative of W through eta, including the mode's
 // implicit dependence du = H^{-1} [Lambda_j' Z' s - Lambda' Z' W (A dcoef + Z Lambda_j u)].
 // [[Rcpp::export]]
-List mnl_lap_grad(SEXP ptr, NumericVector coef, NumericVector u0, Eigen::SparseMatrix<double> Lam, List dLam) {
+List mnl_lap_grad(SEXP ptr, NumericVector coef, NumericVector u0, List LamL, List dLam) {
+  const SpMat Lam = sp_from_list(LamL);
   XPtr<MnlData> dp(ptr); const MnlData& d = *dp;
   const int K1 = d.K - 1, nr = d.n * K1, q = d.q, J = dLam.size();
   Vec c = as<Vec>(coef), u = as<Vec>(u0);
@@ -253,7 +255,7 @@ List mnl_lap_grad(SEXP ptr, NumericVector coef, NumericVector u0, Eigen::SparseM
   Mat WBH = Wmul(BH);                                 // W B H^{-1}
   Vec gp(J);
   for (int j = 0; j < J; ++j) {
-    SpMat Lj = as<SpMat>(dLam[j]); SpMat ZLj = Z * Lj;
+    SpMat Lj = sp_from_list(dLam[j]); SpMat ZLj = Z * Lj;
     Vec ZLju = ZLj * u;
     double tr2 = 0;
     for (int col = 0; col < ZLj.outerSize(); ++col) for (SpMat::InnerIterator it(ZLj, col); it; ++it) tr2 += WBH(it.row(), it.col()) * it.value();
@@ -266,8 +268,9 @@ List mnl_lap_grad(SEXP ptr, NumericVector coef, NumericVector u0, Eigen::SparseM
 // the same with H block-diagonal by group (every random-effects term on one grouping factor): all of H^{-1}, the
 // leverage blocks and the trace terms are computed group by group in small dense algebra
 // [[Rcpp::export]]
-List mnl_lap_grad_blocks(SEXP ptr, NumericVector coef, NumericVector u0, Eigen::SparseMatrix<double> Lam, List dLam,
+List mnl_lap_grad_blocks(SEXP ptr, NumericVector coef, NumericVector u0, List LamL, List dLam,
                          List colgroups, IntegerVector obsgroup) {
+  const SpMat Lam = sp_from_list(LamL);
   XPtr<MnlData> dp(ptr); const MnlData& d = *dp;
   const int K1 = d.K - 1, nr = d.n * K1, q = d.q, J = dLam.size(), G = colgroups.size();
   Vec c = as<Vec>(coef), u = as<Vec>(u0);
@@ -276,7 +279,7 @@ List mnl_lap_grad_blocks(SEXP ptr, NumericVector coef, NumericVector u0, Eigen::
   SpMat Z(nr, q); Z.setFromTriplets(tr.begin(), tr.end());
   typedef Eigen::SparseMatrix<double, Eigen::RowMajor> SpR;
   SpR B = Z * Lam;
-  std::vector<SpR> ZL(J); for (int j = 0; j < J; ++j) ZL[j] = Z * as<SpMat>(dLam[j]);
+  std::vector<SpR> ZL(J); for (int j = 0; j < J; ++j) ZL[j] = Z * sp_from_list(dLam[j]);
   Vec b = Lam * u, eta = d.A * c + Z * b + d.off;
   Vec s(nr); Mat Pm(d.n, K1); Vec mi(d.n); double ll = 0;
   for (int i = 0; i < d.n; ++i) {

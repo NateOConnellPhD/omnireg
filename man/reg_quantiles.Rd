@@ -25,7 +25,7 @@ reg_quantiles(
 \item{...}{further arguments to reg()}
 }
 \description{
-Fits `reg(formula, data, family = quantile_reg(tau))` for each tau and returns the fits with a table of the
-coefficients and their confidence intervals; `plot()` of the result draws each coefficient against tau
+Fits \code{reg(formula, data, family = quantile_reg(tau))} for each tau and returns the fits with a table of the
+coefficients and their confidence intervals; \code{plot()} of the result draws each coefficient against tau
 (as quantreg's plot of summary.rqs) with the least-squares estimate for reference.
 }

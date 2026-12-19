@@ -52,8 +52,8 @@ reg_univariable(
 \item{...}{passed to reg() (family, weights, ...)}
 }
 \description{
-Fits `outcome ~ predictor` (plus `adjust` covariates and `random` terms) for each predictor in turn and
+Fits \code{outcome ~ predictor} (plus \code{adjust} covariates and \code{random} terms) for each predictor in turn and
 tabulates each predictor's coefficients (factor levels against their reference level, with an overall
 test for factors with several levels), sample size, estimate (odds / rate / hazard ratios for logit, log
-and Cox models), CI and p value; with `multivariable = TRUE`, the model with all predictors goes alongside.
+and Cox models), CI and p value; with \code{multivariable = TRUE}, the model with all predictors goes alongside.
 }

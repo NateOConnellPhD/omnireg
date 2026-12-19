@@ -49,9 +49,9 @@ adaptive_lasso(
 \item{gamma}{concavity parameter of MCP (default 3) or SCAD (default 3.7)}
 
 \item{groups}{group of each column of the design matrix (excluding the intercept): a vector, or
-`NULL` for one group per formula term}
+\code{NULL} for one group per formula term}
 
-\item{penalty}{for `group_lasso()`: `"lasso"`, `"mcp"` or `"scad"` of the group norm}
+\item{penalty}{for \code{group_lasso()}: \code{"lasso"}, \code{"mcp"} or \code{"scad"} of the group norm}
 
 \item{multiplier}{optional penalty multiplier of each group (default square root of its size)}
 
@@ -59,65 +59,108 @@ adaptive_lasso(
 
 \item{weights}{adaptive lasso: the penalty factors' base estimates (one per column)}
 
-\item{init}{adaptive lasso: initial estimate when `weights` is not given}
+\item{init}{adaptive lasso: initial estimate when \code{weights} is not given}
 
 \item{power}{adaptive lasso: exponent of the weights}
 }
 \value{
-a penalty specification (class `"reg_penalty"`)
+a penalty specification (class \code{"reg_penalty"})
 }
 \description{
-Penalty specifications for the `penalty` argument of [reg()] (and for [reg_penalized()]). The
+Penalty specifications for the \code{penalty} argument of \code{\link[=reg]{reg()}} (and for \code{\link[=reg_penalized]{reg_penalized()}}). The
 fit minimizes the (weighted) average negative log-likelihood of the model plus the penalty,
 along a path of penalty levels \eqn{\lambda}, by coordinate descent on standardized predictors
 (Friedman, Hastie and Tibshirani 2010), with strong-rule screening (Tibshirani et al. 2012).
-The penalty level is chosen as set by `tune` in [reg()] (see [reg_tune()]).
+The penalty level is chosen as set by \code{tune} in \code{\link[=reg]{reg()}} (see \code{\link[=reg_tune]{reg_tune()}}).
 }
 \details{
-* `lasso()`: \eqn{\lambda \sum_j f_j |\beta_j|}.
-* `elastic_net(alpha)`: \eqn{\lambda \sum_j f_j \{\alpha|\beta_j| + (1-\alpha)\beta_j^2/2\}}.
-* `ridge()`: the elastic net with `alpha = 0`.
-* `mcp(gamma)`, `scad(gamma)`: the minimax concave (Zhang 2010) and smoothly clipped absolute
-  deviation (Fan and Li 2001) penalties (Breheny and Huang 2011), with an optional ridge part
-  (`alpha < 1`). The objective is that of ncvreg: for squared error the response is not
-  standardized.
-* `group_lasso(groups)`: \eqn{\lambda \sum_g m_g \|\theta_g\|}, with \eqn{\theta_g} the
-  coefficients of the group's columns orthonormalized with respect to the observation weights
-  (Yuan and Lin 2006; Breheny and Huang 2015), so a group enters or leaves as a whole; `penalty`
-  `"mcp"` or `"scad"` gives the group MCP or SCAD of the group norm. By default each term of the
-  formula (a factor's dummy columns, a spline basis) is one group and \eqn{m_g} is the square
-  root of the group's size.
-* `sparse_group_lasso(groups, mix)`: \eqn{\lambda\{\tau\sum_j f_j|\beta_j| + (1-\tau)\sum_g m_g
-  \|\beta_g\|\}} with \eqn{\tau} = `mix` (Simon, Friedman, Hastie and Tibshirani 2013): sparse
-  groups that are themselves sparse.
-* `adaptive_lasso()`: the lasso with penalty factors \eqn{1/|\tilde\beta_j|^{power}} from an
-  initial estimate (Zou 2006): a ridge fit tuned by cross-validation (`init = "ridge"`), or the
-  unpenalized fit (`init = "unpenalized"`), or `weights` given directly.
+\itemize{
+\item \code{lasso()}: \eqn{\lambda \sum_j f_j |\beta_j|}.
+\item \code{elastic_net(alpha)}: \eqn{\lambda \sum_j f_j \{\alpha|\beta_j| + (1-\alpha)\beta_j^2/2\}}.
+\item \code{ridge()}: the elastic net with \code{alpha = 0}.
+\item \code{mcp(gamma)}, \code{scad(gamma)}: the minimax concave (Zhang 2010) and smoothly clipped absolute
+deviation (Fan and Li 2001) penalties (Breheny and Huang 2011), with an optional ridge part
+(\code{alpha < 1}). The objective is that of ncvreg: for squared error the response is not
+standardized.
+\item \code{group_lasso(groups)}: \eqn{\lambda \sum_g m_g \|\theta_g\|}, with \eqn{\theta_g} the
+coefficients of the group's columns orthonormalized with respect to the observation weights
+(Yuan and Lin 2006; Breheny and Huang 2015), so a group enters or leaves as a whole; \code{penalty}
+\code{"mcp"} or \code{"scad"} gives the group MCP or SCAD of the group norm. By default each term of the
+formula (a factor's dummy columns, a spline basis) is one group and \eqn{m_g} is the square
+root of the group's size.
+\item \code{sparse_group_lasso(groups, mix)}: \eqn{\lambda\{\tau\sum_j f_j|\beta_j| + (1-\tau)\sum_g m_g
+  \|\beta_g\|\}} with \eqn{\tau} = \code{mix} (Simon, Friedman, Hastie and Tibshirani 2013): sparse
+groups that are themselves sparse.
+\item \code{adaptive_lasso()}: the lasso with penalty factors \eqn{1/|\tilde\beta_j|^{power}} from an
+initial estimate (Zou 2006): a ridge fit tuned by cross-validation (\code{init = "ridge"}), or the
+unpenalized fit (\code{init = "unpenalized"}), or \code{weights} given directly.
+}
 
-Arguments shared by all penalties (passed through `...`): `penalty.factor` (relative penalty of
+Arguments shared by all penalties (passed through \code{...}): \code{penalty.factor} (relative penalty of
 each column, rescaled to sum to the number of columns as in glmnet; 0 leaves a column
-unpenalized, `Inf` excludes it), `exclude`, `lower.limits`, `upper.limits`, `standardize`
-(default `TRUE`; coefficients are reported on the original scale), `thresh` (convergence
-threshold, default `1e-7`), `maxit`, `dfmax`, `pmax`, `nlambda` (default 100),
-`lambda.min.ratio`, `lambda` (a penalty level, which fixes the fit, or a grid),
-`type.gaussian` (`"covariance"` or `"naive"` updates for squared error) and `relax` (report the
+unpenalized, \code{Inf} excludes it), \code{exclude}, \code{lower.limits}, \code{upper.limits}, \code{standardize}
+(default \code{TRUE}; coefficients are reported on the original scale), \code{thresh} (convergence
+threshold, default \code{1e-7}), \code{maxit}, \code{dfmax}, \code{pmax}, \code{nlambda} (default 100),
+\code{lambda.min.ratio}, \code{lambda} (a penalty level, which fixes the fit, or a grid),
+\code{type.gaussian} (\code{"covariance"} or \code{"naive"} updates for squared error) and \code{relax} (report the
 relaxed fit: the unpenalized refit on the selected support).
 }
+\section{Mixed models}{
+
+With random-effects terms in the formula (\code{(1 + t | g)}, nested and crossed terms, the covariance
+structures of \code{\link[=reg]{reg()}}), the lasso, ridge, elastic net, adaptive lasso, MCP and SCAD penalize the
+fixed effects of a linear mixed model (gaussian) or a generalized linear mixed model (binomial,
+poisson); the result has class \code{"reg_penmm"}. A linear mixed model minimizes exactly
+\deqn{-\ell(\beta, \theta, \sigma^2)/n + \lambda P(\beta),}
+the marginal likelihood penalized as in Schelldorfer, Buhlmann and van de Geer (2011). Two exact
+steps meet: coordinate descent in the fixed effects at given covariance parameters, run on the
+Gram matrix \eqn{X'V^{-1}X} assembled block by block over the connected components of
+observations and levels (so a sweep costs nothing in the number of observations), and a Newton
+iteration in the covariance parameters on their profile, which is continuously differentiable
+with gradient from the envelope theorem: on the pattern of active coefficients, signs and (MCP,
+SCAD) pieces the penalty is quadratic and the fixed effects and residual variance have closed
+forms. At the solution the Karush-Kuhn-Tucker conditions hold in the fixed effects and the
+covariance parameters are stationary. Generalized linear mixed models use penalized
+quasi-likelihood (Breslow and Clayton 1993), as glmmLasso (Groll and Tutz 2014) and rPQL (Hui,
+Muller and Welsh 2017): the working linear mixed model, with residual variance 1, is solved
+exactly at each update of the working response. The penalty level is chosen by BIC (the default
+for \code{tune = "auto"}), \code{"aic"}, or (linear mixed models) \code{"cv"}, which leaves out whole blocks and
+scores their marginal likelihood; information criteria use the exact (gaussian) or Laplace
+likelihood. The adaptive lasso takes its weights from the unpenalized mixed-model fit (ridge with
+a small penalty when there are at least as many columns as observations). Methods: \code{print},
+\code{coef} (any \code{lambda} of the path), \code{predict} (\code{re.form = NA} for the population level; levels
+not in the fit get zero random effects), \code{fitted}, \code{residuals}, \code{logLik}, \code{ranef}, \code{VarCorr},
+\code{plot} (the coefficient path).
+}
+
 \examples{
 set.seed(1)
 d <- data.frame(matrix(rnorm(200 * 10), 200))
 d$y <- d$X1 - 0.5 * d$X2 + rnorm(200)
 fit <- reg(y ~ ., d, penalty = lasso(), tune = reg_tune(nrep = 10, certify = FALSE))
 coef(fit)
+
+# the fixed effects of a linear mixed model
+d$g <- factor(rep(1:20, each = 10)); d$y <- d$y + rnorm(20)[d$g]
+fm <- reg(y ~ X1 + X2 + X3 + X4 + X5 + (1 | g), d, penalty = lasso())
+fm
+predict(fm, newdata = d[1:3, ])
 }
 \references{
 Friedman, J., Hastie, T. and Tibshirani, R. (2010). Regularization paths for
-  generalized linear models via coordinate descent. Journal of Statistical Software 33(1).
-  Tibshirani, R. et al. (2012). Strong rules for discarding predictors in lasso-type problems.
-  JRSS B 74, 245-266. Breheny, P. and Huang, J. (2011). Coordinate descent algorithms for
-  nonconvex penalized regression. Annals of Applied Statistics 5, 232-253. Breheny, P. and
-  Huang, J. (2015). Group descent algorithms for nonconvex penalized linear and logistic
-  regression models with grouped predictors. Statistics and Computing 25, 173-187. Simon, N.,
-  Friedman, J., Hastie, T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
-  Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101, 1418-1429.
+generalized linear models via coordinate descent. Journal of Statistical Software 33(1).
+Tibshirani, R. et al. (2012). Strong rules for discarding predictors in lasso-type problems.
+JRSS B 74, 245-266. Breheny, P. and Huang, J. (2011). Coordinate descent algorithms for
+nonconvex penalized regression. Annals of Applied Statistics 5, 232-253. Breheny, P. and
+Huang, J. (2015). Group descent algorithms for nonconvex penalized linear and logistic
+regression models with grouped predictors. Statistics and Computing 25, 173-187. Simon, N.,
+Friedman, J., Hastie, T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
+Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101, 1418-1429.
+Schelldorfer, J., Buhlmann, P. and van de Geer, S. (2011). Estimation for high-dimensional
+linear mixed-effects models using l1-penalization. Scandinavian Journal of Statistics 38,
+197-214. Groll, A. and Tutz, G. (2014). Variable selection for generalized linear mixed models
+by L1-penalized estimation. Statistics and Computing 24, 137-154. Hui, F. K. C., Muller, S. and
+Welsh, A. H. (2017). Joint selection in mixed models using regularized PQL. JASA 112,
+1323-1333. Breslow, N. E. and Clayton, D. G. (1993). Approximate inference in generalized
+linear mixed models. JASA 88, 9-25.
 }

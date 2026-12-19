@@ -226,16 +226,14 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
   SRS <- function(r) rs_cov_dense(rs, r, n)
   Rsp <- if (symm_lin) {
     o1 <- rs$ord + 1L; cst <- rs$cstart
-    ii0 <- jj0 <- integer(0); vi0 <- vj0 <- integer(0)
-    for (cc in seq_len(length(cst) - 1)) { rr <- o1[(cst[cc] + 1):cst[cc + 1]]; m <- length(rr)
-      ii0 <- c(ii0, rep(rr, m)); jj0 <- c(jj0, rep(rr, each = m)); vi0 <- c(vi0, rep(rs$vis[rr], m)); vj0 <- c(vj0, rep(rs$vis[rr], each = m)) }
+    blk_rows <- lapply(seq_len(length(cst) - 1), function(cc) o1[(cst[cc] + 1):cst[cc + 1]])
     function(th) { S <- matrix(0, Tn, Tn); S[vech_i] <- th[prs]; S[upper.tri(S)] <- t(S)[upper.tri(S)]
-      Matrix::sparseMatrix(i = ii0, j = jj0, x = S[cbind(vi0 + 1L, vj0 + 1L)], dims = c(n, n)) }
-  } else function(th) { r <- th[prs]; if (cs_lin) r[1] <- r[1] / th[ps2]; th[ps2] * SRS(r) }
+      bd_new(blk_rows, lapply(blk_rows, function(rr) { v <- rs$vis[rr] + 1L; S[v, v, drop = FALSE] }), n) }
+  } else function(th) { r <- th[prs]; if (cs_lin) r[1] <- r[1] / th[ps2]; bd_lin(SRS(r), th[ps2]) }
   # ---- V and its inverse
   C0 <- C_of(th0)
   ZCZ <- if (length(terms)) Reduce(`+`, lapply(seq_along(terms), function(j) { Zj <- Zs[[j]]; Zj %*% kronecker(diag(L[j]), C0[[j]]) %*% t(Zj) })) else 0
-  V <- as.matrix(ZCZ + Rsp(th0)); V <- (V + t(V)) / 2
+  V <- as.matrix(ZCZ + bd_dense(Rsp(th0))); V <- (V + t(V)) / 2
   Vi <- chol2inv(chol(V))
   Xt_ <- Vi %*% X; Phi <- solve(crossprod(X, Xt_)); P <- Vi - Xt_ %*% Phi %*% t(Xt_)
   PZ <- P %*% Z; G <- crossprod(Z, PZ)
@@ -244,17 +242,16 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
   thr <- function(dir) th0 + dir
   dpart <- function(thp, thm, h) {
     Cp <- C_of(thp); Cm <- C_of(thm)
-    D <- if (length(terms)) as.matrix(Matrix::bdiag(lapply(seq_along(terms), function(j) kronecker(diag(L[j]), (Cp[[j]] - Cm[[j]]) / h)))) else matrix(0, 0, 0)
-    R <- (Rsp(thp) - Rsp(thm)) / h
-    list(D = D, R = Matrix::Matrix(as.matrix(R), sparse = TRUE))
+    D <- if (length(terms)) dense_bdiag(lapply(seq_along(terms), function(j) kronecker(diag(L[j]), (Cp[[j]] - Cm[[j]]) / h))) else matrix(0, 0, 0)
+    list(D = D, R = bd_lin(Rsp(thp), 1 / h, Rsp(thm), -1 / h))
   }
   first <- lapply(seq_len(nf), function(f) { h <- hstep(sum(abs(A[, f] * th0)) / max(1, sum(A[, f])))
     dpart(th0 + h * A[, f], th0 - h * A[, f], 2 * h) })
-  applyV <- function(d, M) (if (ncol(Z)) Z %*% (d$D %*% crossprod(Z, M)) else 0) + as.matrix(d$R %*% M)
+  applyV <- function(d, M) (if (ncol(Z)) Z %*% (d$D %*% crossprod(Z, M)) else 0) + bd_mul(d$R, M)
   U <- lapply(first, function(d) applyV(d, Xt_))
   Pl <- lapply(seq_len(nf), function(f) -crossprod(Xt_, U[[f]]))
-  PR <- lapply(first, function(d) as.matrix(P %*% d$R))
-  ZPRPZ <- lapply(first, function(d) as.matrix(crossprod(PZ, d$R %*% PZ)))
+  PR <- lapply(first, function(d) t(bd_mul(d$R, t(P))))                  # P R (R symmetric)
+  ZPRPZ <- lapply(first, function(d) crossprod(PZ, bd_mul(d$R, PZ)))
   Inf_ <- matrix(0, nf, nf)
   for (a in seq_len(nf)) for (b in a:nf) {
     da <- first[[a]]; db <- first[[b]]
@@ -274,9 +271,9 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
     if (any(nonlin)) for (a in seq_len(nf)) for (b in a:nf) if (nlf_any <- any(nonlin[A[, a] != 0]) || any(nonlin[A[, b] != 0])) {
       ha <- hstep(sum(abs(A[, a] * th0))); hb <- hstep(sum(abs(A[, b] * th0)))
       vab <- function(sa, sb) { th <- th0 + sa * ha * A[, a] + sb * hb * A[, b]; Cx <- C_of(th)
-        list(D = if (length(terms)) as.matrix(Matrix::bdiag(lapply(seq_along(terms), function(j) kronecker(diag(L[j]), Cx[[j]])))) else matrix(0, 0, 0), R = Rsp(th)) }
+        list(D = if (length(terms)) dense_bdiag(lapply(seq_along(terms), function(j) kronecker(diag(L[j]), Cx[[j]]))) else matrix(0, 0, 0), R = Rsp(th)) }
       pp <- vab(1, 1); pmn <- vab(1, -1); mp <- vab(-1, 1); mm <- vab(-1, -1)
-      d2 <- list(D = (pp$D - pmn$D - mp$D + mm$D) / (4 * ha * hb), R = Matrix::Matrix(as.matrix((pp$R - pmn$R - mp$R + mm$R) / (4 * ha * hb)), sparse = TRUE))
+      cc4 <- 1 / (4 * ha * hb); d2 <- list(D = (pp$D - pmn$D - mp$D + mm$D) * cc4, R = bd_lin(pp$R, cc4, pmn$R, -cc4, mp$R, -cc4, mm$R, cc4))
       PV2 <- P %*% applyV(d2, diag(n))
       Inf_[a, b] <- Inf_[b, a] <- Inf_[a, b] + 0.5 * sum(diag(PV2)) - 0.5 * drop(crossprod(Py, applyV(d2, Py)))
     }
@@ -291,9 +288,9 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
     if (nlf[a] || nlf[b]) {
       ha <- hstep(sum(abs(A[, a] * th0))); hb <- hstep(sum(abs(A[, b] * th0)))
       vab <- function(sa, sb) { th <- th0 + sa * ha * A[, a] + sb * hb * A[, b]; Cx <- C_of(th)
-        list(D = if (length(terms)) as.matrix(Matrix::bdiag(lapply(seq_along(terms), function(j) kronecker(diag(L[j]), Cx[[j]])))) else matrix(0, 0, 0), R = Rsp(th)) }
+        list(D = if (length(terms)) dense_bdiag(lapply(seq_along(terms), function(j) kronecker(diag(L[j]), Cx[[j]]))) else matrix(0, 0, 0), R = Rsp(th)) }
       pp <- vab(1, 1); pmn <- vab(1, -1); mp <- vab(-1, 1); mm <- vab(-1, -1)
-      d2 <- list(D = (pp$D - pmn$D - mp$D + mm$D) / (4 * ha * hb), R = Matrix::Matrix(as.matrix((pp$R - pmn$R - mp$R + mm$R) / (4 * ha * hb)), sparse = TRUE))
+      cc4 <- 1 / (4 * ha * hb); d2 <- list(D = (pp$D - pmn$D - mp$D + mm$D) * cc4, R = bd_lin(pp$R, cc4, pmn$R, -cc4, mp$R, -cc4, mm$R, cc4))
       Rab <- crossprod(Xt_, applyV(d2, Xt_))
       term <- term - Rab / 4
     }
@@ -307,35 +304,31 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
   out
 }
 
-# dense residual covariance S R S (block-diagonal by the correlation clusters)
+# residual covariance S R S, block-diagonal by the correlation clusters (bd_* matrices)
 rs_cov_dense <- function(rs, r, n) {
-  if (is.null(rs)) return(Matrix::Diagonal(n))
+  if (is.null(rs)) return(bd_diag(rep(1, n)))
   s <- rs_sd(rs, r); if (is.null(s)) s <- rep(1, n)
-  if (rs$ncor == 0) return(Matrix::Diagonal(n, s^2))
+  if (rs$ncor == 0) return(bd_diag(s^2))
   if (rs_is_block(rs)) {
     a <- rs_block_args(rs, r); o1 <- rs$ord + 1L; cst <- rs$cstart
-    ii <- jj <- integer(0); vv <- numeric(0)
-    for (cc in seq_len(length(cst) - 1)) {
-      rr <- o1[(cst[cc] + 1):cst[cc + 1]]; m <- length(rr); v <- rs$vis[rr]
+    rows <- lapply(seq_len(length(cst) - 1), function(cc) o1[(cst[cc] + 1):cst[cc + 1]])
+    B <- lapply(rows, function(rr) { m <- length(rr); v <- rs$vis[rr]
       R <- switch(as.character(a$kind), `1` = a$Rfull[v + 1L, v + 1L, drop = FALSE],
                   `2` = { lag <- abs(outer(v, v, "-")); M <- matrix(0, m, m); ok <- lag < length(a$acf); M[ok] <- a$acf[lag[ok] + 1]; M },
                   `3` = { D <- as.matrix(stats::dist(a$coords[rr, , drop = FALSE])); rs_spcor(a$sptype, D, a$range, a$nugget) })
-      ii <- c(ii, rep(rr, m)); jj <- c(jj, rep(rr, each = m)); vv <- c(vv, as.vector(R * outer(s[rr], s[rr])))
-    }
-    return(Matrix::sparseMatrix(i = ii, j = jj, x = vv, dims = c(n, n)))
+      R * outer(s[rr], s[rr]) })
+    return(bd_new(rows, B, n))
   }
   rho <- r[1]; cl <- rs$cl
   pos <- rep(NA_real_, n); first <- which(is.na(rs$prev)); pos[first] <- 0
   nxt <- match(seq_len(n), rs$prev)
   cur <- first
   while (length(cur)) { nx <- nxt[cur]; ok <- !is.na(nx); cur <- nx[ok]; if (length(cur)) pos[cur] <- pos[rs$prev[cur]] + rs$dt[cur] }
-  ii <- integer(0); jj <- integer(0); vv <- numeric(0)
-  for (c in split(seq_len(n), cl)) {
-    m <- length(c)
+  rows <- unname(split(seq_len(n), cl))
+  B <- lapply(rows, function(c) { m <- length(c)
     R <- if (rs$type == "cs") { M <- matrix(rho, m, m); diag(M) <- 1; M } else rho^abs(outer(pos[c], pos[c], "-"))
-    ii <- c(ii, rep(c, m)); jj <- c(jj, rep(c, each = m)); vv <- c(vv, as.vector(R * outer(s[c], s[c])))
-  }
-  Matrix::sparseMatrix(i = ii, j = jj, x = vv, dims = c(n, n))
+    R * outer(s[c], s[c]) })
+  bd_new(rows, B, n)
 }
 
 # Kenward-Roger F test and denominator df for L beta = beta0 (Kenward and Roger 1997): the Wald statistic with the

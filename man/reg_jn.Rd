@@ -18,8 +18,8 @@ reg_jn(fit, pred, modx, alpha = 0.05, vcov = NULL, cluster = NULL)
 \item{vcov, cluster}{covariance options as summary()}
 }
 \description{
-For a model with an interaction of `pred` with a continuous `modx`, the slope of `pred` as a function of
-`modx`, its confidence band, and the values of `modx` where the slope's (1 - alpha) interval excludes zero
+For a model with an interaction of \code{pred} with a continuous \code{modx}, the slope of \code{pred} as a function of
+\code{modx}, its confidence band, and the values of \code{modx} where the slope's (1 - alpha) interval excludes zero
 (Johnson and Neyman 1936; Bauer and Curran 2005), on the link scale with the model's df rule.
-`plot()` draws the slope and band with the significance regions shaded.
+\code{plot()} draws the slope and band with the significance regions shaded.
 }

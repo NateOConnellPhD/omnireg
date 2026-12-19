@@ -42,13 +42,30 @@ km_rmst <- function(k, tau) {
 #' the right-hand side, with the Greenwood-type variance (Klein and Moeschberger; as survival's `rmean` and
 #' survRM2), and each group against the first: the difference in RMST and the ratios of RMST and of RMTL
 #' (CIs on the log scale for ratios). The default `tau` is the smallest of the groups' largest observed times.
-#' @param formula Surv(time, status) ~ group (or ~ 1)
-#' @param data data frame
+#'
+#' Given a fitted survival model instead of a formula, `reg_rmst(fit, newdata, tau)` gives the model's RMST for
+#' each covariate profile (row of `newdata`): for parametric models (`aft()`, `flexsurv_rp()`, `pw_exp()`,
+#' `psurv()`) the integral of the model's survival curve, by adaptive Gauss-Kronrod quadrature in log time, with
+#' delta-method SEs from the parameters' joint covariance; for Cox models the integral of the Breslow curve with
+#' influence-function SEs (coefficients and baseline hazard). For RMST standardized over the sample's covariates,
+#' see [reg_surv_ate()].
+#'
+#' With `cluster`, the variances come from the Kaplan-Meier RMST's influence function, -sum_k (dN_i(t_k) -
+#' Y_i(t_k) dLambda(t_k)) A(t_k) / Y(t_k) with A(t_k) the area under the curve from t_k to tau, summed within
+#' clusters (clustered or recurrent data, cluster-randomized trials); contrasts take each cluster's rows in both
+#' groups together. One sorted pass per group.
+#' @param formula Surv(time, status) ~ group (or ~ 1), or a fitted survival model
+#' @param data data frame (with a fitted model: the covariate profiles)
 #' @param tau truncation time
 #' @param level confidence level
+#' @param cluster cluster identifier: a column name or a vector (cluster-robust variances)
 #' @export
-reg_rmst <- function(formula, data, tau = NULL, level = 0.95) {
-  mf <- stats::model.frame(formula, data)
+reg_rmst <- function(formula, data, tau = NULL, level = 0.95, cluster = NULL) {
+  if (inherits(formula, "regfit")) return(rmst_profiles(formula, data, tau, level = level))
+  if (is.character(cluster) && length(cluster) == 1) cluster <- data[[cluster]]
+  if (!is.null(cluster)) { if (length(cluster) != nrow(data)) stop("cluster: one value per row of data"); data$.rmst_cl <- cluster
+    mf <- stats::model.frame(stats::update(formula, . ~ . + .rmst_cl), data); cl <- mf$.rmst_cl; mf$.rmst_cl <- NULL }
+  else mf <- stats::model.frame(formula, data)
   sv <- mf[[1]]; if (!inherits(sv, "Surv")) stop("the left-hand side must be a Surv() object")
   if (ncol(sv) == 3) { start <- sv[, 1]; stop <- sv[, 2]; status <- sv[, 3] } else { start <- rep(-Inf, nrow(sv)); stop <- sv[, 1]; status <- sv[, 2] }
   grp <- if (ncol(mf) > 1) interaction(mf[-1], drop = TRUE, sep = ", ") else factor(rep("all", nrow(mf)))
@@ -58,6 +75,11 @@ reg_rmst <- function(formula, data, tau = NULL, level = 0.95) {
   z <- stats::qnorm(1 - (1 - level) / 2)
   est <- t(vapply(lv, function(l) { i <- grp == l; km_rmst(km_fast(start[i], stop[i], status[i]), tau) }, numeric(2)))
   se <- sqrt(est[, "var"]); rm <- est[, "rmst"]
+  IFs <- NULL
+  if (!is.null(cluster)) {
+    IFs <- lapply(lv, function(l) { i <- which(grp == l); v <- numeric(length(grp)); v[i] <- km_rmst_if(start[i], stop[i], status[i], tau); v })
+    se <- vapply(IFs, function(v) sqrt(sum(rowsum(v, cl)^2)), 0)
+  }
   groups <- data.frame(group = lv, rmst = rm, se = se, conf.low = rm - z * se, conf.high = rm + z * se,
                        rmtl = tau - rm, rmtl.conf.low = tau - (rm + z * se), rmtl.conf.high = tau - (rm - z * se), row.names = NULL)
   cmp <- NULL
@@ -66,17 +88,36 @@ reg_rmst <- function(formula, data, tau = NULL, level = 0.95) {
     dif <- a$rmst - b$rmst; sd_ <- sqrt(a$se^2 + b$se^2)
     lr <- log(a$rmst / b$rmst); sr <- sqrt(a$se^2 / a$rmst^2 + b$se^2 / b$rmst^2)
     ll <- log(a$rmtl / b$rmtl); sl <- sqrt(a$se^2 / a$rmtl^2 + b$se^2 / b$rmtl^2)
+    if (!is.null(IFs)) { ia <- IFs[[match(l, lv)]]; ib <- IFs[[1]]; csd <- function(v) sqrt(sum(rowsum(v, cl)^2))
+      sd_ <- csd(ia - ib); sr <- csd(ia / a$rmst - ib / b$rmst); sl <- csd(-ia / a$rmtl + ib / b$rmtl) }
     data.frame(contrast = paste(l, "vs", lv[1]), measure = c("RMST difference", "RMST ratio", "RMTL ratio"),
                estimate = c(dif, exp(lr), exp(ll)), conf.low = c(dif - z * sd_, exp(lr - z * sr), exp(ll - z * sl)),
                conf.high = c(dif + z * sd_, exp(lr + z * sr), exp(ll + z * sl)),
                p.value = 2 * stats::pnorm(-abs(c(dif / sd_, lr / sr, ll / sl))))
   }))
-  structure(list(groups = groups, contrasts = cmp, tau = tau, level = level), class = "reg_rmst")
+  structure(list(groups = groups, contrasts = cmp, tau = tau, level = level, clustered = !is.null(cluster)), class = "reg_rmst")
+}
+
+# influence function of the Kaplan-Meier RMST to tau for each row (delayed entry allowed)
+km_rmst_if <- function(start, stop, status, tau) {
+  n <- length(stop); start[!is.finite(start)] <- -Inf
+  et <- sort(unique(stop[status == 1 & stop <= tau])); K <- length(et)
+  if (!K) return(numeric(n))
+  d <- tabulate(match(stop[status == 1 & stop <= tau], et), K)
+  so <- sort(stop); sa <- sort(start)
+  Y <- (n - findInterval(et, so, left.open = TRUE)) - (n - findInterval(et, sa, left.open = TRUE))   # entry < t <= exit
+  S <- cumprod(1 - d / Y)
+  A <- rev(cumsum(rev(S * diff(c(et, tau)))))                     # area under S from each event time to tau
+  C <- cumsum(A * d / Y^2)
+  Ct <- function(t) { k <- findInterval(t, et); ifelse(k == 0, 0, C[pmax(k, 1)]) }
+  ev <- status == 1 & stop <= tau; k <- match(stop, et)
+  - ifelse(ev, A[k] / Y[k], 0) + Ct(pmin(stop, tau)) - Ct(start)
 }
 
 #' @export
 print.reg_rmst <- function(x, digits = 4, ...) {
-  cat(sprintf("Restricted mean survival time up to tau = %s (Kaplan-Meier; %g%% CI)\n\n", signif(x$tau, digits), 100 * x$level))
+  cat(sprintf("Restricted mean survival time up to tau = %s (Kaplan-Meier; %g%% CI%s)\n\n", signif(x$tau, digits), 100 * x$level,
+              if (isTRUE(x$clustered)) ", cluster-robust SEs" else ""))
   g <- x$groups; num <- vapply(g, is.numeric, NA); g[num] <- lapply(g[num], signif, digits); print(g, row.names = FALSE)
   if (!is.null(x$contrasts)) { cat("\n"); cc <- x$contrasts; cc$p.value <- fmt_p(cc$p.value); num <- vapply(cc, is.numeric, NA)
     cc[num] <- lapply(cc[num], signif, digits); print(cc, row.names = FALSE) }
@@ -118,21 +159,32 @@ cox_if_base <- function(start, stop, status, strat, eta, X, efron) {
   out
 }
 
-#' Adjusted survival, risk and restricted mean survival time from a Cox model
+#' Adjusted survival, risk and restricted mean survival time from a survival model
 #'
 #' g-computation: the survival curve of the whole sample with `treatment` set to each level, averaged over the
-#' observed covariates, at `times`, and its integral up to `tau` (the adjusted RMST), with standard errors from
-#' the influence functions of the coefficients, the baseline hazard and the covariate distribution (as
-#' riskRegression's `ate()`; cluster-robust when the model has `cluster()`). Contrasts against the first level:
-#' risk differences and ratios, survival ratios, RMST differences and ratios.
-#' @param fit a Cox model from reg() without random effects
+#' observed covariates, at `times`, and its integral up to `tau` (the adjusted RMST). Contrasts against the first
+#' level: risk differences and ratios, RMST differences and ratios.
+#'
+#' - Cox models: standard errors from the influence functions of the coefficients, the baseline hazard and the
+#'   covariate distribution (as riskRegression's `ate()`; cluster-robust when the model has `cluster()`).
+#' - Parametric models (`aft()` with Weibull, exponential, lognormal or log-logistic errors, `flexsurv_rp()`,
+#'   `pw_exp()`, `psurv()`): the model's survival function averaged over the rows, the RMST by adaptive
+#'   Gauss-Kronrod quadrature in log time (nodes shared by all rows, refined until the 7- and 15-point rules agree
+#'   to 1e-12 tau), and standard errors from the delta method with the parameters' joint covariance plus the
+#'   variance of the covariate sample. One pass over the rows per arm in C++, with the gradient in every parameter
+#'   accumulated in the same pass. Survival at `times` also works for AFT models on the time scale (gaussian,
+#'   logistic errors).
+#' @param fit a survival model from reg() without random effects: Cox or parametric
 #' @param treatment the treatment variable (a factor or binary variable of the model, not a strata variable)
 #' @param times times for survival and risk
 #' @param tau truncation time for RMST (NULL: none)
 #' @param level confidence level
 #' @export
 reg_surv_ate <- function(fit, treatment, times = NULL, tau = NULL, level = 0.95) {
-  if (!identical(fit$type, "cox")) stop("reg_surv_ate(): Cox models")
+  if (is.null(times) && is.null(tau)) stop("give times and/or tau")
+  sp <- surv_param_spec(fit)
+  if (!is.null(sp)) return(surv_ate_param(fit, sp, treatment, times, tau, level))
+  if (!identical(fit$type, "cox")) stop("reg_surv_ate(): Cox models or parametric survival models (aft(), flexsurv_rp(), pw_exp(), psurv())")
   if (!isTRUE(fit$nore)) stop("reg_surv_ate(): Cox models without random effects")
   if (!is.null(fit$weights) && any(fit$weights != 1)) stop("reg_surv_ate(): unweighted Cox models")
   if (is.null(times) && is.null(tau)) stop("give times and/or tau")
@@ -187,12 +239,13 @@ reg_surv_ate <- function(fit, treatment, times = NULL, tau = NULL, level = 0.95)
                  std.error = c(se, exp(lr) * sl), conf.low = c(dif - z * se, exp(lr - z * sl)), conf.high = c(dif + z * se, exp(lr + z * sl)),
                  p.value = 2 * stats::pnorm(-abs(c(dif / se, lr / sl)))) }))
   }
-  structure(c(tabs, list(treatment = treatment, levels = lv, tau = tau, level = level)), class = "reg_surv_ate")
+  structure(c(tabs, list(treatment = treatment, levels = lv, tau = tau, level = level, model = "Cox model", se = "influence-function SEs")), class = "reg_surv_ate")
 }
 
 #' @export
 print.reg_surv_ate <- function(x, digits = 4, ...) {
-  cat(sprintf("Adjusted (g-computation) estimates from a Cox model for %s; influence-function SEs, %g%% CIs\n", x$treatment, 100 * x$level))
+  cat(sprintf("Adjusted (g-computation) estimates from a %s for %s; %s, %g%% CIs\n", if (is.null(x$model)) "Cox model" else x$model,
+              x$treatment, if (is.null(x$se)) "influence-function SEs" else x$se, 100 * x$level))
   show <- function(lab, d) if (!is.null(d)) { cat("\n", lab, ":\n", sep = ""); y <- d; if (!is.null(y$p.value)) y$p.value <- fmt_p(y$p.value)
     num <- vapply(y, is.numeric, NA); y[num] <- lapply(y[num], signif, digits); print(y, row.names = FALSE) }
   show("Survival and risk", x$risk); show("Contrasts", x$risk_contrasts)
@@ -366,4 +419,86 @@ plot.reg_td_accuracy <- function(x, ...) {
     ggplot2::geom_line(colour = "#1F3A5F") + ggplot2::geom_point(colour = "#1F3A5F") + ggplot2::facet_wrap(~ time) +
     ggplot2::coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
     ggplot2::labs(x = "Predicted risk", y = "Observed risk (Kaplan-Meier)", title = "Calibration at each time (deciles of predicted risk)") + reg_theme()
+}
+
+# group codes of one or more variables as a factor, without converting numbers to strings for every row: codes
+# from the sorted distinct values (factor levels kept as they are), crossed in lexicographic order
+fast_groups <- function(vars) {
+  cd <- lapply(vars, function(x) {
+    if (is.factor(x)) list(code = as.integer(x), lab = levels(x))
+    else { u <- sort(unique(x)); list(code = match(x, u), lab = as.character(u)) } })
+  mkf <- function(code, labs) structure(as.integer(code), levels = labs, class = "factor")    # factor() would coerce to character
+  if (length(cd) == 1) { co <- cd[[1]]$code; used <- sort(unique(co)); return(mkf(match(co, used), cd[[1]]$lab[used])) }
+  key <- 0; mult <- 1
+  for (j in rev(seq_along(cd))) { key <- key + (cd[[j]]$code - 1) * mult; mult <- mult * length(cd[[j]]$lab) }
+  uk <- sort(unique(key)); code <- match(key, uk)
+  labs <- vapply(uk, function(k) { parts <- character(length(cd)); rem <- k
+    for (j in rev(seq_along(cd))) { nl <- length(cd[[j]]$lab); parts[j] <- cd[[j]]$lab[rem %% nl + 1]; rem <- rem %/% nl }
+    paste(parts, collapse = ", ") }, "")
+  mkf(code, labs)
+}
+
+#' Log-rank and Fleming-Harrington tests
+#'
+#' Tests whether survival differs between the groups of the right-hand side: the log-rank test (Mantel 1966;
+#' `rho = 0, gamma = 0`), the Peto-Peto / Prentice test (`rho = 1`), and any Fleming-Harrington G(rho, gamma)
+#' test, whose weight at time t is S(t-)^rho (1 - S(t-))^gamma with S the pooled Kaplan-Meier estimate. The
+#' statistic is the weighted observed minus expected events per group, referred to a chi-square with K - 1
+#' degrees of freedom through the hypergeometric covariance (summed over strata for `strata()` terms). Delayed
+#' entry (`Surv(start, stop, status)`) and case weights are allowed; `trend = TRUE` tests a trend across ordered
+#' groups (scores 1, ..., K, or the group values when numeric) with one degree of freedom.
+#' @param formula `Surv(time, status) ~ group` (several variables are crossed), optionally `+ strata(s)`
+#' @param data data frame
+#' @param rho,gamma Fleming-Harrington weight exponents
+#' @param weights optional case weights
+#' @param trend test for trend across ordered groups
+#' @return an object of class `reg_logrank`: per group the number at risk at the start, observed and expected
+#'   (weighted) events; the chi-square statistic, df and p-value
+#' @export
+reg_logrank <- function(formula, data, rho = 0, gamma = 0, weights = NULL, trend = FALSE) {
+  if (!inherits(formula, "formula") || length(formula) != 3) stop("reg_logrank: formula must be Surv(...) ~ groups")
+  sp <- split_specials(formula, "strata")
+  data <- as.data.frame(data); rownames(data) <- NULL
+  if (length(sp$specials$strata)) {                 # rows with a missing stratum are dropped too
+    st0 <- interaction(eval_specials(sp$specials$strata, data, environment(formula)), drop = TRUE)
+    data <- data[!is.na(st0), , drop = FALSE]; rownames(data) <- NULL
+  }
+  mf <- stats::model.frame(sp$formula, data, na.action = stats::na.omit)
+  yr <- mf[[1]]; if (!inherits(yr, "Surv")) stop("reg_logrank: the response must be a Surv() object")
+  pp <- surv_parts(yr)
+  rhs <- attr(stats::terms(sp$formula), "term.labels")
+  na <- attr(mf, "na.action"); rows <- if (is.null(na)) seq_len(nrow(data)) else seq_len(nrow(data))[-as.integer(na)]
+  one <- function(lab) structure(rep(1L, nrow(mf)), levels = lab, class = "factor")
+  g <- if (length(rhs)) fast_groups(lapply(rhs, function(v) mf[[v]])) else one("all")
+  st <- if (length(sp$specials$strata)) fast_groups(eval_specials(sp$specials$strata, data[rows, , drop = FALSE], environment(formula))) else one("1")
+  w <- if (is.null(weights)) rep(1, nrow(mf)) else as.numeric(weights)[rows]
+  if (any(w < 0)) stop("reg_logrank: negative weights")
+  K <- nlevels(g)
+  if (K < 2) stop("reg_logrank: the right-hand side has fewer than two groups")
+  r <- logrank_cpp(pp$start, pp$stop, pp$status, as.integer(g) - 1L, as.integer(st) - 1L, w, K, rho, gamma)
+  U <- r$obs - r$exp; V <- r$var
+  if (trend) {
+    sc <- if (length(rhs) == 1 && is.numeric(mf[[rhs]])) as.numeric(levels(g)) else seq_len(K)
+    stat <- sum(sc * U)^2 / drop(crossprod(sc, V %*% sc)); df <- 1
+  } else {
+    e <- eigen((V + t(V)) / 2, symmetric = TRUE); keep <- e$values > max(e$values) * 1e-10
+    Vi <- e$vectors[, keep, drop = FALSE] %*% (t(e$vectors[, keep, drop = FALSE]) / e$values[keep])
+    stat <- drop(crossprod(U, Vi %*% U)); df <- sum(keep)
+  }
+  n0 <- as.numeric(tapply(w, g, sum))
+  out <- list(table = data.frame(group = levels(g), n = n0, observed = r$obs, expected = r$exp,
+                                 `(O-E)^2/E` = U^2 / r$exp, `(O-E)^2/V` = U^2 / diag(V), check.names = FALSE),
+              statistic = stat, df = df, p.value = stats::pchisq(stat, df, lower.tail = FALSE), rho = rho, gamma = gamma,
+              trend = trend, var = V, stratified = nlevels(st) > 1)
+  class(out) <- "reg_logrank"
+  out
+}
+
+#' @export
+print.reg_logrank <- function(x, digits = 4, ...) {
+  lab <- if (x$rho == 0 && x$gamma == 0) "Log-rank test" else if (x$rho == 1 && x$gamma == 0) "Peto-Peto test" else sprintf("Fleming-Harrington G(%g, %g) test", x$rho, x$gamma)
+  cat(lab, if (x$stratified) "(stratified)", if (x$trend) "for trend", "\n\n")
+  print(x$table, digits = digits, row.names = FALSE)
+  cat(sprintf("\nChisq = %.*g on %d degrees of freedom, p = %s\n", digits, x$statistic, x$df, format.pval(x$p.value, digits = digits)))
+  invisible(x)
 }

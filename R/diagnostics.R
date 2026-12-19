@@ -324,15 +324,31 @@ reg_loglik_draws <- function(fit) {
 
 #' Leave-one-out cross-validation and WAIC for Bayesian fits
 #'
-#' PSIS-LOO (Vehtari, Gelman and Gabry 2017) through the loo package, from the pointwise log-likelihood
-#' conditional on the random effects; `reg_waic()` the widely applicable information criterion.
+#' Pareto-smoothed importance-sampling LOO (PSIS-LOO; Vehtari, Gelman and Gabry 2017; Vehtari et al. 2024) from the
+#' pointwise log-likelihood conditional on the random effects, computed in C++ (one thread per block of
+#' observations): elpd_loo, p_loo and looic with their standard errors, and per observation the elpd, its Monte Carlo
+#' SE, the Pareto k diagnostic, the effective sample size and the relative efficiency of the draws.
+#' `reg_waic()` gives the widely applicable information criterion.
 #' @param fit a Bayesian fit
-#' @param ... passed to loo::loo
 #' @export
-reg_loo <- function(fit, ...) {
-  if (!requireNamespace("loo", quietly = TRUE)) stop("reg_loo() needs the loo package")
-  ll <- reg_loglik_draws(fit); ch <- rep(seq_len(fit$bayes$chains), each = nrow(ll) / fit$bayes$chains)
-  loo::loo(ll, r_eff = loo::relative_eff(exp(ll), chain_id = ch), ...)
+reg_loo <- function(fit) {
+  ll <- reg_loglik_draws(fit); S <- nrow(ll); n <- ncol(ll)
+  r <- psis_loo_cpp(ll, as.integer(fit$bayes$chains))
+  pl <- r$lpd - r$elpd_loo
+  est <- rbind(elpd_loo = c(sum(r$elpd_loo), sqrt(n * stats::var(r$elpd_loo))), p_loo = c(sum(pl), sqrt(n * stats::var(pl))),
+               looic = c(-2 * sum(r$elpd_loo), 2 * sqrt(n * stats::var(r$elpd_loo))))
+  colnames(est) <- c("Estimate", "SE")
+  pw <- cbind(elpd_loo = r$elpd_loo, mcse_elpd_loo = r$mcse_elpd_loo, p_loo = pl, looic = -2 * r$elpd_loo, influence_pareto_k = r$pareto_k)
+  structure(list(estimates = est, pointwise = pw, diagnostics = list(pareto_k = r$pareto_k, n_eff = r$n_eff, r_eff = r$r_eff),
+                 dims = c(S, n), k_threshold = min(1 - 1 / log10(S), 0.7)), class = "reg_loo")
+}
+#' @export
+print.reg_loo <- function(x, digits = 1, ...) {
+  cat(sprintf("Computed from %d by %d log-likelihood matrix (PSIS-LOO)\n\n", x$dims[1], x$dims[2]))
+  print(round(x$estimates, digits))
+  k <- x$diagnostics$pareto_k; th <- x$k_threshold
+  cat(sprintf("\nPareto k: %d of %d above %.2f (max %.2f)\n", sum(k > th), length(k), th, max(k)))
+  invisible(x)
 }
 #' @rdname reg_loo
 #' @export

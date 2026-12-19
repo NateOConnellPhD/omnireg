@@ -24,8 +24,8 @@ svy_design(
 \item{subset}{optional logical expression (evaluated in the data): a domain; the variance keeps every PSU}
 }
 \description{
-Passed to `reg(..., design = svy_design(...))`. Sampling units by stage (`ids = ~ psu` or `~ psu + ssu`, `~ 1`
-for none), strata (`~ stratum`, one per stage at most), sampling weights, and finite population corrections
-(population sizes or sampling fractions, one per stage). `nest = TRUE` relabels PSUs within strata.
-`lonely_psu` sets what a stratum with one PSU contributes (as options(survey.lonely.psu)).
+Passed to \code{reg(..., design = svy_design(...))}. Sampling units by stage (\code{ids = ~ psu} or \code{~ psu + ssu}, \code{~ 1}
+for none), strata (\code{~ stratum}, one per stage at most), sampling weights, and finite population corrections
+(population sizes or sampling fractions, one per stage). \code{nest = TRUE} relabels PSUs within strata.
+\code{lonely_psu} sets what a stratum with one PSU contributes (as options(survey.lonely.psu)).
 }

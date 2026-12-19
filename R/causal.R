@@ -84,7 +84,7 @@ print.reg_ipw <- function(x, ...) {
 #' @param data data frame
 #' @param estimand "ATE" or "ATT"
 #' @param family outcome family (gaussian, binomial, poisson)
-#' @param trim propensity scores are kept within [trim, 1 - trim]
+#' @param trim propensity scores are kept within \[trim, 1 - trim\]
 #' @param level confidence level
 #' @param B bootstrap samples (0: influence-function SEs only). With extreme weights or misspecified working models
 #'   the influence-function SE can understate the variability; the bootstrap (percentile CIs, in parallel under

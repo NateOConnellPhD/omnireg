@@ -2,12 +2,12 @@
 % Please edit documentation in R/survival.R
 \name{reg_survfit}
 \alias{reg_survfit}
-\title{Survival curves from a Cox model}
+\title{Survival curves from a survival model}
 \usage{
 reg_survfit(fit, newdata, times = NULL, level = 0.95, re.form = NA)
 }
 \arguments{
-\item{fit}{a Cox fit}
+\item{fit}{a Cox or parametric survival fit}
 
 \item{newdata}{covariate profiles (one curve per row); with strata, the strata variables too}
 
@@ -21,10 +21,12 @@ reg_survfit(fit, newdata, times = NULL, level = 0.95, re.form = NA)
 a data frame: curve, stratum, time, surv, cumhaz, std.err (of the cumulative hazard), lower, upper
 }
 \description{
-For flexible parametric (`flexsurv_rp()`) and piecewise exponential (`pw_exp()`) models the curves are the
-model's, with delta-method standard errors of the cumulative hazard, at `times` (default a grid over follow-up).
+For parametric models (\code{aft()}, \code{flexsurv_rp()}, \code{pw_exp()}, \code{psurv()}) the curves are the model's, with
+delta-method standard errors of the log cumulative hazard from the parameters' joint covariance (for AFT models,
+the coefficients and log sigma together), at \code{times} (default a grid over follow-up). For restricted mean
+survival times of the same profiles, see \code{\link[=reg_rmst]{reg_rmst()}} with a fitted model.
 For Cox models:
-Predicted survival curves S(t | x) = exp(-H0(t) exp(eta)) for each row of `newdata`, with the
+Predicted survival curves S(t | x) = exp(-H0(t) exp(eta)) for each row of \code{newdata}, with the
 baseline hazard estimated as in the fit (Breslow or Efron) and standard errors of the cumulative
 hazard that include the uncertainty of the coefficients (Tsiatis), as survfit.coxph. Confidence
 intervals are on the log-survival scale. Random effects enter for known levels when re.form is NULL.

@@ -13,5 +13,5 @@ reg_binned(fit, nbins = NULL)
 }
 \description{
 Average residual (response scale) within bins of the fitted values, with +/- 2 SE bounds (Gelman and
-Hill 2007), for binary and binomial models; `plot()` draws them.
+Hill 2007), for binary and binomial models; \code{plot()} draws them.
 }

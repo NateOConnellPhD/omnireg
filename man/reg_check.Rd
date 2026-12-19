@@ -19,6 +19,6 @@ reg_check(fit, nsim = 250, influence = FALSE, seed = 1)
 Gathers the diagnostics that fit the model into one page of panels: residuals against fitted values,
 normal QQ and scale-location plots (linear models), simulated quantile residuals (QQ and against the
 predictions) for every likelihood model, Cook's distances (per observation, or per cluster with
-`influence = TRUE` for mixed models), collinearity (GVIF) and, for Bayesian fits, the posterior
+\code{influence = TRUE} for mixed models), collinearity (GVIF) and, for Bayesian fits, the posterior
 predictive check. The tests on the simulated residuals are returned as the "tests" attribute.
 }

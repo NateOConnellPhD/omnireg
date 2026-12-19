@@ -4,20 +4,35 @@
 \alias{reg_rmst}
 \title{Restricted mean survival time}
 \usage{
-reg_rmst(formula, data, tau = NULL, level = 0.95)
+reg_rmst(formula, data, tau = NULL, level = 0.95, cluster = NULL)
 }
 \arguments{
-\item{formula}{Surv(time, status) ~ group (or ~ 1)}
+\item{formula}{Surv(time, status) ~ group (or ~ 1), or a fitted survival model}
 
-\item{data}{data frame}
+\item{data}{data frame (with a fitted model: the covariate profiles)}
 
 \item{tau}{truncation time}
 
 \item{level}{confidence level}
+
+\item{cluster}{cluster identifier: a column name or a vector (cluster-robust variances)}
 }
 \description{
-Kaplan-Meier restricted mean survival time (and restricted mean time lost) up to `tau` for each group of
-the right-hand side, with the Greenwood-type variance (Klein and Moeschberger; as survival's `rmean` and
+Kaplan-Meier restricted mean survival time (and restricted mean time lost) up to \code{tau} for each group of
+the right-hand side, with the Greenwood-type variance (Klein and Moeschberger; as survival's \code{rmean} and
 survRM2), and each group against the first: the difference in RMST and the ratios of RMST and of RMTL
-(CIs on the log scale for ratios). The default `tau` is the smallest of the groups' largest observed times.
+(CIs on the log scale for ratios). The default \code{tau} is the smallest of the groups' largest observed times.
+}
+\details{
+Given a fitted survival model instead of a formula, \code{reg_rmst(fit, newdata, tau)} gives the model's RMST for
+each covariate profile (row of \code{newdata}): for parametric models (\code{aft()}, \code{flexsurv_rp()}, \code{pw_exp()},
+\code{psurv()}) the integral of the model's survival curve, by adaptive Gauss-Kronrod quadrature in log time, with
+delta-method SEs from the parameters' joint covariance; for Cox models the integral of the Breslow curve with
+influence-function SEs (coefficients and baseline hazard). For RMST standardized over the sample's covariates,
+see \code{\link[=reg_surv_ate]{reg_surv_ate()}}.
+
+With \code{cluster}, the variances come from the Kaplan-Meier RMST's influence function, -sum_k (dN_i(t_k) -
+Y_i(t_k) dLambda(t_k)) A(t_k) / Y(t_k) with A(t_k) the area under the curve from t_k to tau, summed within
+clusters (clustered or recurrent data, cluster-randomized trials); contrasts take each cluster's rows in both
+groups together. One sorted pass per group.
 }

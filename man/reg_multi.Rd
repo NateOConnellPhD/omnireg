@@ -7,23 +7,23 @@
 reg_multi(formulas, data, random, residual = c("us", "diag"), REML = TRUE, ...)
 }
 \arguments{
-\item{formulas}{list of two-sided formulas, one per outcome (`y1 ~ x + time`, `y2 ~ x`)}
+\item{formulas}{list of two-sided formulas, one per outcome (\code{y1 ~ x + time}, \code{y2 ~ x})}
 
 \item{data}{data frame (wide: one column per outcome)}
 
-\item{random}{random-effects formula shared by the outcomes, e.g. `~ 1 | id` or `~ 1 + time | id`}
+\item{random}{random-effects formula shared by the outcomes, e.g. \code{~ 1 | id} or \code{~ 1 + time | id}}
 
 \item{residual}{"us" (correlated residuals across outcomes on a row) or "diag"}
 
 \item{REML}{REML (default) or ML}
 
-\item{...}{further arguments to `reg()`}
+\item{...}{further arguments to \code{reg()}}
 }
 \description{
-Fits several Gaussian outcomes jointly: outcome k has its own fixed effects (`formulas[[k]]`) and random effects
-(`random`, the same terms for every outcome), the random effects of all outcomes for a group are correlated, and the
-residuals of the outcomes on the same row have an unstructured covariance (`residual = "us"`) or independent
+Fits several Gaussian outcomes jointly: outcome k has its own fixed effects (\code{formulas[[k]]}) and random effects
+(\code{random}, the same terms for every outcome), the random effects of all outcomes for a group are correlated, and the
+residuals of the outcomes on the same row have an unstructured covariance (\code{residual = "us"}) or independent
 outcome-specific variances ("diag"). Rows where an outcome is missing still contribute their other outcomes. The
-stacked model is the one glmmTMB fits with `us(0 + outcome | id)` terms; the result carries the fit (`$fit`) and
+stacked model is the one glmmTMB fits with \code{us(0 + outcome | id)} terms; the result carries the fit (\verb{$fit}) and
 the covariance matrices across outcomes.
 }

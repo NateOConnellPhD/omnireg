@@ -3,7 +3,7 @@
 # random-effects terms). The C++ solver (src/gee.cpp) alternates Fisher scoring for beta with moment
 # estimators for the scale and the working-correlation parameters. The fit is a regfit of type "gee",
 # so summary(), anova(), effects(), predict(), plot() and reg_table() work on it; the covariance used
-# for inference is chosen with vcov = "robust" (default), "model", "MD", "KC", "FG", "CR1".
+# for inference is chosen with vcov = "robust" (default), "model", "MD", "KC", "FG", "MBN", "CR1".
 # ---------------------------------------------------------------------------------------------
 
 gee_family <- function(family) {
@@ -76,6 +76,7 @@ fit_gee <- function(formula, data, family, weights, offset, id, waves, corstr, M
   nm <- list(colnames(X), colnames(X))
   Vs <- list(model = res$V_model, robust = res$V_robust, MD = res$V_MD, KC = res$V_KC, FG = res$V_FG)
   Vs$CR1 <- Vs$robust * G / (G - 1)
+  Vs$MBN <- gee_mbn(Vs$model, Vs$robust, n, G)
   Vs <- lapply(Vs, function(V) { dimnames(V) <- nm; V })
   inv <- integer(n); inv[o] <- seq_len(n)
   eta <- res$eta[inv]; mu <- res$mu[inv]
@@ -118,12 +119,26 @@ fit_gee <- function(formula, data, family, weights, offset, id, waves, corstr, M
   out
 }
 
+# Morel, Bokossa and Neerchal (2003) small-sample covariance: c V_robust + delta phi Omega, with Omega the model-based
+# covariance, c = (N - 1) / (N - k) x m / (m - 1), phi = max(r, trace(Omega M) / k*) the design effect (M the
+# uncorrected meat, so Omega M = V_robust Omega^{-1}; k* = k when m >= k, else the rank of Omega M) and
+# delta = k / (m - k) when m > (d + 1) k, else 1 / d; r = 1 and d = 2 (the published defaults)
+gee_mbn <- function(Om, Vr, N, m, r = 1, d = 2) {
+  k <- ncol(Om); if (!k) return(Om)
+  OM <- tryCatch(Vr %*% solve(Om), error = function(e) Vr %*% pinv(Om))
+  ks <- if (m >= k) k else sum(svd(OM, 0, 0)$d > max(dim(OM)) * .Machine$double.eps * max(svd(OM, 0, 0)$d))
+  cc <- (N - 1) / (N - k) * m / (m - 1)
+  phi <- max(r, sum(diag(OM)) / ks)
+  delta <- if (m > (d + 1) * k) k / (m - k) else 1 / d
+  cc * Vr + delta * phi * Om
+}
+
 # covariance choice for GEE fits
 gee_vtype <- function(vcov) {
   if (is.null(vcov)) return("robust")
   v <- switch(tolower(vcov), robust = , sandwich = , cr0 = , hc0 = "robust", model = , naive = "model", md = , `mancl-derouen` = "MD",
-              kc = , `kauermann-carroll` = "KC", fg = , `fay-graubard` = "FG", cr1 = "CR1",
-              stop("GEE covariance: 'robust' (sandwich), 'model' (naive), 'MD', 'KC', 'FG' or 'CR1'"))
+              kc = , `kauermann-carroll` = "KC", fg = , `fay-graubard` = "FG", cr1 = "CR1", mbn = , `morel-bokossa-neerchal` = "MBN",
+              stop("GEE covariance: 'robust' (sandwich), 'model' (naive), 'MD', 'KC', 'FG', 'MBN' or 'CR1'"))
   v
 }
 

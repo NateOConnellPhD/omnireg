@@ -2,12 +2,12 @@
 % Please edit documentation in R/survtools.R
 \name{reg_surv_ate}
 \alias{reg_surv_ate}
-\title{Adjusted survival, risk and restricted mean survival time from a Cox model}
+\title{Adjusted survival, risk and restricted mean survival time from a survival model}
 \usage{
 reg_surv_ate(fit, treatment, times = NULL, tau = NULL, level = 0.95)
 }
 \arguments{
-\item{fit}{a Cox model from reg() without random effects}
+\item{fit}{a survival model from reg() without random effects: Cox or parametric}
 
 \item{treatment}{the treatment variable (a factor or binary variable of the model, not a strata variable)}
 
@@ -18,9 +18,20 @@ reg_surv_ate(fit, treatment, times = NULL, tau = NULL, level = 0.95)
 \item{level}{confidence level}
 }
 \description{
-g-computation: the survival curve of the whole sample with `treatment` set to each level, averaged over the
-observed covariates, at `times`, and its integral up to `tau` (the adjusted RMST), with standard errors from
-the influence functions of the coefficients, the baseline hazard and the covariate distribution (as
-riskRegression's `ate()`; cluster-robust when the model has `cluster()`). Contrasts against the first level:
-risk differences and ratios, survival ratios, RMST differences and ratios.
+g-computation: the survival curve of the whole sample with \code{treatment} set to each level, averaged over the
+observed covariates, at \code{times}, and its integral up to \code{tau} (the adjusted RMST). Contrasts against the first
+level: risk differences and ratios, RMST differences and ratios.
+}
+\details{
+\itemize{
+\item Cox models: standard errors from the influence functions of the coefficients, the baseline hazard and the
+covariate distribution (as riskRegression's \code{ate()}; cluster-robust when the model has \code{cluster()}).
+\item Parametric models (\code{aft()} with Weibull, exponential, lognormal or log-logistic errors, \code{flexsurv_rp()},
+\code{pw_exp()}, \code{psurv()}): the model's survival function averaged over the rows, the RMST by adaptive
+Gauss-Kronrod quadrature in log time (nodes shared by all rows, refined until the 7- and 15-point rules agree
+to 1e-12 tau), and standard errors from the delta method with the parameters' joint covariance plus the
+variance of the covariate sample. One pass over the rows per arm in C++, with the gradient in every parameter
+accumulated in the same pass. Survival at \code{times} also works for AFT models on the time scale (gaussian,
+logistic errors).
+}
 }

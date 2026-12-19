@@ -13,10 +13,10 @@ reg_plot_ordinal(fit, var, by = NULL, n = 100)
 
 \item{by}{optional factor for facets}
 
-\item{n}{grid size for numeric `var`}
+\item{n}{grid size for numeric \code{var}}
 }
 \description{
 For ordinal (cumulative, continuation-ratio, adjacent-category) and multinomial models: predicted category
-probabilities across a numeric `var` (stacked areas) or across the levels of a factor (stacked bars), with
-the other predictors at typical values; `by` adds facets.
+probabilities across a numeric \code{var} (stacked areas) or across the levels of a factor (stacked bars), with
+the other predictors at typical values; \code{by} adds facets.
 }

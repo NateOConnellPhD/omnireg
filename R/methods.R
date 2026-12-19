@@ -68,13 +68,17 @@ model_title <- function(x) {
   if (identical(x$type, "rglm")) return(sprintf("Robust generalized linear model (%s, %s link; Huber quasi-likelihood, c = %g)", fam$family, fam$link, x$robust$tuning))
   if (identical(x$type, "rlm")) return(if (x$robust$method == "MM") "Robust linear regression, MM-estimator (bisquare, 50% breakdown, 95% efficiency)"
                                         else sprintf("Robust linear regression, M-estimator (%s psi, MAD scale)", x$robust$psi))
-  if (identical(x$type, "rp")) return(sprintf("Flexible parametric survival model (Royston-Parmar, %s scale, %d internal knots)",
-                                              x$rp$scale, length(x$rp$knots) - 2L))
+  if (identical(x$type, "cure")) return(sprintf("%s cure model, %s latency (AFT)", if (x$cure$type == "mixture") "Mixture" else "Promotion-time (non-mixture)",
+                                               c(weibull = "Weibull", lognormal = "lognormal", loglogistic = "log-logistic", exponential = "exponential")[[x$cure$dist]]))
+  if (identical(x$type, "psurv")) return(sprintf("Parametric survival model (%s)", switch(x$psurv$dist, gengamma = "generalized gamma", genf = "generalized F", gompertz = "Gompertz")))
+  if (identical(x$type, "rp")) return(sprintf("Flexible parametric %s model (Royston-Parmar, %s scale, %d internal knots)",
+                                              if (isTRUE(x$rp$relative)) "relative survival (excess hazard)" else "survival", x$rp$scale, length(x$rp$knots) - 2L))
   if (identical(x$type, "ic_cox")) return(sprintf("Proportional hazards model for interval-censored data (NPMLE baseline on %d Turnbull intervals; %s SE)",
                                                   x$iccox$nint, if (identical(x$iccox$vcov_type, "boot")) sprintf("bootstrap, B = %d", x$iccox$B) else "information"))
   if (identical(x$type, "cox") && identical(x$family$family, "clogit"))
     return(sprintf("Conditional logistic regression (%s likelihood)%s", if (x$cox$ties == "exact") "exact conditional" else paste(x$cox$ties, "approximation to the conditional"),
                    if (x$nore) "" else " with random effects"))
+  if (identical(x$type, "cox") && !is.null(x$cox$frailty)) return(sprintf("Cox model with shared gamma frailty (%s ties; penalized partial likelihood, theta by the integrated likelihood)", x$cox$ties))
   if (identical(x$type, "cox")) return(sprintf("%s (%s ties)%s", if (x$nore) "Cox proportional hazards model" else "Mixed-effects Cox model",
                                                x$cox$ties, if (x$nore) "" else ", Laplace approximation of the partial likelihood"))
   if (!is.null(x$svy)) { y <- x; y$svy <- NULL; return(paste0(model_title(y), ", complex survey design")) }

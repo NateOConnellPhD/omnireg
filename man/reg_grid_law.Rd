@@ -14,9 +14,9 @@ reg_grid_law(
 )
 }
 \arguments{
-\item{object}{a `reg()` fit tuned by O'Connell's procedure}
+\item{object}{a \code{reg()} fit tuned by O'Connell's procedure}
 
-\item{R}{number of partitions in the rerun (default the number used), or `"single"` for the
+\item{R}{number of partitions in the rerun (default the number used), or \code{"single"} for the
 observed frequencies of the stored partitions taken one at a time}
 
 \item{newdata}{optional data at which to give the mean and standard deviation of predictions}
@@ -28,7 +28,7 @@ observed frequencies of the stored partitions taken one at a time}
 \item{nsim}{Monte Carlo draws for the selection probabilities}
 }
 \value{
-a list of class `"reg_grid_law"`
+a list of class \code{"reg_grid_law"}
 }
 \description{
 Equation (grid-law) of O'Connell, "The target and stability of cross-validated lasso". The

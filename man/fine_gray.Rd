@@ -12,10 +12,17 @@ fine_gray(cause, ties = c("efron", "breslow"))
 \item{ties}{"efron" (default) or "breslow" (cmprsk::crr's estimating equations)}
 }
 \description{
-`reg(Surv(time, cause) ~ x, data, family = fine_gray("relapse"))` fits the proportional
-subdistribution hazards model of Fine and Gray (1999) for one cause of failure, where `cause` is a
+\code{reg(Surv(time, cause) ~ x, data, family = fine_gray("relapse"))} fits the proportional
+subdistribution hazards model of Fine and Gray (1999) for one cause of failure, where \code{cause} is a
 factor whose first level means censored. Subjects who fail from a competing cause stay in the risk
-set with inverse-probability-of-censoring weights: the data are expanded with
-`survival::finegray()` and fitted as a weighted Cox model, so strata and random effects work as in
-`cox()`. Standard errors are robust by subject (models without random effects).
+set with inverse-probability-of-censoring weights: the data are expanded (Geskus 2011) and fitted as a
+weighted Cox model, so strata and random effects work as in \code{cox()}. Standard errors are robust by subject (models without random effects).
+}
+\details{
+Delayed entry: \code{Surv(entry, time, status)} (one row per subject). The weights then also carry the truncation
+distribution (Geskus 2011): r(t) / r(T) with r(t) = Y(t) / S(t-), the number under observation over the
+all-cause product-limit survival, which is n G(t-) without truncation; the null model's cumulative incidence is
+then the Aalen-Johansen estimate with delayed entry. The censoring and truncation distributions use the case
+weights. The expanded data have one row per subject plus, for each competing-cause subject, one row per run of
+event times with a common weight (built in C++).
 }

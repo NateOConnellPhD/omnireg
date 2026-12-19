@@ -16,7 +16,7 @@ reg_eta2(fit, type = "III", level = 0.95, ...)
 \item{...}{passed to anova() (ddf, vcov, cluster)}
 }
 \description{
-From the Wald F tests of `anova(fit, type)`: partial eta squared F df1 / (F df1 + df2); partial
+From the Wald F tests of \code{anova(fit, type)}: partial eta squared F df1 / (F df1 + df2); partial
 epsilon squared (F - 1) df1 / (F df1 + df2); partial omega squared (F - 1) df1 / (F df1 + N - df1) for
 linear models (the sums-of-squares definition) and (F - 1) df1 / (F df1 + df2 + 1) otherwise, as
 effectsize's F_to_omega2 for mixed models; Cohen's f^2 = eta^2 / (1 - eta^2). Confidence intervals by

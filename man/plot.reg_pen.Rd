@@ -17,7 +17,7 @@
 tidy.reg_pen(x, ...)
 }
 \arguments{
-\item{x}{a penalized `reg()` fit}
+\item{x}{a penalized \code{reg()} fit}
 
 \item{y}{not used}
 
@@ -25,7 +25,7 @@ tidy.reg_pen(x, ...)
 
 \item{max_curves}{largest number of single-partition curves drawn}
 
-\item{zoom}{restrict `"cv"` to penalties where the averaged curve is within 10% of its range of
+\item{zoom}{restrict \code{"cv"} to penalties where the averaged curve is within 10\% of its range of
 the minimum}
 
 \item{...}{not used}
@@ -35,15 +35,15 @@ a ggplot object
 }
 \description{
 \describe{
-  \item{`"path"`}{the coefficient paths against log(lambda), with the selected penalty.}
-  \item{`"cv"`}{the cross-validation curve. For O'Connell's procedure: single-partition curves
-    (grey), their average (black), the selected penalty \eqn{\hat\lambda} (dashed) and the
-    corrected penalty \eqn{a_K\hat\lambda} (solid), and competing minima (circles). For
-    cross-validation: the mean curve with one standard error, and the min and 1se penalties.}
-  \item{`"law"`}{O'Connell's procedure: the law of the selected penalty over reruns,
-    \eqn{P(\hat\lambda_R \le \lambda)}, from the grid law on the search set (steps) and the slope
-    law of Theorem 3(b) at the refined penalties (points).}
-  \item{`"stability"`}{O'Connell's procedure: for each coefficient whose status changes in the
-    search, the grid-law probability that two reruns disagree about it, against `eta`.}
+\item{\code{"path"}}{the coefficient paths against log(lambda), with the selected penalty.}
+\item{\code{"cv"}}{the cross-validation curve. For O'Connell's procedure: single-partition curves
+(grey), their average (black), the selected penalty \eqn{\hat\lambda} (dashed) and the
+corrected penalty \eqn{a_K\hat\lambda} (solid), and competing minima (circles). For
+cross-validation: the mean curve with one standard error, and the min and 1se penalties.}
+\item{\code{"law"}}{O'Connell's procedure: the law of the selected penalty over reruns,
+\eqn{P(\hat\lambda_R \le \lambda)}, from the grid law on the search set (steps) and the slope
+law of Theorem 3(b) at the refined penalties (points).}
+\item{\code{"stability"}}{O'Connell's procedure: for each coefficient whose status changes in the
+search, the grid-law probability that two reruns disagree about it, against \code{eta}.}
 }
 }

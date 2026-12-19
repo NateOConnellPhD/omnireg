@@ -40,7 +40,7 @@ smooth_grid <- function(fit, s1, n, n2, too.far) {
     g1 <- seq(r1[1], r1[2], length.out = n2); g2 <- seq(r2[1], r2[2], length.out = n2)
     g <- expand.grid(g1, g2); names(g) <- vars
     if (is.finite(too.far) && too.far > 0) {
-      far <- mgcv::exclude.too.far(g[[1]], g[[2]], d[[vars[1]]][rows], d[[vars[2]]][rows], dist = too.far)
+      far <- sl_exclude_too_far(g[[1]], g[[2]], d[[vars[1]]][rows], d[[vars[2]]][rows], dist = too.far)
       g <- g[!far, , drop = FALSE]
     }
   }

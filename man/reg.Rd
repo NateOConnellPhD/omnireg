@@ -41,7 +41,12 @@ reg(
   select = FALSE,
   discrete = FALSE,
   pql = FALSE,
-  design = NULL
+  design = NULL,
+  mediation = NULL,
+  nonlinear = NULL,
+  multi = NULL,
+  joint = NULL,
+  causal = NULL
 )
 }
 \arguments{
@@ -78,14 +83,15 @@ e.g. ~ 1 or ~ x; Poisson and nbinom2 families. Default ~0 (none)}
 default ~1 (constant)}
 
 \item{penalty}{"none", "firth" (Firth's bias-reduction penalty; binomial and Poisson models
-without random effects), or a penalty for penalized regression: [lasso()], [elastic_net()],
-[ridge()], [mcp()], [scad()], [group_lasso()], [sparse_group_lasso()], [adaptive_lasso()]
-(fixed effects only; gaussian, binomial, Poisson and other GLM families, multinomial, several
-gaussian responses (`cbind(y1, y2) ~ ...`) and Cox models). The penalty level is chosen as
-`tune` says. Penalized fits give no standard errors.}
+without random effects), or a penalty for penalized regression: \code{\link[=lasso]{lasso()}}, \code{\link[=elastic_net]{elastic_net()}},
+\code{\link[=ridge]{ridge()}}, \code{\link[=mcp]{mcp()}}, \code{\link[=scad]{scad()}}, \code{\link[=group_lasso]{group_lasso()}}, \code{\link[=sparse_group_lasso]{sparse_group_lasso()}}, \code{\link[=adaptive_lasso]{adaptive_lasso()}}
+(gaussian, binomial, Poisson and other GLM families, multinomial, several gaussian responses
+(\code{cbind(y1, y2) ~ ...}) and Cox models; with random-effects terms, the fixed effects of linear
+and generalized linear mixed models, see the "Mixed models" section of \link{reg_penalties}). The
+penalty level is chosen as \code{tune} says. Penalized fits give no standard errors.}
 
-\item{tune}{for penalized fits: how the penalty level is chosen, [reg_tune()] (default: O'Connell's
-procedure for the lasso and elastic net, cross-validation otherwise)}
+\item{tune}{for penalized fits: how the penalty level is chosen, \code{\link[=reg_tune]{reg_tune()}} (default: O'Connell's
+procedure for the lasso and elastic net, cross-validation otherwise; BIC for mixed models)}
 
 \item{nAGQ}{number of adaptive Gauss-Hermite points (1 = Laplace); > 1 needs a single scalar
 random-effects term}
@@ -125,10 +131,10 @@ likelihood model. The formula then has no random-effects terms.}
 
 \item{factorization}{sparse-matrix method: "auto", "sparse" or "block"}
 
-\item{map}{fix or tie parameters, as glmmTMB's map: a list with any of `beta` (fixed effects), `cov`
-(covariance parameters, in the order of `fit$map$names`), `zi`, `disp` (zero-inflation and dispersion
-coefficients) and `family` (family parameters). Each is a vector with one entry per parameter: NA fixes
-the parameter at its value in `start` (`start$beta`, `start$psi`, `start$extra`; the default start
+\item{map}{fix or tie parameters, as glmmTMB's map: a list with any of \code{beta} (fixed effects), \code{cov}
+(covariance parameters, in the order of \code{fit$map$names}), \code{zi}, \code{disp} (zero-inflation and dispersion
+coefficients) and \code{family} (family parameters). Each is a vector with one entry per parameter: NA fixes
+the parameter at its value in \code{start} (\code{start$beta}, \code{start$psi}, \code{start$extra}; the default start
 otherwise) and equal values tie parameters to one estimate.}
 
 \item{select}{smooth-term selection (as mgcv's \code{select = TRUE}): each smooth also gets a penalty
@@ -146,13 +152,29 @@ Much faster than the Laplace fit for large data; the estimates are PQL's, which 
 with large variance components. Every method then works on the fit as usual.}
 
 \item{design}{a complex survey design from svy_design(): design-weighted estimates with linearization standard errors}
+
+\item{mediation}{causal mediation: \code{\link[=reg_med]{reg_med()}} with the mediator models; \code{formula} is then the outcome model, each
+mediator model is fitted with the same data, weights and other arguments, and the result is that of
+\code{\link[=reg_mediate]{reg_mediate()}} on the fits}
+
+\item{nonlinear}{nonlinear mixed model: \code{\link[=reg_nlspec]{reg_nlspec()}}; \code{formula} is \verb{response ~ nonlinear expression} (fitted by
+\code{\link[=reg_nl]{reg_nl()}})}
+
+\item{multi}{several responses with shared random effects and correlated residuals: \code{\link[=reg_mvspec]{reg_mvspec()}}; \code{formula} is a
+list of formulas, one per response (fitted by \code{\link[=reg_multi]{reg_multi()}})}
+
+\item{joint}{joint longitudinal and survival model: \code{\link[=reg_jmspec]{reg_jmspec()}}; \code{formula} is the longitudinal mixed model,
+fitted first, then the joint model by \code{\link[=reg_joint]{reg_joint()}}}
+
+\item{causal}{average treatment effects by weighting: \code{\link[=reg_causalspec]{reg_causalspec()}}; \code{formula} is the outcome model
+\code{y ~ treatment} (IPW) or \code{y ~ covariates} (AIPW), fitted by \code{\link[=reg_ipw]{reg_ipw()}} or \code{\link[=reg_aipw]{reg_aipw()}}}
 }
 \description{
-`reg()` fits linear, generalized linear, ordinal, beta and zero-inflated models, with or
+\code{reg()} fits linear, generalized linear, ordinal, beta and zero-inflated models, with or
 without random effects, by (RE)ML or Laplace/adaptive Gauss-Hermite quadrature.
 }
 \details{
 Every argument that is given acts on the fit: an argument the chosen kind of model cannot use is an
-error rather than silently ignored. Arguments at their defaults, and `start`, `control` and
-`factorization`, are always accepted.
+error rather than silently ignored. Arguments at their defaults, and \code{start}, \code{control} and
+\code{factorization}, are always accepted.
 }

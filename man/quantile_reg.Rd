@@ -12,19 +12,19 @@ quantile_reg(tau = 0.5, nK = 9L)
 \item{nK}{Gauss-Hermite nodes per random-effect dimension (quantile mixed models with several random effects)}
 }
 \description{
-`reg(y ~ x, data, family = quantile_reg(0.5))` fits the conditional tau-quantile by minimizing the check
-loss, as quantreg's rq(). `summary(fit, vcov = )` chooses the standard errors: "nid" (default; Hendricks-
+\code{reg(y ~ x, data, family = quantile_reg(0.5))} fits the conditional tau-quantile by minimizing the check
+loss, as quantreg's rq(). \code{summary(fit, vcov = )} chooses the standard errors: "nid" (default; Hendricks-
 Koenker sandwich with a local sparsity estimate), "iid", "ker" (Powell kernel), "boot" (xy-pairs bootstrap)
-or, with a cluster, the cluster bootstrap. `reg_quantiles()` fits several quantiles and plots the
+or, with a cluster, the cluster bootstrap. \code{reg_quantiles()} fits several quantiles and plots the
 coefficients across them.
 }
 \details{
-With one random-effects term, `reg(y ~ x + (1 | g), data, family = quantile_reg(tau))` fits a linear quantile
+With one random-effects term, \code{reg(y ~ x + (1 | g), data, family = quantile_reg(tau))} fits a linear quantile
 mixed model (Geraci and Bottai 2014; lqmm): asymmetric Laplace errors at quantile tau and Gaussian random effects,
 so the coefficients are conditional tau-quantile effects given the random effects. One random effect per group
 (a random intercept, or a single random slope) has an exact marginal likelihood (no quadrature). With several
 random effects per group the random intercept is still integrated exactly given the others, which leaves a smooth
-integrand for an `nK`-point Gauss-Hermite rule in the remaining dimensions, centred and scaled at each group's
-posterior (lqmm applies a fixed rule to the non-smooth integrand in every dimension). `summary(fit, vcov = )`: "sandwich"
+integrand for an \code{nK}-point Gauss-Hermite rule in the remaining dimensions, centred and scaled at each group's
+posterior (lqmm applies a fixed rule to the non-smooth integrand in every dimension). \code{summary(fit, vcov = )}: "sandwich"
 (default; cluster-robust sandwich of the working likelihood), "model" or "boot" (cluster bootstrap).
 }

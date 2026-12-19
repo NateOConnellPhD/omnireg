@@ -20,10 +20,10 @@ reg_bayes(
 \arguments{
 \item{fit}{a likelihood fit of one of these types}
 
-\item{prior}{`reg_prior()`: `b` and `intercept` for the coefficients, `sd` for random-effect SDs, `cor` (lkj) for
-their correlations, `sigma` for the AL scale or the nonlinear model's residual SD}
+\item{prior}{\code{reg_prior()}: \code{b} and \code{intercept} for the coefficients, \code{sd} for random-effect SDs, \code{cor} (lkj) for
+their correlations, \code{sigma} for the AL scale or the nonlinear model's residual SD}
 
-\item{chains, iter, warmup, adapt_delta, max_treedepth, seed}{sampler settings (`iter` includes warmup)}
+\item{chains, iter, warmup, adapt_delta, max_treedepth, seed}{sampler settings (\code{iter} includes warmup)}
 
 \item{dense_max}{largest dimension for a dense metric}
 
@@ -33,6 +33,6 @@ their correlations, `sigma` for the AL scale or the nonlinear model's residual S
 Samples the posterior of a fitted Cox model (with random effects / frailties), multinomial or adjacent-category
 model (with random effects), quantile regression or quantile mixed model (asymmetric Laplace working likelihood;
 Yu and Moyeed 2001; its posterior SDs are not calibrated for the quantile, use the likelihood fit's sandwich or
-bootstrap for that), or nonlinear (mixed) model from `reg_nl()`. `reg(..., method = "bayes")` calls this for the
-first three. Random effects are sampled non-centred, with SD and LKJ correlation priors from `prior`.
+bootstrap for that), or nonlinear (mixed) model from \code{reg_nl()}. \code{reg(..., method = "bayes")} calls this for the
+first three. Random effects are sampled non-centred, with SD and LKJ correlation priors from \code{prior}.
 }

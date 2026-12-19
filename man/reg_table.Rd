@@ -56,7 +56,7 @@ reg_table(
 
 \item{title}{table caption}
 
-\item{format}{"html" (default), "latex", "markdown", "docx" (a Word file with native tables; needs `file`) or
+\item{format}{"html" (default), "latex", "markdown", "docx" (a Word file with native tables; needs \code{file}) or
 "data.frame"}
 
 \item{file}{path of the Word file for format = "docx" (see also reg_docx() for several tables and plots in one file)}

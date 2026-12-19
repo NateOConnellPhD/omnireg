@@ -49,10 +49,10 @@
 }
 \description{
 The specs formula says what to compare:
-  ~ A               marginal means of A and all pairwise differences
-  ~ A | B           means of A within each level of B and simple pairwise effects of A
-  ~ A * B           cell means, simple effects in both directions and interaction contrasts
-                    (differences of differences)
-  ~ x | A           slope of the numeric predictor x within each level of A, and pairwise
-                    differences between slopes
+~ A               marginal means of A and all pairwise differences
+~ A | B           means of A within each level of B and simple pairwise effects of A
+~ A * B           cell means, simple effects in both directions and interaction contrasts
+(differences of differences)
+~ x | A           slope of the numeric predictor x within each level of A, and pairwise
+differences between slopes
 }

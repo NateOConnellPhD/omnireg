@@ -30,9 +30,9 @@ reg_plot_calibration(
 \item{span}{loess span}
 }
 \description{
-`reg_roc()`: the ROC curve of the model's predicted probabilities (population level unless
-`re.form = NULL`), its AUC with the DeLong standard error and CI (as pROC), and `plot()`.
-`reg_plot_calibration()`: observed against predicted outcome: the mean observed outcome in equal-count
+\code{reg_roc()}: the ROC curve of the model's predicted probabilities (population level unless
+\code{re.form = NULL}), its AUC with the DeLong standard error and CI (as pROC), and \code{plot()}.
+\code{reg_plot_calibration()}: observed against predicted outcome: the mean observed outcome in equal-count
 bins of the prediction (with binomial or t CIs), a loess curve over all observations, and the identity line;
 the calibration intercept and slope (logistic recalibration for binary outcomes) in the subtitle.
 }

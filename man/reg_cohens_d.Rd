@@ -16,8 +16,8 @@ reg_cohens_d(fit, specs, sigma = c("total", "residual"), ...)
 \item{...}{passed to effects()}
 }
 \description{
-Cohen's d for the contrasts of `effects(fit, specs)`: each contrast and its CI divided by sigma. For
+Cohen's d for the contrasts of \code{effects(fit, specs)}: each contrast and its CI divided by sigma. For
 mixed models sigma is by default the total SD, the square root of the residual variance plus the
-random-intercept variances (Westfall, Kenny and Judd 2014); `sigma = "residual"` uses the residual SD
+random-intercept variances (Westfall, Kenny and Judd 2014); \code{sigma = "residual"} uses the residual SD
 only, or give a number. The SE treats sigma as known, as emmeans::eff_size(edf = Inf).
 }

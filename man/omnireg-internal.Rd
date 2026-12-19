@@ -19,7 +19,7 @@ These are for developers and benchmarking.
 engine_setup(X, y, codes, Xt, nlev, family, reml, mode, trials = NULL,
   offset = NULL, link = 0L, pweights = NULL, nx = 0L, Xz = NULL, Xd = NULL,
   nsp = 0L, hurdle = FALSE, pred = NULL, penalized = NULL, init = TRUE,
-  ycon = NULL)
+  ycon = NULL, entry = NULL)
 engine_dev(ptr, par)
 engine_grad(ptr, par)
 engine_mode(ptr)
@@ -42,6 +42,7 @@ engine_optimize(ptr, par0, lower, factr, pgtol, maxit, lmm_m)
 \item{nx}{number of extra family parameters}
 \item{Xz, Xd}{zero-inflation and log-dispersion design matrices}
 \item{ycon}{per-observation censoring codes for the survival families (0 exact, 1 right, 2 left, 3 interval)}
+\item{entry}{per-observation left-truncation times for the survival families (AFT), or NULL}
 \item{ptr}{engine handle}
 \item{par, par0}{parameter vector: theta (LMM), or theta, beta and extra parameters (GLMM)}
 \item{lower}{lower bounds}

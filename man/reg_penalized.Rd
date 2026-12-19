@@ -22,14 +22,14 @@ columns, or sparse matrix)}
 
 \item{y}{response: numeric; binary (factor, logical, 0/1) or two-column counts for binomial;
 counts for Poisson; a factor for multinomial; a numeric matrix for several gaussian responses;
-a `Surv` object for Cox models}
+a \code{Surv} object for Cox models}
 
 \item{family}{family object or name ("gaussian", "binomial", "poisson", "multinomial", "cox",
-or a glm family such as `Gamma("log")`)}
+or a glm family such as \code{Gamma("log")})}
 
-\item{penalty}{a penalty from [reg_penalties]}
+\item{penalty}{a penalty from \link{reg_penalties}}
 
-\item{tune}{a tuning specification from [reg_tune()]}
+\item{tune}{a tuning specification from \code{\link[=reg_tune]{reg_tune()}}}
 
 \item{weights}{observation weights}
 
@@ -40,10 +40,10 @@ or a glm family such as `Gamma("log")`)}
 \item{strata}{Cox models: stratum of each observation}
 }
 \value{
-an object of class `"reg_pen"`
+an object of class \code{"reg_pen"}
 }
 \description{
 The matrix interface of penalized fits: the same engine, penalties and tuning as
-`reg(..., penalty = )`, for a predictor matrix (dense or a sparse `dgCMatrix`, fitted without
+\code{reg(..., penalty = )}, for a predictor matrix (dense or a sparse \code{dgCMatrix}, fitted without
 densifying) and a response.
 }

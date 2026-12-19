@@ -72,7 +72,9 @@ assemble_fit <- function(obj, fr, mf, fam, X, y, trials, pw, ylev, cr, structs, 
         if (length(fr$free) && all(is.finite(V[fr$free, fr$free]))) {
           to_eng <- function(par) c(map$theta(par[seq_len(np)]), par[np + seq_len(nx)])
           Jb <- matrix(0, pf, length(fr$par))
+          mdv <- if (is.null(fr$Jb) && !nx && !isTRUE(obj$multi)) tryCatch(engine_mode_deriv(ptr, fr$epar, map$jac(fr$par[seq_len(np)])), error = function(e) NULL)
           if (!is.null(fr$Jb)) Jb <- fr$Jb           # PQL: from the working model
+          else if (!is.null(mdv)) Jb[, seq_len(np)] <- mdv[seq_len(pf), , drop = FALSE]   # implicit differentiation of the mode
           else for (j in fr$free) { h <- 1e-4 * max(1, abs(fr$par[j])); a <- b <- fr$par; a[j] <- a[j] + h; b[j] <- b[j] - h
             engine_dev(ptr, to_eng(a)); ba <- engine_results(ptr)$b[seq_len(pf)]
             engine_dev(ptr, to_eng(b)); bb <- engine_results(ptr)$b[seq_len(pf)]

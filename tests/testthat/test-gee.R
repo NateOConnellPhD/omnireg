@@ -47,3 +47,17 @@ test_that("GEE works with summary, anova, effects, predict and confint under eve
   expect_error(confint(f, method = "profile"), "likelihood")
   q <- reg_qic(f); expect_true(is.finite(q[1, "QIC"]))
 })
+
+test_that("the MBN covariance follows Morel, Bokossa and Neerchal (2003) and keeps full rank with few clusters", {
+  skip_if_not_installed("gee")
+  invisible(utils::capture.output(g <- gee::gee(resp ~ age * smoke, id = id, data = ohio, family = binomial, corstr = "exchangeable", tol = 1e-10, maxiter = 100)))
+  f <- reg(resp ~ age * smoke, ohio, family = binomial(), id = id, corstr = "exchangeable")
+  Vr <- g$robust.variance; Om <- g$naive.variance; k <- 4; m <- length(unique(ohio$id)); N <- nrow(ohio)
+  cc <- (N - 1) / (N - k) * m / (m - 1); phi <- max(1, sum(diag(Vr %*% solve(Om))) / k); del <- if (m > 3 * k) k / (m - k) else 1 / 2
+  expect_equal(unname(vcov(f, "MBN")), unname(cc * Vr + del * phi * Om), tolerance = 1e-8)
+  set.seed(1); d <- data.frame(id = rep(1:4, each = 10), x1 = rnorm(40), x2 = rnorm(40), x3 = rnorm(40), x4 = rnorm(40))
+  d$y <- d$x1 + rnorm(4)[d$id] + rnorm(40)
+  f2 <- reg(y ~ x1 + x2 + x3 + x4, d, id = id, corstr = "exchangeable")
+  expect_lt(qr(vcov(f2, "robust"))$rank, 5); expect_equal(qr(vcov(f2, "MBN"))$rank, 5)
+  expect_output(print(summary(f, vcov = "MBN")), "Morel-Bokossa-Neerchal")
+})

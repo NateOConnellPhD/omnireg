@@ -12,7 +12,7 @@ cumulative(link = "logit", nominal = NULL, scale = NULL)
 \item{nominal, scale}{one-sided formulas of the nominal (threshold) and scale effects}
 }
 \description{
-With `nominal = ~ x` the thresholds depend on x (partial proportional odds: alpha_j + x'gamma_j), and
-with `scale = ~ z` the latent scale is exp(z'zeta): P(Y <= j) = F((alpha_j + x'gamma_j - eta) / exp(z'zeta)),
+With \code{nominal = ~ x} the thresholds depend on x (partial proportional odds: alpha_j + x'gamma_j), and
+with \code{scale = ~ z} the latent scale is exp(z'zeta): P(Y <= j) = F((alpha_j + x'gamma_j - eta) / exp(z'zeta)),
 as ordinal::clm. Nominal and scale effects are for models without random effects.
 }

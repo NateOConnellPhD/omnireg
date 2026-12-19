@@ -10,7 +10,7 @@ multinomial(ref = NULL)
 \item{ref}{the reference (baseline) category; default the first level}
 }
 \description{
-`reg(y ~ x + (1 | g), data, family = multinomial())` for a factor response with K levels: K - 1 logits
+\code{reg(y ~ x + (1 | g), data, family = multinomial())} for a factor response with K levels: K - 1 logits
 against the first level, each with its own coefficients. A random-effects term gets K - 1 effects per
 level (one per logit) with an unstructured covariance by default, so the category effects of a
 cluster are correlated. Fits without random effects are multinomial logistic regression (nnet's

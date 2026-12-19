@@ -37,7 +37,7 @@ model); the partial effects are on that part's linear-predictor scale}
 }
 \value{
 a data frame: smooth, the smooth's variables, by (level of a factor by-variable),
-  estimate, std.error, conf.low, conf.high
+estimate, std.error, conf.low, conf.high
 }
 \description{
 Partial effect of each smooth (its contribution to the linear predictor, centred by the

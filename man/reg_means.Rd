@@ -13,7 +13,9 @@ reg_means(
   vcov = NULL,
   cluster = NULL,
   level = 0.95,
-  weights = c("equal", "proportional")
+  weights = c("equal", "proportional"),
+  bias_adjust = FALSE,
+  sigma = NULL
 )
 }
 \arguments{
@@ -30,6 +32,12 @@ reg_means(
 \item{level}{confidence level}
 
 \item{weights}{"equal" (average over the other factors' levels equally) or "proportional"}
+
+\item{bias_adjust}{with \code{type = "response"}: the second-order adjustment g^-1(eta) + sigma^2 / 2 (g^-1)''(eta)
+for averaging over a normal effect on the link scale (emmeans' \code{bias.adjust}), for population-averaged means of
+mixed models or of log-transformed responses}
+
+\item{sigma}{SD of that effect on the link scale (default: the random intercepts' total SD)}
 }
 \description{
 Model-based means for each combination of the named factors, averaged over the other factors in

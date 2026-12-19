@@ -34,6 +34,7 @@ reference:
       - reg_grid_law
       - reg_sampling_law
       - plot.reg_pen
+      - predict.reg_penmm
   - title: Survival
     contents:
       - cox
@@ -43,9 +44,28 @@ reference:
       - ic_cox
       - flexsurv_rp
       - pw_exp
+      - psurv
+      - rmst_reg
+      - pseudo_reg
+      - addhaz
+      - aalen_reg
+      - cure_reg
+      - meta_reg
+      - meta_mh
+      - reg_egger
+      - reg_leave1out
+      - reg_trimfill
+      - reg_mcf
+      - reg_transmat
+      - reg_msprep
+      - reg_expand_covs
+      - reg_msfit
+      - reg_probtrans
+      - reg_elos
       - reg_survfit
       - reg_zph
       - reg_rmst
+      - reg_logrank
       - reg_cif
       - reg_surv_ate
       - reg_td_accuracy
@@ -57,6 +77,9 @@ reference:
       - reg_aipw
       - reg_evalue
       - reg_mediate
+      - reg_med
+      - reg_medsens
+      - reg_specs
   - title: Inference and tests
     contents:
       - summary.regfit

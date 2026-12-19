@@ -25,18 +25,18 @@ ar1(x)
 ar1h(x)
 }
 \arguments{
-\item{x}{`visit | subject`}
+\item{x}{\code{visit | subject}}
 }
 \value{
 a residual-structure specification
 }
 \description{
-For the `correlation` argument of `reg()`: the residuals of each subject get a covariance over
+For the \code{correlation} argument of \code{reg()}: the residuals of each subject get a covariance over
 the levels of the visit factor, as the mmrm package and SAS PROC MIXED's REPEATED statement.
-`us()` is unstructured (a variance per visit and a correlation per pair of visits); `toep()`
-Toeplitz (a correlation per lag, common variance), `cs()` compound symmetry, `ar1()` first-order
-autoregressive over visit order; the `h` versions give each visit its own variance.
-Kenward-Roger df for `us()` treat the covariance elements as the parameters (SAS; mmrm's
+\code{us()} is unstructured (a variance per visit and a correlation per pair of visits); \code{toep()}
+Toeplitz (a correlation per lag, common variance), \code{cs()} compound symmetry, \code{ar1()} first-order
+autoregressive over visit order; the \code{h} versions give each visit its own variance.
+Kenward-Roger df for \code{us()} treat the covariance elements as the parameters (SAS; mmrm's
 "Kenward-Roger-Linear").
 }
 \examples{

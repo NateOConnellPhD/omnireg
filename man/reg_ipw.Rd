@@ -16,7 +16,7 @@ reg_ipw(
 \arguments{
 \item{outcome}{formula of the outcome model}
 
-\item{treatment}{formula of the propensity model, `treat ~ covariates`}
+\item{treatment}{formula of the propensity model, \code{treat ~ covariates}}
 
 \item{data}{data frame}
 
@@ -27,10 +27,10 @@ reg_ipw(
 \item{ps_link}{link of the propensity model ("logit"; "probit" and "cloglog" also accepted)}
 }
 \description{
-Fits a logistic propensity-score model for a binary `treatment`, forms the weights for the estimand (ATE, ATT,
-ATC, or overlap weights ATO), and fits the weighted outcome model (`outcome`, a marginal structural model such
-as `y ~ treat`; any family). Standard errors stack the propensity and outcome estimating equations
-(M-estimation), so they account for the estimated propensity score (as WeightIt's `glm_weightit()`). Weights
-summary: effective sample sizes and the largest weights. Use `reg_avg_comparisons()` on the result for risk
+Fits a logistic propensity-score model for a binary \code{treatment}, forms the weights for the estimand (ATE, ATT,
+ATC, or overlap weights ATO), and fits the weighted outcome model (\code{outcome}, a marginal structural model such
+as \code{y ~ treat}; any family). Standard errors stack the propensity and outcome estimating equations
+(M-estimation), so they account for the estimated propensity score (as WeightIt's \code{glm_weightit()}). Weights
+summary: effective sample sizes and the largest weights. Use \code{reg_avg_comparisons()} on the result for risk
 differences and ratios.
 }

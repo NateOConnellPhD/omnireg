@@ -29,7 +29,10 @@ fit_pql <- function(obj, ctrl, st, start, pd, start_only = FALSE) {
   engine_set_fixscale(lptr, 1)
   np <- map$npsi
   fn <- function(psi) engine_dev(lptr, smap$theta(psi))
-  gr <- function(psi) { g <- engine_grad(lptr, smap$theta(psi)); if (smap$identity) g else drop(crossprod(smap$jac(psi), g)) }
+  gmemo <- new.env(parent = emptyenv())
+  gr <- function(psi) { th <- smap$theta(psi); g <- engine_grad(lptr, th); gmemo$th <- th; gmemo$g <- g
+                        if (smap$identity) g else drop(crossprod(smap$jac(psi), g)) }
+  aif <- function(psi) ai_mapped(lptr, smap, psi, smap$theta(psi), gmemo)
   psi <- if (!is.null(start$psi)) start$psi else map$start
   beta <- st$beta
   eta <- if (!is.null(beta) && length(beta) == ncol(X0)) drop(X0 %*% beta) + off
@@ -52,12 +55,15 @@ fit_pql <- function(obj, ctrl, st, start, pd, start_only = FALSE) {
   repeat {
     it <- it + 1L
     wk <- work(eta)
-    engine_set_lmm_weights(lptr, wk$w, wk$z)
-    o <- if (!polished) {
-      r <- stats::optim(psi, fn, gr, method = "L-BFGS-B", lower = map$lower, upper = map$upper,
+    engine_set_lmm_weights(lptr, wk$w, wk$z); gmemo$th <- NULL
+    # the working model's variance parameters: Newton iterations with the average information from the previous
+    # PQL step's values (warm start; a few iterations each once the weights settle)
+    o <- if (identical(ctrl$optimizer, "lbfgsb")) {
+      if (!polished) { r <- stats::optim(psi, fn, gr, method = "L-BFGS-B", lower = map$lower, upper = map$upper,
                         control = list(factr = ctrl$factr, pgtol = ctrl$pgtol, maxit = ctrl$maxit, lmm = ctrl$m))
-      list(par = r$par, value = r$value, n_dev = r$counts[1], n_grad = r$counts[2])
-    } else opt_lbfgsb(fn, gr, psi, map$lower, map$upper, ctrl, sdp, lsd, psc)
+        list(par = r$par, value = r$value, n_dev = r$counts[1], n_grad = r$counts[2]) }
+      else opt_lbfgsb(fn, gr, psi, map$lower, map$upper, ctrl, sdp, lsd, psc)
+    } else opt_ai(fn, gr, aif, psi, map$lower, map$upper, ctrl, sdp, lsd, psc, np)
     nd <- nd + o$n_dev; ng <- ng + o$n_grad
     dpsi <- max(c(0, abs(o$par - psi)))
     psi <- o$par

@@ -18,9 +18,9 @@ reg_simres(fit, nsim = 250, seed = NULL, re.form = NA, integer = NULL)
 \item{integer}{treat the response as discrete; default from the simulations}
 }
 \description{
-Simulates `nsim` responses from the fitted model (new random effects by default, as DHARMa) and returns
+Simulates \code{nsim} responses from the fitted model (new random effects by default, as DHARMa) and returns
 each observation's quantile in its simulated distribution: uniform on (0, 1) under a correctly specified
 model, whatever the family. Discrete responses get the randomized probability integral transform.
-`reg_simtests()` tests uniformity, dispersion, zero-inflation and outliers; `plot()` draws the uniform QQ
+\code{reg_simtests()} tests uniformity, dispersion, zero-inflation and outliers; \code{plot()} draws the uniform QQ
 plot and the residuals against the predictions with quantile regression lines.
 }

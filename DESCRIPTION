@@ -11,7 +11,9 @@ Description: One package for likelihood-based regression with or without random
     random effects), Fine-Gray competing risks, accelerated failure time and Tobit models with
     right, left and interval censoring. Quantile regression, nonlinear mixed models
     (Lindstrom-Bates) and MMRM-style residual covariance structures with Kenward-Roger df.
-    Generalized additive models with mgcv smooths (s, te, ti, t2) as penalized random effects.
+    Generalized additive models with penalized smooths (s, te, ti, t2; thin plate, cubic, P-spline,
+    B-spline, cyclic, Gaussian process, Duchon, Markov random field and factor-smooth bases) as
+    penalized random effects.
     Structured random-effects covariances, nlme-style residual correlation and variance functions,
     zero-inflation and dispersion submodels, prior weights and offsets, Firth's penalty. Inference
     with Satterthwaite, Kenward-Roger, between-within or asymptotic df, cluster-robust covariance
@@ -42,11 +44,14 @@ License: GPL (>= 2)
 URL: https://github.com/NateOConnellPhD/omnireg, https://nateoconnellphd.github.io/omnireg/
 BugReports: https://github.com/NateOConnellPhD/omnireg/issues
 Encoding: UTF-8
-Imports: Rcpp, reformulas, nlme, stats, utils, splines, grid, grDevices, methods, parallel, mgcv, ggplot2, Matrix, survival, mvtnorm
+Imports: Rcpp, stats, utils, splines, grid, grDevices, methods, parallel, ggplot2
 LinkingTo: Rcpp, RcppEigen
-Suggests: coxme, cmprsk, kableExtra, htmltools, officer, xml2, generics, broom, broom.mixed, tibble, lme4, lmerTest, pbkrtest, emmeans,
+Suggests: mgcv, survival, nlme, Matrix, mvtnorm, coxme, cmprsk, kableExtra, htmltools, officer, xml2, generics, broom, broom.mixed, tibble, lme4, lmerTest, pbkrtest, emmeans,
     glmmTMB, ordinal, gamm4, brglm2, betareg, future, future.apply, geepack, gee, GLMMadaptive, logistf, MASS,
     mmrm, quantreg, DHARMa, car, rms, loo, AER, VGAM, nnet, marginaleffects, effectsize, mice, pROC, sandwich, gsl, WeightIt, cobalt,
-    mediation, flexsurv, icenReg, riskRegression, robustbase, survey, glmnet, ncvreg, grpreg, knitr, rmarkdown, testthat (>= 3.0.0)
+    mediation, flexsurv, icenReg, riskRegression, robustbase, survey, glmnet, ncvreg, grpreg, mstate, timereg, metafor, metadat, knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.0
+Roxygen: list(markdown = TRUE)

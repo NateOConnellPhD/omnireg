@@ -34,3 +34,21 @@ test_that("ordinal latent means match emmeans on clmm", {
   expect_equal(a$estimate, b$emmean, tolerance = 1e-4); expect_equal(a$std.error, b$SE, tolerance = 1e-3)
   p <- reg_means(o, ~ temp, type = "prob"); expect_equal(as.numeric(tapply(p$estimate, p$temp, sum)), c(1, 1), tolerance = 1e-10)
 })
+
+test_that("bias-adjusted back-transformed means: exact second-order adjustment, as emmeans", {
+  set.seed(1); d <- data.frame(g = factor(rep(c("a", "b", "c"), 40)), x = rnorm(120)); d$y <- rpois(120, exp(0.3 + 0.4 * (d$g == "b") + 0.2 * d$x))
+  for (lk in c("logit", "probit", "cloglog")) {
+    f <- reg(cbind(y, 10) ~ g + x, d, family = binomial(link = lk)); fam <- stats::binomial(link = lk)
+    rl <- reg_means(f, ~ g, type = "link"); rb <- reg_means(f, ~ g, type = "response", bias_adjust = TRUE, sigma = 0.6)
+    h <- 1e-4; e <- rl$estimate
+    d1 <- (fam$mu.eta(e + h) - fam$mu.eta(e - h)) / (2 * h)
+    expect_equal(rb$estimate, fam$linkinv(e) + 0.18 * d1, tolerance = 1e-7)
+  }
+  f <- reg(y ~ g + x, d, family = poisson()); rb <- reg_means(f, ~ g, type = "response", bias_adjust = TRUE, sigma = 0.5)
+  rl <- reg_means(f, ~ g, type = "link")
+  expect_equal(rb$estimate, exp(rl$estimate) * 1.125, tolerance = 1e-12); expect_equal(rb$std.error, exp(rl$estimate) * 1.125 * rl$std.error, tolerance = 1e-12)
+  skip_if_not_installed("emmeans")
+  m <- stats::glm(y ~ g + x, stats::poisson, d)
+  e <- summary(emmeans::emmeans(m, "g", type = "response", bias.adjust = TRUE, sigma = 0.5))
+  expect_equal(rb$estimate, e$rate, tolerance = 1e-7); expect_equal(rb$std.error, e$SE, tolerance = 1e-5)
+})

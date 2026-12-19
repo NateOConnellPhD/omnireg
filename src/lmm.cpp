@@ -336,16 +336,24 @@ template <class JT> inline JT family_ll(int fam, int lk, const JT& eta, const JT
       JT zl = (yl - mu) * isg;
       auto logS = [&](const JT& z) -> JT { return dist == 0 ? -jexp(z) : dist == 1 ? jlogPhi(-z) : jloginvlogit(-z); };
       auto logF = [&](const JT& z) -> JT { return dist == 0 ? jlog1mexp(-jexp(z)) : dist == 1 ? jlogPhi(z) : jloginvlogit(z); };
+      // left truncation: the per-observation cache holds the entry time; the likelihood is conditional on
+      // survival to it (minus log S at the entry time)
+      JT trunc = cst<JT>(0.0);
+      if (xcache) { const double e = *xcache; if (std::isfinite(e) && (!logt || e > 0)) trunc = logS(((logt ? std::log(e) : e) - mu) * isg); }
       if (cc == 0) {
         JT lf = dist == 0 ? zl - jexp(zl) : dist == 1 ? -0.5 * zl * zl - 0.5 * std::log(2 * M_PI) : jloginvlogit(zl) + jloginvlogit(-zl);
-        return lf - lsg - (logt ? yl : 0.0);
+        return lf - lsg - (logt ? yl : 0.0) - trunc;
       }
-      if (cc == 1) return logS(zl);
-      if (cc == 2) return logF(zl);
+      if (cc == 1) return logS(zl) - trunc;
+      if (cc == 2) {
+        // left-censored after entry: the event lies in (entry, y]
+        if (xcache && std::isfinite(*xcache) && (!logt || *xcache > 0)) { JT a = trunc, b = logS(zl); return a + jlog1mexp(b - a) - trunc; }
+        return logF(zl);
+      }
       const double yu = logt ? std::log(m) : m;
       JT zu = (yu - mu) * isg;
-      if (val(zl) > 0) { JT a = logS(zl), b = logS(zu); return a + jlog1mexp(b - a); }
-      JT a = logF(zu), b = logF(zl); return a + jlog1mexp(b - a);
+      if (val(zl) > 0) { JT a = logS(zl), b = logS(zu); return a + jlog1mexp(b - a) - trunc; }
+      JT a = logF(zu), b = logF(zl); return a + jlog1mexp(b - a) - trunc;
     }
     case 39: { double m0 = std::max(val(mu), 1e-300), t = m0 < 1 ? m0 : std::log(m0);   // Bell: theta e^theta = mu
       for (int it = 0; it < 100; ++it) { double st = (t + std::log(t) - std::log(m0)) / (1 + 1 / t); t -= st; if (t <= 0) t = 1e-12; if (std::fabs(st) < 1e-14 * (1 + t)) break; }
@@ -1406,15 +1414,38 @@ public:
   // every quadratic form is computed in random-effects space from the cross-products: w_i'H^{-1}w_j = v_i'Z'Z v_j -
   // c_i'M^{-1}c_j with c = Lambda'Z'Z v. The residual variance is profiled out by the Schur complement of its entry.
   // Returns the deviance-scale matrix (2 AI).
-  Mat lmmAI() {
-    Vec beta = betaLMM();
-    Vec uu = solveM(Mat(bW.col(p) - bW.leftCols(p) * beta));
-    Vec ZtE = ZtW.col(p) - ZtW.leftCols(p) * beta - ztzMul(lambdaMul(uu, false));
+  // Directions of the covariance parameters: v_i = E_i u + Lambda E_i'(.) for each theta_i, or, given a Jacobian J
+  // (ntheta x m) of a parameter map, the m combinations V J (the information in the mapped parameters, J'AJ, costs m
+  // columns instead of ntheta). E_i is the unit lower-triangular entry of term t's factor, so V is built by scatter.
+  Mat aiDirections(const Vec& uu, const Vec& ZtE, const Mat* J) {
     Mat Wv = Mat::Zero(q, ntheta), Ev = Mat::Zero(q, ntheta);
     for (int t = 0; t < nT; ++t) { int kt = k[t], c = thOff[t];
       for (int j0 = 0; j0 < kt; ++j0) for (int i0 = j0; i0 < kt; ++i0, ++c)
         for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt; Wv(r0 + i0, c) += uu[r0 + j0]; Ev(r0 + j0, c) += ZtE[r0 + i0]; } }
+    if (J) { Mat WJ = Wv * (*J); Mat EJ = Ev * (*J); WJ += lambdaMul(EJ, false); return WJ; }
     Wv += lambdaMul(Ev, false);
+    return Wv;
+  }
+  // Derivatives of the conditional modes in mapped covariance parameters (GLMMs, at the current mode): the mode
+  // solves Lambda'Z'd1 = u (penalized rows), so by implicit differentiation
+  //   du/dpsi_j = M^{-1} (D_j'Z'd1 - Lambda'Z'W Z D_j u),   db/dpsi_j = D_j u + Lambda du/dpsi_j,
+  // D_j = sum_i J_ij E_i. Returns db (q x m).
+  Mat modeDeriv(const Mat& J) {
+    Vec Ztr = Zt(Mat(d1)).col(0);
+    Mat Wv = Mat::Zero(q, ntheta), Ev = Mat::Zero(q, ntheta);
+    for (int t = 0; t < nT; ++t) { int kt = k[t], c = thOff[t];
+      for (int j0 = 0; j0 < kt; ++j0) for (int i0 = j0; i0 < kt; ++i0, ++c)
+        for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt; Wv(r0 + i0, c) += u[r0 + j0]; Ev(r0 + j0, c) += Ztr[r0 + i0]; } }
+    Mat Du = Wv * J, DZ = Ev * J;
+    Mat rhs = DZ - lambdaMul(ztzMul(Du), true);
+    Mat du = solveM(rhs);
+    return Du + lambdaMul(du, false);
+  }
+  Mat lmmAI(const Mat* J = nullptr) {
+    Vec beta = betaLMM();
+    Vec uu = solveM(Mat(bW.col(p) - bW.leftCols(p) * beta));
+    Vec ZtE = ZtW.col(p) - ZtW.leftCols(p) * beta - ztzMul(lambdaMul(uu, false));
+    Mat Wv = aiDirections(uu, ZtE, J);
     Mat A1 = ztzMul(Wv), C = lambdaMul(A1, true), Sm = solveM(C);
     Mat G = Wv.transpose() * A1; G.noalias() -= C.transpose() * Sm;
     if (p > 0) {
@@ -1442,27 +1473,23 @@ public:
   // H^{-1} = W - W Z Lambda M^{-1} Lambda'Z'W, so every block comes from Z'WZ, Z'WX and X'WX. Terms with a flat
   // prior (Laplace REML: the fixed effects carried as random effects) have no identity in M, which makes H^{-1}
   // the projection of the integrated model, and no covariance parameters (E_i is zero on them).
-  Mat glmmAI() {
-    const int np = ntheta + p;
+  Mat glmmAI(const Mat* J = nullptr) {
+    const int nth = J ? (int)J->cols() : ntheta;
+    const int np = nth + p;
     Vec Ztr = Zt(Mat(d1)).col(0);
-    Mat Wv = Mat::Zero(q, ntheta), Ev = Mat::Zero(q, ntheta);
-    for (int t = 0; t < nT; ++t) { int kt = k[t], c = thOff[t];
-      for (int j0 = 0; j0 < kt; ++j0) for (int i0 = j0; i0 < kt; ++i0, ++c)
-        for (int l = 0; l < L[t]; ++l) { int r0 = off[t] + l * kt; Wv(r0 + i0, c) += u[r0 + j0]; Ev(r0 + j0, c) += Ztr[r0 + i0]; } }
-    Wv += lambdaMul(Ev, false);
+    Mat Wv = aiDirections(u, Ztr, J);
     Mat XW(n, p); for (int j = 0; j < p; ++j) XW.col(j) = X.col(j).cwiseProduct(w);
     Mat ZWX = Zt(XW);                                    // Z'WX
-    Mat Bq(q, ntheta + p); Bq << Wv, Mat::Zero(q, p);
-    Mat A1 = ztzMul(Wv);                                 // Z'WZ v
-    Mat Call(q, ntheta + p); Call << lambdaMul(A1, true), lambdaMul(ZWX, true);
+        Mat A1 = ztzMul(Wv);                                 // Z'WZ v
+    Mat Call(q, nth + p); Call << lambdaMul(A1, true), lambdaMul(ZWX, true);
     Mat Sm = solveM(Call);
     Mat H(np, np);
-    Mat Ct = Call.leftCols(ntheta), Cx = Call.rightCols(p), St = Sm.leftCols(ntheta), Sx = Sm.rightCols(p);
-    H.topLeftCorner(ntheta, ntheta) = Wv.transpose() * A1 - Ct.transpose() * St;
+    Mat Ct = Call.leftCols(nth), Cx = Call.rightCols(p), St = Sm.leftCols(nth), Sx = Sm.rightCols(p);
+    H.topLeftCorner(nth, nth) = Wv.transpose() * A1 - Ct.transpose() * St;
     Mat XWX = X.transpose() * XW;
     H.bottomRightCorner(p, p) = 2.0 * (XWX - Cx.transpose() * Sx);
     Mat Xc = ZWX.transpose() * Wv - Cx.transpose() * St;  // X'H^{-1}w
-    H.bottomLeftCorner(p, ntheta) = Xc; H.topRightCorner(ntheta, p) = Xc.transpose();
+    H.bottomLeftCorner(p, nth) = Xc; H.topRightCorner(nth, p) = Xc.transpose();
     return (H + H.transpose()) / 2.0;
   }
   // Newton iterations on the profiled (RE)ML deviance (LMMs, theta) or the Laplace deviance (GLMMs, theta and beta)
@@ -2218,17 +2245,32 @@ public:
     double d = -2.0 * (s + llConst);
     return std::isfinite(d) ? d : INF;
   }
-  void noreGrad(const Vec& x, Vec& G, Vec& wv) {
-    Vec e; if (nx) setExtra(x.data() + p);
-    e = X * x.head(p) + offset;
+  // the log-likelihood at linear predictor e (extra parameters from x)
+  double noreDevE(const Vec& x, const Vec& e) {
+    if (nx) setExtra(x.data() + p);
     const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
-    Vec g1v(n); wv.resize(n);
+    std::vector<double> lv(n);
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(nth) schedule(static)
 #endif
-    for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; obs<2>(i, e[i], ll, g1, g2, g3); g1v[i] = g1; wv[i] = -g2; }
+    for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; obs<0>(i, e[i], ll, g1, g2, g3); lv[i] = ll; }
+    double s = 0; for (int i = 0; i < n; ++i) s += lv[i];
+    double d = -2.0 * (s + llConst);
+    return std::isfinite(d) ? d : INF;
+  }
+  // gradient at linear predictor e: fixed effects -2 X'l'(e), extra parameters from their per-row terms; wv = -l''(e)
+  void noreGradE(const Vec& x, const Vec& e, Vec& G, Vec& wv, bool fixedPart = true) {
+    if (nx) setExtra(x.data() + p);
+    const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
     G.resize(p + nx);
-    G.head(p) = -2.0 * (X.transpose() * g1v);
+    if (fixedPart) {
+      Vec g1v(n); wv.resize(n);
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+      for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; obs<2>(i, e[i], ll, g1, g2, g3); g1v[i] = g1; wv[i] = -g2; }
+      G.head(p) = -2.0 * (X.transpose() * g1v);
+    }
     if (nx) {
       std::vector<double> buf((size_t)n * nx, 0.0);
       if (family != 6) {
@@ -2241,26 +2283,46 @@ public:
       for (int i = 0; i < n; ++i) for (int j = 0; j < nx; ++j) { double v = buf[(size_t)i * nx + j]; if (v != 0.0) G[p + j] += v; }
     }
   }
-  void noreHess(const Vec& x, const Vec& wv, Mat& H) {
-    const int m = p + nx; H.setZero(m, m);
-    Mat WX = X.array().colwise() * wv.array();
-    H.topLeftCorner(p, p) = 2.0 * (X.transpose() * WX);
-    for (int j = 0; j < nx; ++j) {
-      const double h = 1e-5 * std::max(1.0, std::abs(x[p + j]));
-      Vec xp = x, xm = x, Gp, Gm, wt; xp[p + j] += h; xm[p + j] -= h;
-      noreGrad(xp, Gp, wt); noreGrad(xm, Gm, wt);
-      Vec col = (Gp - Gm) / (2.0 * h);
-      H.col(p + j) = col; H.row(p + j) = col.transpose();
-    }
-    if (nx) { Mat Bx = H.bottomRightCorner(nx, nx); H.bottomRightCorner(nx, nx) = 0.5 * (Bx + Bx.transpose()); }
+  void noreGrad(const Vec& x, Vec& G, Vec& wv) { Vec e = X * x.head(p) + offset; noreGradE(x, e, G, wv); }
+  // gradient and Hessian at e in one pass over X: the fixed-effect block is the exact observed information 2 X'WX
+  // (W = -l''(e), one weighted cross-product with the score X'l'(e) beside it); the rows of the extra parameters are
+  // central differences of their exact gradient (no pass over X: e does not depend on them)
+  void noreGradHessE(const Vec& x, const Vec& e, Vec& G, Mat& H) {
     if (nx) setExtra(x.data() + p);
+    const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
+    const int m = p + nx;
+    Vec g1v(n), wv(n);
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+    for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; obs<2>(i, e[i], ll, g1, g2, g3); g1v[i] = g1; wv[i] = -g2; }
+    Mat S, Gx;
+    omnila::wcross(X.data(), n, n, p, wv.data(), g1v.data(), n, 1, S, &Gx, nth);
+    G.resize(m); G.head(p) = -2.0 * Gx.col(0);
+    H.setZero(m, m); H.topLeftCorner(p, p) = 2.0 * S;
+    if (nx) {
+      Vec Gt, wt; noreGradE(x, e, Gt, wt, false); G.tail(nx) = Gt.tail(nx);
+      for (int j = 0; j < nx; ++j) {
+        const double h = 1e-5 * std::max(1.0, std::abs(x[p + j]));
+        Vec xp = x, xm = x, Gp, Gm; xp[p + j] += h; xm[p + j] -= h;
+        noreGradE(xp, e, Gp, wt); noreGradE(xm, e, Gm, wt);
+        Vec col = (Gp - Gm) / (2.0 * h);
+        H.col(p + j) = col; H.row(p + j) = col.transpose();
+      }
+      Mat Bx = H.bottomRightCorner(nx, nx); H.bottomRightCorner(nx, nx) = 0.5 * (Bx + Bx.transpose());
+      setExtra(x.data() + p);
+    }
   }
+  void noreHess(const Vec& x, const Vec& wv, Mat& H) { Vec G, e = X * x.head(p) + offset; (void)wv; noreGradHessE(x, e, G, H); }
+  // Newton iterations; the linear predictor is carried along (a trial step costs e + a X d, one pass over X per
+  // iteration for X d and one for the cross-products)
   Rcpp::List noreNewton(Vec x, int maxit, double tol) {
-    const int m = p + nx; Vec e, G, wv; Mat H;
-    double dev0 = noreDev(x, e); if (!std::isfinite(dev0)) return Rcpp::List::create(Rcpp::Named("converged") = false);
+    const int m = p + nx; Vec G; Mat H;
+    Vec e = X * x.head(p) + offset;
+    double dev0 = noreDevE(x, e); if (!std::isfinite(dev0)) return Rcpp::List::create(Rcpp::Named("converged") = false);
     bool conv = false, fresh = false; int it = 0; double dec = NAN;
     for (; it < maxit; ++it) {
-      noreGrad(x, G, wv); noreHess(x, wv, H); fresh = true;
+      noreGradHessE(x, e, G, H); fresh = true;
       if (!G.allFinite() || !H.allFinite()) break;
       // Newton direction; a ridge where the Hessian is not positive definite
       Vec dlt; double lam = 0, sc = std::max(1e-300, H.diagonal().cwiseAbs().maxCoeff());
@@ -2271,21 +2333,23 @@ public:
       }
       if (dlt.size() != m) break;
       dec = -G.dot(dlt);
+      Vec Xd = X * dlt.head(p);
       if (dec < tol * (1.0 + std::abs(dev0))) {
         // converged: one more full Newton step takes the estimates to rounding (quadratic convergence)
-        Vec xn = x + dlt; double dn = noreDev(xn, e);
-        if (std::isfinite(dn) && dn <= dev0 + 1e-10 * (1.0 + std::abs(dev0))) { x = xn; dev0 = dn; fresh = false; }
+        Vec xn = x + dlt, en = e + Xd; double dn = noreDevE(xn, en);
+        if (std::isfinite(dn) && dn <= dev0 + 1e-10 * (1.0 + std::abs(dev0))) { x = xn; e = en; dev0 = dn; fresh = false; }
         conv = true; break;
       }
-      double a = 1; bool acc = false; Vec xn;
+      double a = 1; bool acc = false; Vec xn, en;
       for (int ls = 0; ls < 40; ++ls, a *= 0.5) {
-        xn = x + a * dlt; double dn = noreDev(xn, e);
-        if (std::isfinite(dn) && dn <= dev0 - 1e-4 * a * dec) { x = xn; dev0 = dn; acc = true; fresh = false; break; }
+        xn = x + a * dlt; en = e + a * Xd; double dn = noreDevE(xn, en);
+        if (std::isfinite(dn) && dn <= dev0 - 1e-4 * a * dec) { x = xn; e = en; dev0 = dn; acc = true; fresh = false; break; }
       }
       if (!acc) { conv = dec < 1e-6 * (1.0 + std::abs(dev0)); break; }
     }
-    if (!fresh) { noreGrad(x, G, wv); noreHess(x, wv, H); }
-    dev0 = noreDev(x, e);
+    e = X * x.head(p) + offset;                       // the reported estimates' own linear predictor
+    if (!fresh) noreGradHessE(x, e, G, H);
+    dev0 = noreDevE(x, e);
     haveState = false;
     return Rcpp::List::create(Rcpp::Named("par") = x, Rcpp::Named("deviance") = dev0, Rcpp::Named("gradient") = G,
                               Rcpp::Named("H") = H, Rcpp::Named("iter") = it, Rcpp::Named("decrement") = dec,
@@ -2393,7 +2457,7 @@ SEXP engine_setup(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::V
               Rcpp::Nullable<Rcpp::NumericMatrix> Xz = R_NilValue, Rcpp::Nullable<Rcpp::NumericMatrix> Xd = R_NilValue,
               int nsp = 0, bool hurdle = false, Rcpp::Nullable<Rcpp::IntegerVector> pred = R_NilValue,
               Rcpp::Nullable<Rcpp::LogicalVector> penalized = R_NilValue, bool init = true,
-              Rcpp::Nullable<Rcpp::NumericVector> ycon = R_NilValue) {
+              Rcpp::Nullable<Rcpp::NumericVector> ycon = R_NilValue, Rcpp::Nullable<Rcpp::NumericVector> entry = R_NilValue) {
   for (int t = 0; t < codes.size(); ++t) { Rcpp::IntegerVector c = codes[t]; Rcpp::NumericMatrix xm = Xt[t];
     if (c.size() != X.rows() || xm.nrow() != X.rows()) Rcpp::stop("random-effects term %d: wrong number of rows", t + 1);
     for (int i = 0; i < c.size(); ++i) if (c[i] == NA_INTEGER || c[i] < 0 || c[i] >= nlev[t]) Rcpp::stop("random-effects term %d: invalid level code", t + 1); }
@@ -2410,6 +2474,10 @@ SEXP engine_setup(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::V
       for (int t = 0; t < m->nT; ++t) pr[t] = pv[t]; }
     m->pred = pr; }
   if (family == 35) m->xcache.assign(6 * X.rows(), NAN);
+  if (entry.isNotNull()) {                     // AFT left truncation: entry times in the per-observation cache
+    if (family < 42 || family > 47) Rcpp::stop("entry times are for aft() families");
+    Rcpp::NumericVector ev(entry); if (ev.size() != X.rows()) Rcpp::stop("entry: wrong length");
+    m->xcache.assign(ev.begin(), ev.end()); }
   m->zeta = Vec::Zero(X.rows()); m->ldisp = Vec::Zero(X.rows());
   m->setupMulti(m->pred);
   m->pen.assign(m->nT, 1); m->nUnpen = 0;
@@ -2477,6 +2545,21 @@ Eigen::MatrixXd engine_ai(SEXP ptr, Rcpp::NumericVector par) {   // at par (the 
   if (m->family == 0) { m->lmmDeviance(par.begin()); return m->lmmAI(); }
   if (m->multi || m->nx) Rcpp::stop("average information: not for this model");
   m->glmmDeviance(par.begin()); return m->glmmAI();
+}
+// [[Rcpp::export]]
+Eigen::MatrixXd engine_mode_deriv(SEXP ptr, Rcpp::NumericVector par, const Eigen::Map<Eigen::MatrixXd> J) {   // d b-hat / d psi (GLMM)
+  Rcpp::XPtr<MM> m(ptr); if (J.rows() != m->ntheta) Rcpp::stop("J must have ntheta rows");
+  if (m->family == 0 || m->multi || m->nx) Rcpp::stop("mode derivatives: not for this model");
+  m->glmmDeviance(par.begin()); if (!m->ok) Rcpp::stop("deviance not finite");
+  Mat Jm = J; return m->modeDeriv(Jm);
+}
+// [[Rcpp::export]]
+Eigen::MatrixXd engine_ai_map(SEXP ptr, Rcpp::NumericVector par, const Eigen::Map<Eigen::MatrixXd> J) {   // J'AJ for a parameter map
+  Rcpp::XPtr<MM> m(ptr); if (J.rows() != m->ntheta) Rcpp::stop("J must have ntheta rows");
+  Mat Jm = J;
+  if (m->family == 0) { m->lmmDeviance(par.begin()); return m->lmmAI(&Jm); }
+  if (m->multi || m->nx) Rcpp::stop("average information: not for this model");
+  m->glmmDeviance(par.begin()); return m->glmmAI(&Jm);
 }
 
 // ---------------- primitives for inference (state: last deviance evaluation) ----------------

@@ -110,7 +110,7 @@ fit_categorical <- function(formula, data, family, weights, offset, cov, control
   c0 <- rep(0, P)
   st <- new.env(parent = emptyenv()); st$coef <- if (!is.null(start$beta)) rep_len(start$beta, P) else c0; st$u <- rep(0, q)
   Ts_of <- function(psi) lapply(seq_along(structs), function(t) structs[[t]]$Tfun(psi[map$poff[t] + seq_len(structs[[t]]$npar)]))
-  empty <- Matrix::sparseMatrix(i = integer(0), j = integer(0), x = numeric(0), dims = c(0L, 0L))
+  empty <- sp_empty()
   mode_at <- function(psi) {
     L <- if (nore) empty else lambda_sparse(Ts_of(psi), nlev, offs)
     m <- mnl_mode(ptr, st$coef, st$u, L, ctrl$maxit, ctrl$inner_tol)
@@ -126,7 +126,7 @@ fit_categorical <- function(formula, data, family, weights, offset, cov, control
     lo <- map$lower; up <- pmin(map$upper, ifelse(map$sdpar, 20, map$upper)); p0 <- pmin(pmax(map$start, lo), up)
     m0 <- mode_at(p0)
     dLam <- function(ps) lapply(seq_along(ps), function(j) { h <- 1e-6 * max(1, abs(ps[j])); a <- b <- ps; a[j] <- a[j] + h; b[j] <- b[j] - h
-      (lambda_sparse(Ts_of(a), nlev, offs) - lambda_sparse(Ts_of(b), nlev, offs)) / (2 * h) })
+      sp_diff(lambda_sparse(Ts_of(a), nlev, offs), lambda_sparse(Ts_of(b), nlev, offs), 2 * h) })
     # one grouping factor for every term: H is block-diagonal by group
     blk <- NULL
     if (length(unique(vapply(re, `[[`, "", "group"))) == 1 && all(vapply(re, function(r) identical(r$codes, re[[1]]$codes), NA)))

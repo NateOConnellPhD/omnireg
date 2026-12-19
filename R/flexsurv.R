@@ -36,12 +36,26 @@ rp_scale <- list(
 #' @param k number of internal knots
 #' @param scale "hazard", "odds" or "normal"
 #' @param knots optional knots on the log-time scale (boundary knots included)
+#' @param bhazard relative survival: the expected (population) hazard at each row's exit time, as a one-sided
+#'   formula or column name (from a life table matched on age, sex and calendar year); the spline then models the
+#'   excess hazard, h(t) = h*(t) + lambda(t | x), and each event contributes log(h* + lambda) + log S of the excess
+#'   model (Nelson, Lambert et al. 2007; as flexsurv's and rstpm2's `bhazard`)
 #' @export
-flexsurv_rp <- function(k = 1, scale = c("hazard", "odds", "normal"), knots = NULL)
-  structure(list(family = "rp", link = "log", k = k, scale = match.arg(scale), knots = knots), class = "family")
+flexsurv_rp <- function(k = 1, scale = c("hazard", "odds", "normal"), knots = NULL, bhazard = NULL)
+  structure(list(family = "rp", link = "log", k = k, scale = match.arg(scale), knots = knots, bhazard = bhazard), class = "family")
+
+# expected (background) hazard at each row's exit time for relative survival: a one-sided formula or column name
+eval_bhazard <- function(bh, mf, env) {
+  if (is.null(bh)) return(NULL)
+  d <- mf$data_orig[mf$rows, , drop = FALSE]
+  v <- if (inherits(bh, "formula")) eval(bh[[length(bh)]], d, environment(bh)) else if (is.character(bh)) d[[bh]] else stop("bhazard: a one-sided formula or a column name")
+  v <- as.numeric(v); if (length(v) != mf$n || anyNA(v) || any(v < 0)) stop("bhazard: one non-negative expected hazard per row")
+  v
+}
 
 fit_rp <- function(formula, data, family, weights, offset, contrasts, control, cl, env) {
-  mf <- build_frame(formula, data, family_info(stats::gaussian()), weights = weights, offset = offset, contrasts = contrasts, env = environment(formula))
+  mf <- build_frame(formula, data, family_info(stats::gaussian()), weights = weights, offset = offset, contrasts = contrasts, env = environment(formula),
+                    extra_vars = if (inherits(family$bhazard, "formula")) all.vars(family$bhazard) else if (is.character(family$bhazard)) family$bhazard else character(0))
   if (length(mf$re)) stop("flexsurv_rp(): random effects are not available")
   sv <- surv_parts(mf$yr); n <- mf$n
   t <- sv$stop; d <- sv$status; t0 <- if (is.null(sv$start) || all(!is.finite(sv$start)) ) NULL else sv$start
@@ -56,16 +70,24 @@ fit_rp <- function(formula, data, family, weights, offset, contrasts, control, c
   B0 <- if (!is.null(t0)) { z <- t0 > 0; bb <- matrix(0, n, ng); bb[z, ] <- rp_basis(log(t0[z]), kn); list(B = bb, z = z) } else NULL
   sc <- rp_scale[[family$scale]]
   ev <- d == 1
+  bh <- eval_bhazard(family$bhazard, mf, env)
   ll <- function(par, grad = FALSE) {
     g <- par[seq_len(ng)]; b <- par[ng + seq_len(p)]
     eta <- drop(X %*% b) + off; u <- drop(B %*% g) + eta; sp <- drop(dB %*% g)
     if (any(sp[ev] <= 0)) return(if (grad) rep(NA, length(par)) else -Inf)
-    lS <- sc$logS(u); val <- sum(w[!ev] * lS[!ev]) + sum(w[ev] * (sc$logdens(u[ev]) + log(sp[ev]) - lt[ev]))
+    lS <- sc$logS(u)
+    if (is.null(bh)) { val <- sum(w[!ev] * lS[!ev]) + sum(w[ev] * (sc$logdens(u[ev]) + log(sp[ev]) - lt[ev])); pe <- 1 }
+    else {
+      # relative survival: events contribute log(h* + lambda) + log S of the excess model
+      llam <- sc$logdens(u[ev]) + log(sp[ev]) - lt[ev] - lS[ev]; lam <- exp(llam)
+      val <- sum(w * lS) + sum(w[ev] * log(bh[ev] + lam)); pe <- lam / (bh[ev] + lam)
+    }
     u0 <- NULL
     if (!is.null(B0)) { u0 <- drop(B0$B %*% g) + eta; val <- val - sum((w * sc$logS(u0))[B0$z]) }
     if (!grad) return(val)
-    du <- numeric(n); du[!ev] <- sc$dlogS(u[!ev]); du[ev] <- sc$dlogdens(u[ev])
-    gg <- drop(crossprod(B, w * du)) + drop(crossprod(dB[ev, , drop = FALSE], w[ev] / sp[ev]))
+    du <- numeric(n); du[!ev] <- sc$dlogS(u[!ev])
+    du[ev] <- if (is.null(bh)) sc$dlogdens(u[ev]) else pe * (sc$dlogdens(u[ev]) - sc$dlogS(u[ev])) + sc$dlogS(u[ev])
+    gg <- drop(crossprod(B, w * du)) + drop(crossprod(dB[ev, , drop = FALSE], w[ev] * pe / sp[ev]))
     gb <- drop(crossprod(X, w * du))
     if (!is.null(B0)) { du0 <- numeric(n); du0[B0$z] <- sc$dlogS(u0[B0$z]); gg <- gg - drop(crossprod(B0$B, w * du0)); gb <- gb - drop(crossprod(X, w * du0)) }
     c(gg, gb)
@@ -89,7 +111,10 @@ fit_rp <- function(formula, data, family, weights, offset, contrasts, control, c
   fam <- list(family = "rp", link = "log", code = -7L, scale = family$scale, linkfun = log, linkinv = exp, mu.eta = exp, ordinal = FALSE, jet = FALSE,
               truncated = FALSE, count = FALSE, trials = FALSE, zero = "none", nx = 0L, nsp = 0L)
   out <- list(call = cl, formula = formula, family = fam, type = "rp", beta = beta, vcov = V[ng + seq_len(p), ng + seq_len(p), drop = FALSE], sigma = 1,
-              rp = list(gamma = par[seq_len(ng)], knots = kn, scale = family$scale, vcov_all = V, nevent = sum(ev)),
+              rp = list(gamma = par[seq_len(ng)], knots = kn, scale = family$scale, vcov_all = V, nevent = sum(ev), relative = !is.null(bh)),
+              aux_blocks = list(list(est = par[seq_len(ng)], V = V[seq_len(ng), seq_len(ng), drop = FALSE],
+                                     title = sprintf("Baseline spline in log time (%s scale; knots at log t = %s)", family$scale,
+                                                     paste(signif(kn, 4), collapse = ", ")))),
               varcor = list(), ranef = list(), psi = list(), REML = FALSE, logLik = val, deviance = -2 * val, npar = length(par),
               nobs = n, ngrps = integer(0), y = mf$yr, weights = mf$weights, offset = mf$offset, X = X, eta = eta, eta_fixed = eta, fitted = exp(eta),
               frame = list(terms = mf$terms, xlevels = mf$xlevels, contrasts = mf$contrasts, data = mf$data, data_orig = mf$data_orig, rows = mf$rows,
@@ -153,4 +178,157 @@ fit_pwexp <- function(formula, data, family, cl, env, w_subj = NULL, o_subj = NU
   fit$pwexp <- list(cuts = cuts, intervals = labs, formula = formula, nsubjects = nr)
   fit$call <- cl
   fit
+}
+
+#' Generalized gamma, generalized F and Gompertz survival models
+#'
+#' `reg(Surv(time, status) ~ x, data, family = psurv("gengamma"))` fits a parametric survival model with the
+#' covariates on the location of log time (generalized gamma, generalized F: accelerated failure time) or on the
+#' log rate (Gompertz: proportional hazards), by maximum likelihood.
+#'
+#' - "gengamma": Prentice's (1974) generalized gamma, log T = mu + sigma W with W = log(G / g) / Q, G ~ Gamma(g =
+#'   Q^-2); Q = 1 is the Weibull, Q = sigma the gamma, Q = 0 the lognormal. Ancillary parameters sigma and Q.
+#' - "genf": Prentice's (1975) generalized F, W = log(F) / d with F ~ F(2 m1, 2 m2), d = (Q^2 + 2P)^(1/2),
+#'   m1 = 2 / (d (d + Q)), m2 = 2 / (d (d - Q)); P = 0 is the generalized gamma, so it nests the gamma, Weibull,
+#'   lognormal and log-logistic. Ancillary parameters sigma, Q and P.
+#' - "gompertz": hazard b exp(a t) with log b the linear predictor; ancillary parameter a (any sign; a < 0 gives a
+#'   cured fraction exp(b / a)).
+#'
+#' Right-, left- and interval-censored data through `Surv()`, left truncation through `Surv(start, stop, event)`
+#' or `entry = ~ e`, case weights and offsets. The coefficients' score and information are exact; those of the
+#' ancillary parameters come from differences of the likelihood. `reg_survfit()` gives survival curves with
+#' delta-method intervals. Parametrizations follow flexsurv's, so its estimates are directly comparable.
+#' @param dist "gengamma", "genf" or "gompertz"
+#' @param entry one-sided formula giving each subject's entry (left truncation) time
+#' @param bhazard relative survival: the expected (population) hazard at each row's exit time, as a one-sided
+#'   formula or column name; the model is then for the excess hazard, h(t) = h*(t) + lambda(t | x), and each event
+#'   contributes log(h* + lambda) + log S of the excess model (as flexsurv's `bhazard`)
+#' @export
+psurv <- function(dist = c("gengamma", "genf", "gompertz"), entry = NULL, bhazard = NULL)
+  structure(list(family = "psurv", link = "identity", dist = match.arg(dist), entry = entry, bhazard = bhazard), class = "family")
+
+fit_psurv <- function(formula, data, family, weights, offset, contrasts, control, cl, env) {
+  mf <- build_frame(formula, data, family_info(stats::gaussian()), weights = weights, offset = offset, contrasts = contrasts,
+                    env = environment(formula), extra_vars = c(if (!is.null(family$entry)) all.vars(family$entry) else character(0),
+                                                               if (inherits(family$bhazard, "formula")) all.vars(family$bhazard) else if (is.character(family$bhazard)) family$bhazard else character(0)))
+  if (length(mf$re)) stop("psurv(): random effects are not available")
+  ar <- aft_response(mf$yr, list()); n <- mf$n
+  y <- ar$y; up <- ar$up; cens <- as.integer(ar$cens); entry <- ar$entry
+  if (!is.null(family$entry)) {
+    if (!is.null(entry)) stop("psurv(): give the entry time either by Surv(start, stop, event) or by entry =, not both")
+    entry <- as.numeric(eval(family$entry[[length(family$entry)]], data[mf$rows, , drop = FALSE], environment(formula)))
+  }
+  if (is.null(entry)) entry <- rep(-Inf, n)
+  entry[is.na(entry)] <- -Inf
+  if (any(y <= 0)) stop("psurv(): times must be positive")
+  w <- if (is.null(mf$weights)) rep(1, n) else as.numeric(mf$weights); off <- if (is.null(mf$offset)) rep(0, n) else as.numeric(mf$offset)
+  X <- mf$X; p <- ncol(X)
+  dist <- family$dist; dcode <- match(dist, c("gengamma", "genf", "gompertz")) - 1L
+  anc_names <- switch(dist, gengamma = c("log(sigma)", "Q"), genf = c("log(sigma)", "Q", "log(P)"), gompertz = "shape")
+  # log-likelihood; exact score and information in the coefficients, differences in the ancillary parameters
+  bh <- eval_bhazard(family$bhazard, mf, env); evr <- which(cens == 0L)
+  ev <- if (is.null(bh)) function(b, anc) psurv_obs_cpp(dcode, drop(X %*% b) + off, anc, y, up, cens, entry)
+  else function(b, anc) {
+    # relative survival: an event contributes log(h* + h) + log S, h = f / S of the excess model
+    e <- drop(X %*% b) + off; r <- psurv_obs_cpp(dcode, e, anc, y, up, cens, entry)
+    if (!length(evr)) return(r)
+    rs <- psurv_obs_cpp(dcode, e[evr], anc, y[evr], up[evr], rep(1L, length(evr)), entry[evr])
+    lh <- r$ll[evr] - rs$ll; g1 <- r$d1[evr] - rs$d1; g2 <- r$d2[evr] - rs$d2
+    hh <- exp(lh); pe <- hh / (bh[evr] + hh)
+    r$ll[evr] <- log(bh[evr] + hh) + rs$ll; r$d1[evr] <- pe * g1 + rs$d1; r$d2[evr] <- pe * g2 + pe * (1 - pe) * g1^2 + rs$d2
+    r
+  }
+  llf <- function(b, anc) { r <- ev(b, anc)$ll; v <- sum(w * r); if (is.finite(v)) v else -Inf }
+  gradb <- function(b, anc) drop(crossprod(X, w * ev(b, anc)$d1))
+  free <- seq_along(anc_names)
+  newton <- function(b, anc, fix = integer(0), maxit = 200) {
+    fr <- setdiff(free, fix); k <- length(fr)
+    val <- llf(b, anc)
+    for (it in seq_len(maxit)) {
+      r <- ev(b, anc)
+      gb <- drop(crossprod(X, w * r$d1)); Hbb <- crossprod(X, X * (w * r$d2))
+      ga <- numeric(k); Hba <- matrix(0, p, k); Haa <- matrix(0, k, k)
+      h <- 1e-4 * pmax(1, abs(anc[fr]))
+      for (j in seq_len(k)) {
+        ap <- anc; ap[fr[j]] <- ap[fr[j]] + h[j]; am <- anc; am[fr[j]] <- am[fr[j]] - h[j]
+        fp <- llf(b, ap); fm <- llf(b, am)
+        ga[j] <- (fp - fm) / (2 * h[j]); Haa[j, j] <- (fp - 2 * val + fm) / h[j]^2
+        Hba[, j] <- (gradb(b, ap) - gradb(b, am)) / (2 * h[j])
+        if (j > 1) for (l in seq_len(j - 1)) {
+          a1 <- anc; a1[fr[c(j, l)]] <- a1[fr[c(j, l)]] + h[c(j, l)]; a2 <- anc; a2[fr[j]] <- a2[fr[j]] + h[j]; a2[fr[l]] <- a2[fr[l]] - h[l]
+          a3 <- anc; a3[fr[j]] <- a3[fr[j]] - h[j]; a3[fr[l]] <- a3[fr[l]] + h[l]; a4 <- anc; a4[fr[c(j, l)]] <- a4[fr[c(j, l)]] - h[c(j, l)]
+          Haa[j, l] <- Haa[l, j] <- (llf(b, a1) - llf(b, a2) - llf(b, a3) + llf(b, a4)) / (4 * h[j] * h[l])
+        }
+      }
+      G <- c(gb, ga); H <- rbind(cbind(Hbb, Hba), cbind(t(Hba), Haa))
+      e <- eigen(-H, symmetric = TRUE)
+      ev2 <- pmax(e$values, 1e-8 * max(1, abs(e$values)))
+      step <- drop(e$vectors %*% (crossprod(e$vectors, G) / ev2))
+      dec <- sum(G * step)
+      if (dec < 1e-11 * (1 + abs(val))) return(list(b = b, anc = anc, ll = val, H = H, conv = TRUE, it = it))
+      t <- 1; ok <- FALSE
+      if (k) { ms <- max(abs(step[p + seq_len(k)])); if (ms > 2) t <- 2 / ms }
+      while (t > 1e-10) {
+        bn <- b + t * step[seq_len(p)]; an <- anc; an[fr] <- an[fr] + t * step[p + seq_len(k)]
+        vn <- llf(bn, an)
+        if (is.finite(vn) && vn >= val + 1e-4 * t * dec) { ok <- TRUE; break }
+        t <- t / 2
+      }
+      if (!ok) return(list(b = b, anc = anc, ll = val, H = H, conv = dec < 1e-6 * (1 + abs(val)), it = it))
+      b <- bn; anc <- an; val <- vn
+    }
+    list(b = b, anc = anc, ll = val, H = H, conv = FALSE, it = maxit)
+  }
+  # starting values: the lognormal (Q = 0) for the generalized gamma and F, the exponential for the Gompertz
+  ev_t <- cens == 0L
+  b0 <- numeric(p); ic <- which(colnames(X) == "(Intercept)")
+  if (dist == "gompertz") {
+    if (length(ic)) b0[ic] <- log(max(sum(w * ev_t), 1) / sum(w * y))
+    fit <- newton(b0, 0, fix = 1L); fit <- newton(fit$b, 0)
+    for (a0 in c(-0.1, 0.1) / max(y)) { f2 <- newton(fit$b, a0); if (f2$ll > fit$ll + 1e-10) fit <- f2 }
+  } else {
+    if (length(ic)) b0[ic] <- mean(log(y))
+    ln <- newton(b0, c(log(stats::sd(log(y)) + 1e-8), 0, if (dist == "genf") log(0.5) else NULL), fix = if (dist == "genf") 2:3 else 2L)
+    fit <- NULL
+    for (q0 in c(-0.5, 0.5, 1)) {
+      a0 <- c(ln$anc[1], q0, if (dist == "genf") log(0.5) else NULL)
+      f2 <- tryCatch(newton(ln$b, a0), error = function(e) NULL)
+      if (!is.null(f2) && (is.null(fit) || f2$ll > fit$ll)) fit <- f2
+    }
+  }
+  par <- c(fit$b, fit$anc); nm <- c(colnames(X), anc_names); names(par) <- nm
+  V <- tryCatch(solve(-fit$H), error = function(e) pinv(-fit$H)); dimnames(V) <- list(nm, nm)
+  beta <- stats::setNames(fit$b, colnames(X)); anc <- stats::setNames(fit$anc, anc_names)
+  eta <- drop(X %*% beta) + off
+  fam <- list(family = "psurv", link = "identity", code = -8L, dist = dist, linkfun = identity, linkinv = identity, mu.eta = function(e) rep(1, length(e)),
+              ordinal = FALSE, jet = FALSE, truncated = FALSE, count = FALSE, trials = FALSE, zero = "none", nx = 0L, nsp = 0L)
+  out <- list(call = cl, formula = formula, family = fam, type = "psurv", beta = beta, vcov = V[seq_len(p), seq_len(p), drop = FALSE], sigma = 1,
+              psurv = list(dist = dist, dcode = dcode, anc = anc, vcov_all = V, nevent = sum(w[ev_t]), iterations = fit$it, entry = family$entry),
+              aux_blocks = list(list(est = anc, V = V[p + seq_along(anc), p + seq_along(anc), drop = FALSE], title = "Ancillary parameters")),
+              varcor = list(), ranef = list(), psi = list(), REML = FALSE, logLik = fit$ll, deviance = -2 * fit$ll, npar = length(par),
+              nobs = n, ngrps = integer(0), y = mf$yr, weights = mf$weights, offset = mf$offset, X = X, eta = eta, eta_fixed = eta, fitted = eta,
+              frame = list(terms = mf$terms, xlevels = mf$xlevels, contrasts = mf$contrasts, data = mf$data, data_orig = mf$data_orig, rows = mf$rows,
+                           assign = mf$assign, fixed_formula = mf$fixed_formula, dropped = mf$dropped, env = mf$env),
+              re = list(), re_codes = list(), re_Xt = list(), smooths = list(), nore = TRUE, thresholds = NULL, extra = numeric(0),
+              convergence = if (isTRUE(fit$conv)) 0L else 1L, message = if (isTRUE(fit$conv)) "" else "Newton iterations did not converge",
+              cache = new.env(parent = emptyenv()))
+  class(out) <- "regfit"
+  out
+}
+
+# survival curves of generalized gamma / F / Gompertz fits, delta-method intervals on log cumulative hazard
+psurv_survfit <- function(fit, nd, times, level) {
+  z <- stats::qnorm(1 - (1 - level) / 2); ps <- fit$psurv
+  if (is.null(times)) { tt <- as.numeric(if (inherits(fit$y, "Surv")) fit$y[, if (attr(fit$y, "type") == "counting") "stop" else 1] else fit$y)
+    times <- seq(max(tt) / 100, max(tt), length.out = 100) }
+  X0 <- pop_L(fit, nd)$L; p <- length(fit$beta); par <- c(fit$beta, ps$anc); V <- ps$vcov_all
+  out <- lapply(seq_len(nrow(X0)), function(i) {
+    lh <- function(q) { S <- psurv_S_cpp(ps$dcode, sum(X0[i, ] * q[seq_len(p)]), q[-seq_len(p)], times); log(-log(S)) }
+    v <- lh(par); S <- exp(-exp(v))
+    J <- vapply(seq_along(par), function(j) { h <- 1e-6 * max(1, abs(par[j])); a <- par; a[j] <- a[j] + h; b <- par; b[j] <- b[j] - h; (lh(a) - lh(b)) / (2 * h) }, numeric(length(times)))
+    if (!is.matrix(J)) J <- matrix(J, nrow = length(times))
+    se <- sqrt(pmax(rowSums((J %*% V) * J), 0)); H <- exp(v)
+    data.frame(curve = i, time = times, surv = S, cumhaz = H, std.err = se, lower = exp(-H * exp(z * se)), upper = exp(-H * exp(-z * se)))
+  })
+  do.call(rbind, out)
 }

@@ -29,8 +29,7 @@ as_pen_path <- function(res, p, vnames, lpnames = NULL, sw = 1) {
   nlp <- nrow(res$a0)
   rn <- if (nlp == 1) vnames else paste0(rep(lpnames %||% paste0("lp", seq_len(nlp)), each = p), ":", rep(vnames, nlp))
   sn <- paste0("s", seq_len(L) - 1)
-  beta <- methods::new("dgCMatrix", i = as.integer(res$beta_i), p = as.integer(res$beta_p), x = as.numeric(res$beta_x),
-                       Dim = c(as.integer(p * nlp), as.integer(L)), Dimnames = list(rn, sn))
+  beta <- csc_new(res$beta_i, res$beta_p, res$beta_x, c(p * nlp, L), list(rn, sn))
   a0 <- if (nlp == 1) stats::setNames(as.numeric(res$a0[1, ]), sn) else matrix(res$a0, nlp, L, dimnames = list(lpnames, sn))
   if (res$err != 0)
     warning("path stopped at penalty ", -res$err, ": ", res$msg, "; solutions for larger penalties are returned", call. = FALSE)
@@ -39,7 +38,7 @@ as_pen_path <- function(res, p, vnames, lpnames = NULL, sw = 1) {
 }
 
 path_subset <- function(f, k) {
-  f$beta <- f$beta[, k, drop = FALSE]
+  f$beta <- csc_cols(f$beta, k)
   f$a0 <- if (is.matrix(f$a0)) f$a0[, k, drop = FALSE] else f$a0[k]
   f$lambda <- f$lambda[k]; f$df <- f$df[k]; f$dev.ratio <- f$dev.ratio[k]
   f
@@ -72,16 +71,7 @@ interp_coef <- function(object, s) {
 }
 
 # status[j, k]: coefficient j is nonzero in the fit of column k of a path
-status_matrix <- function(path) {
-  b <- path$beta
-  st <- matrix(FALSE, nrow(b), ncol(b))
-  if (length(b@x)) {
-    nz <- b@x != 0
-    jj <- rep(seq_len(ncol(b)), diff(b@p))
-    st[cbind(b@i[nz] + 1L, jj[nz])] <- TRUE
-  }
-  st
-}
+status_matrix <- function(path) csc_status(path$beta)
 
 pen_threads <- function(nthreads = NULL) {
   k <- nthreads %||% getOption("omnireg.threads", physical_cores())

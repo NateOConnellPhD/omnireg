@@ -167,7 +167,7 @@ reg_table <- function(..., ci = TRUE, se = FALSE, stat = FALSE, df = FALSE, p = 
     f <- bl$fit
     if (identical(f$type, "bayes")) return(sprintf("Posterior means with %g%% equal-tailed credible intervals; pd = posterior probability of direction.", 100 * level))
     vlab <- switch(bl$vcov, model = "model-based SEs", robust = "robust (sandwich) SEs", MD = "Mancl-DeRouen SEs", KC = "Kauermann-Carroll SEs",
-                   FG = "Fay-Graubard SEs", CR0 = "cluster-robust CR0 SEs", CR1 = "cluster-robust CR1 SEs", CR2 = "cluster-robust CR2 SEs", bl$vcov)
+                   FG = "Fay-Graubard SEs", MBN = "Morel-Bokossa-Neerchal SEs", CR0 = "cluster-robust CR0 SEs", CR1 = "cluster-robust CR1 SEs", CR2 = "cluster-robust CR2 SEs", bl$vcov)
     dlab <- switch(bl$ddf, satterthwaite = "Satterthwaite df", `kenward-roger` = "Kenward-Roger df", `kenward-roger-observed` = "Kenward-Roger df (observed information)", `between-within` = "between-within df",
                    residual = "residual df", asymptotic = "z tests", cluster = "t tests on clusters - p df", bl$ddf)
     paste0(vlab, "; ", dlab, ".")

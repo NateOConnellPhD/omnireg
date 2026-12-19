@@ -17,7 +17,7 @@ fixed_design <- function(fit, nd) {
 
 # a smooth's basis for new data in the fitted parameterization (X U D; t2 smooths may have no rotation U)
 smooth_rep_design <- function(s, nd) {
-  Xo <- mgcv::PredictMat(s$sm, nd); k <- ncol(Xo)
+  Xo <- sl_PredictMat(s$sm, nd); k <- ncol(Xo)
   if (!is.null(s$trans.U)) Xo <- Xo %*% s$trans.U
   if (!is.null(s$trans.D)) Xo <- Xo * rep(s$trans.D, each = nrow(Xo))
   Xo
@@ -92,7 +92,7 @@ re_terms_selected <- function(fit, re.form) {
   if (is.null(re.form)) return(which(vapply(fit$re, function(r) r$kind == "term", NA)))
   if (identical(re.form, NA) || (inherits(re.form, "formula") && identical(re.form[[length(re.form)]], 0))) return(integer(0))
   if (inherits(re.form, "formula")) {
-    bars <- reformulas::findbars(re.form); g <- vapply(bars, function(b) deparse(b[[3]]), "")
+    bars <- find_bars(re.form); g <- vapply(bars, function(b) deparse(b[[3]]), "")
     return(which(vapply(fit$re, function(r) r$kind == "term" && r$group %in% g, NA)))
   }
   stop("re.form must be NULL, NA, ~0 or a formula of random-effects terms")
@@ -260,7 +260,7 @@ ordinal_probs <- function(fit, eta) {
 #'   "class" (most probable category) and "mean" (expected category score); for zero-inflated models
 #'   "response" is the marginal mean (1 - p) mu, "conditional" the count-process mean mu and "zprob" the
 #'   zero-inflation probability p; "disp" returns the dispersion (k, shape or precision). For hurdle and
-#'   zero-truncated models "response" is E[y] (zeros included) and "conditional" E[y | y > 0], the mean of
+#'   zero-truncated models "response" is E\[y\] (zeros included) and "conditional" E\[y | y > 0\], the mean of
 #'   the truncated distribution; for ordered beta "response" includes the masses at 0 and 1 and
 #'   "conditional" is the mean of the beta part.
 #' @param se.fit return standard errors (population-level part: fixed effects and smooths)
@@ -277,6 +277,7 @@ predict.regfit <- function(object, newdata = NULL, re.form = NULL, type = c("lin
   if (!is.null(object$nl)) return(predict_nl(object, newdata, re.form))
   if (identical(object$type, "categorical")) return(predict_categorical(object, newdata, type = if (missing(type)) "prob" else type, re.form = re.form))
   if (identical(object$type, "cox")) return(predict_cox(object, newdata, type = if (missing(type)) "lp" else type, re.form = re.form, se.fit = se.fit, ...))
+  if (identical(object$type, "cure")) return(predict_cure(object, newdata, if (missing(type)) "cure" else type))
   if (identical(object$type, "coxlp")) { object$type <- "cox"; type <- "link" }
   type <- match.arg(type); interval <- match.arg(interval)
   fit <- object
@@ -513,8 +514,7 @@ sim_draws <- function(object, nsim = 1, seed = NULL, re.form = NA, as_matrix = T
   # residual correlation structures: a lower-triangular factor of the (sparse, block-diagonal) residual covariance,
   # computed once for all simulations
   rsL <- if (identical(fam$family, "gaussian") && !is.null(fit$rs) && fit$rs$ncor > 0) {
-    S <- Matrix::forceSymmetric(methods::as(rs_cov_dense(fit$rs, fit$rs_par, n), "CsparseMatrix"))
-    Matrix::t(Matrix::chol(S)) } else NULL
+    bd_chol_lower(rs_cov_dense(fit$rs, fit$rs_par, n)) } else NULL
   for (s in seq_len(nsim)) {
     eta <- add_re(eta0, terms)
     zp_s <- if (is.null(zfix)) NULL else stats::plogis(add_re(zfix, zterms))
@@ -526,7 +526,7 @@ sim_draws <- function(object, nsim = 1, seed = NULL, re.form = NA, as_matrix = T
                  rep(if (length(sp) >= 1) sp[1] else 0, n), rep(if (length(sp) >= 2) sp[2] else 0, n), as.numeric(m))
     } else switch(fam$family,
       gaussian = { e <- stats::rnorm(n, 0, fit$sigma)
-                   if (!is.null(rsL)) e <- as.numeric(rsL %*% e)                   # correlated residuals: sigma^2 S R S
+                   if (!is.null(rsL)) e <- as.numeric(bd_mul(rsL, e))                   # correlated residuals: sigma^2 S R S
                    else if (!is.null(fit$rs)) { sd <- rs_sd(fit$rs, fit$rs_par); if (!is.null(sd)) e <- e * sd }
                    if (!is.null(fit$weights)) e <- e / sqrt(fit$weights); eta + e },
       binomial = stats::rbinom(n, m, fam$linkinv(eta)),

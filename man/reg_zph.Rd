@@ -7,7 +7,7 @@
 reg_zph(fit, transform = "km", terms = TRUE)
 }
 \arguments{
-\item{fit}{a Cox fit from `reg()`}
+\item{fit}{a Cox fit from \code{reg()}}
 
 \item{transform}{"km" (1 minus the Kaplan-Meier estimate just before each time; default), "rank",
 "identity", "log", or a function of time}
@@ -16,10 +16,10 @@ reg_zph(fit, transform = "km", terms = TRUE)
 }
 \value{
 a list of class "reg_zph": the table of tests, the transformed event times and the scaled
-  Schoenfeld residuals
+Schoenfeld residuals
 }
 \description{
 The score test of Grambsch and Therneau for adding an interaction of each covariate with a
 transform of time, with the full information matrix of the expanded model (as survival's
-`cox.zph` from version 3), one test per model term and a global test.
+\code{cox.zph} from version 3), one test per model term and a global test.
 }

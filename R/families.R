@@ -28,7 +28,7 @@ new_family <- function(family, link) structure(list(family = family, link = link
 #'   `truncated_compois()`: zero-truncated counts (hurdle models with `ziformula`).
 #' * `betabinomial()`: Var = m mu (1 - mu) (phi + m) / (phi + 1), with `cbind(successes, failures)`.
 #' * `beta_family()`: responses in (0, 1), Var = mu (1 - mu) / (1 + phi).
-#' * `ordbeta()`: ordered beta (Kubinec 2022) for responses in [0, 1] with exact 0s and 1s; the two
+#' * `ordbeta()`: ordered beta (Kubinec 2022) for responses in \[0, 1\] with exact 0s and 1s; the two
 #'   cutpoints are the family parameters.
 #' * `t_family()`: Student t with location mu, scale sigma and degrees of freedom (family parameter).
 #' * `lognormal()`: lognormal with mean mu and standard deviation sigma on the data scale.
@@ -245,12 +245,16 @@ aux_new <- function(fit, part, nd) {
 #' and the scale is a dispersion parameter, so `dispformula` models it. Random effects work as in any
 #' other family. `tobit(left, right)` is censored normal regression of a numeric response censored at
 #' known bounds.
+#'
+#' Left truncation (delayed entry): `Surv(start, stop, event)` counting-process data, or `entry = ~ e` with any
+#' censoring type; each subject's likelihood is then conditional on survival to its entry time (as flexsurv).
 #' @param dist "weibull", "exponential", "lognormal", "loglogistic", "gaussian" or "logistic"
+#' @param entry one-sided formula giving each subject's entry (left truncation) time
 #' @param left,right censoring bounds of the response (values at or beyond them are censored)
 #' @export
-aft <- function(dist = c("weibull", "exponential", "lognormal", "loglogistic", "gaussian", "logistic")) {
+aft <- function(dist = c("weibull", "exponential", "lognormal", "loglogistic", "gaussian", "logistic"), entry = NULL) {
   dist <- match.arg(dist)
-  structure(list(family = paste0("aft_", dist), link = "identity", dist = dist), class = "family")
+  structure(list(family = paste0("aft_", dist), link = "identity", dist = dist, entry = entry), class = "family")
 }
 #' @rdname aft
 #' @export
@@ -269,6 +273,8 @@ aft_response <- function(yr, fam) {
   if (!inherits(yr, "Surv")) { y <- as.numeric(yr); return(list(y = y, up = rep(Inf, length(y)), cens = rep(0L, length(y)))) }
   ty <- attr(yr, "type")
   if (ty == "right") { st <- yr[, "status"]; return(list(y = as.numeric(yr[, "time"]), up = rep(Inf, nrow(yr)), cens = ifelse(st == 1, 0L, 1L))) }
+  if (ty == "counting") { st <- yr[, "status"]
+    return(list(y = as.numeric(yr[, "stop"]), up = rep(Inf, nrow(yr)), cens = ifelse(st == 1, 0L, 1L), entry = as.numeric(yr[, "start"]))) }
   if (ty == "left") { st <- yr[, "status"]; return(list(y = as.numeric(yr[, "time"]), up = rep(Inf, nrow(yr)), cens = ifelse(st == 1, 0L, 2L))) }
   if (ty == "interval") {
     st <- yr[, "status"]; t1 <- as.numeric(yr[, "time1"]); t2 <- as.numeric(yr[, "time2"])
@@ -277,5 +283,5 @@ aft_response <- function(yr, fam) {
     if (any(cens == 3L & !(up > t1))) stop("interval-censored rows need upper > lower")
     return(list(y = t1, up = up, cens = cens))
   }
-  stop("aft(): Surv() data of type right, left or interval; got '", ty, "'")
+  stop("aft(): Surv() data of type right, counting, left or interval; got '", ty, "'")
 }

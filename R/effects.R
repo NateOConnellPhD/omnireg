@@ -79,12 +79,16 @@ lin_table <- function(fit, es, L, off = 0, level = 0.95) {
 #' @param specs formula naming the factors (and "| by" factors), e.g. ~ A, ~ A | B, ~ A * B
 #' @param at list of values for covariates (numeric covariates are held at their means otherwise)
 #' @param type "link" or "response" (back-transformed); "prob" for ordinal models
+#' @param bias_adjust with `type = "response"`: the second-order adjustment g^-1(eta) + sigma^2 / 2 (g^-1)''(eta)
+#'   for averaging over a normal effect on the link scale (emmeans' `bias.adjust`), for population-averaged means of
+#'   mixed models or of log-transformed responses
+#' @param sigma SD of that effect on the link scale (default: the random intercepts' total SD)
 #' @param ddf,vcov,cluster inference settings as in summary.regfit
 #' @param level confidence level
 #' @param weights "equal" (average over the other factors' levels equally) or "proportional"
 #' @export
 reg_means <- function(fit, specs, at = list(), type = c("link", "response", "prob"), ddf = NULL, vcov = NULL,
-                       cluster = NULL, level = 0.95, weights = c("equal", "proportional")) {
+                       cluster = NULL, level = 0.95, weights = c("equal", "proportional"), bias_adjust = FALSE, sigma = NULL) {
   type <- match.arg(type); weights <- match.arg(weights); vcov <- vtype_resolve(fit, vcov)
   sp <- parse_specs(specs); vars <- c(sp$vars, sp$by)
   d <- fit$frame$data
@@ -124,8 +128,27 @@ reg_means <- function(fit, specs, at = list(), type = c("link", "response", "pro
   }
   if (type == "response" && fit$family$code != 0 && !fit$family$ordinal) {
     fam <- fit$family; eta <- tab$estimate
-    tab$estimate <- fam$linkinv(eta); tab$std.error <- abs(fam$mu.eta(eta)) * tab$std.error
-    lo <- fam$linkinv(tab$conf.low); hi <- fam$linkinv(tab$conf.high); tab$conf.low <- pmin(lo, hi); tab$conf.high <- pmax(lo, hi)
+    inv <- fam$linkinv; der <- fam$mu.eta
+    if (isTRUE(bias_adjust)) {
+      # second-order bias adjustment for averaging over a normal effect of SD sigma on the link scale (as emmeans):
+      # g^-1(eta) + sigma^2 / 2 (g^-1)''(eta), its derivative for the SE, and the adjusted map for the CI limits
+      sg <- if (!is.null(sigma)) sigma else if (length(fit$varcor)) sqrt(sum(vapply(fit$varcor, function(V) if ("(Intercept)" %in% colnames(V)) V["(Intercept)", "(Intercept)"] else 0, 0)))
+            else stop("bias_adjust: give sigma, the SD of the effect averaged over on the link scale")
+      d1 <- function(e) { h <- 1e-4 * pmax(1, abs(e)); (fam$mu.eta(e + h) - fam$mu.eta(e - h)) / (2 * h) }
+      d2 <- function(e) { h <- 1e-3 * pmax(1, abs(e)); (fam$mu.eta(e + h) - 2 * fam$mu.eta(e) + fam$mu.eta(e - h)) / h^2 }
+      if (fam$link == "log") { d1 <- exp; d2 <- exp }
+      if (fam$link == "logit") { d1 <- function(e) { p <- stats::plogis(e); p * (1 - p) * (1 - 2 * p) }
+                                 d2 <- function(e) { p <- stats::plogis(e); p * (1 - p) * (1 - 6 * p + 6 * p^2) } }
+      if (fam$link == "identity") { d1 <- d2 <- function(e) 0 * e }
+      if (fam$link == "probit") { d1 <- function(e) -e * stats::dnorm(e); d2 <- function(e) (e^2 - 1) * stats::dnorm(e) }
+      if (fam$link == "cloglog") { d1 <- function(e) { m <- exp(e - exp(e)); m * (1 - exp(e)) }; d2 <- function(e) { m <- exp(e - exp(e)); m * ((1 - exp(e))^2 - exp(e)) } }
+      if (fam$link == "inverse") { d1 <- function(e) 2 / e^3; d2 <- function(e) -6 / e^4 }
+      if (fam$link == "sqrt") { d1 <- function(e) 0 * e + 2; d2 <- function(e) 0 * e }
+      inv <- function(e) fam$linkinv(e) + sg^2 / 2 * d1(e); der <- function(e) fam$mu.eta(e) + sg^2 / 2 * d2(e)
+      attr(tab, "sigma") <- sg
+    }
+    tab$estimate <- inv(eta); tab$std.error <- abs(der(eta)) * tab$std.error
+    lo <- inv(tab$conf.low); hi <- inv(tab$conf.high); tab$conf.low <- pmin(lo, hi); tab$conf.high <- pmax(lo, hi)
     scale <- "response"
   }
   out <- cbind(rows, tab)
@@ -231,13 +254,63 @@ adjust_family <- function(tstat, df, adjust, nmeans, Lc, V, level, pairwise_fami
     scheffe = { r <- qr(Lc)$rank; list(p = stats::pf(tstat^2 / r, r, dfi, lower.tail = FALSE), crit = sqrt(r * stats::qf(level, r, dfi))) },
     mvt = {
       S <- Lc %*% V %*% t(Lc); R <- stats::cov2cor(S); dfm <- if (all(!is.finite(df))) 0 else max(1, round(mean(df[is.finite(df)])))
-      pv <- vapply(abs(tstat), function(t) 1 - mvtnorm::pmvt(lower = rep(-t, k), upper = rep(t, k), corr = R, df = dfm)[1], 0)
-      cr <- mvtnorm::qmvt(level, tail = "both.tails", corr = R, df = dfm)$quantile
+      pv <- vapply(abs(tstat), function(t) 1 - pmvt_sym(t, R, dfm), 0)
+      cr <- qmvt_two_sided(level, R, dfm)
       list(p = pmin(1, pmax(pv, 0)), crit = rep(cr, k)) },
     { ci_adj <- "bonferroni"; list(p = stats::p.adjust(praw, adjust), crit = qn(1 - (1 - level) / (2 * k))) })
   out$ci_adjust <- ci_adj; out$adjust <- adjust
   out
 }
+# One-factor correlation R_ij = lambda_i lambda_j (i != j), as in treatment-versus-control comparisons of a one-way
+# layout: the lambdas, or NULL when R is not of that form
+one_factor <- function(R, tol = 1e-10) {
+  k <- nrow(R); if (k < 2) return(NULL)
+  if (k == 2) { l <- sqrt(abs(R[1, 2])); return(c(l, sign(R[1, 2]) * l)) }
+  lam <- numeric(k)
+  for (i in seq_len(k)) { o <- setdiff(seq_len(k), i); j <- o[1]; m <- o[2]
+    if (abs(R[j, m]) < 1e-300) return(NULL)
+    v <- R[i, j] * R[i, m] / R[j, m]; if (v < 0) return(NULL); lam[i] <- sqrt(v) }
+  sg <- sign(R[1, ]); sg[1] <- 1; sg[sg == 0] <- 1; lam <- lam * sg
+  M <- outer(lam, lam); diag(M) <- 1
+  if (max(abs(M - R)) > tol || any(abs(lam) >= 1 - 1e-12)) return(NULL)
+  lam
+}
+# P(a <= T <= b) for a one-factor correlation: X_i = lambda_i Z + sqrt(1 - lambda_i^2) e_i, so the probability is a
+# two-dimensional integral (over Z and, for the t, the scale s = sqrt(chi2_df / df)) of a product of normal
+# probabilities, by Gauss-Hermite quadrature on normal scores (nodes doubled until two rules agree to 1e-12)
+pmvt_factor <- function(a, b, lam, df) {
+  sq <- sqrt(1 - lam^2); prev <- NA
+  for (K in c(48, 96, 192, 384)) {
+    g <- gh_normal(K)
+    s <- if (df > 0) { lp <- stats::pnorm(g$z, log.p = TRUE); lq <- stats::pnorm(g$z, lower.tail = FALSE, log.p = TRUE)
+      sqrt(ifelse(g$z < 0, stats::qchisq(lp, df, log.p = TRUE), stats::qchisq(lq, df, lower.tail = FALSE, log.p = TRUE)) / df) } else 1
+    ws <- if (df > 0) g$w else 1
+    tot <- 0
+    for (r in seq_along(s)) {
+      pr <- rep(1, K)
+      for (i in seq_along(lam)) pr <- pr * (stats::pnorm((b[i] * s[r] - lam[i] * g$z) / sq[i]) - stats::pnorm((a[i] * s[r] - lam[i] * g$z) / sq[i]))
+      tot <- tot + ws[r] * sum(g$w * pr)
+    }
+    if (!is.na(prev) && abs(tot - prev) < 1e-12) return(tot)
+    prev <- tot
+  }
+  tot
+}
+# P(-c <= T_i <= c for all i): the factor quadrature when it applies, else the lattice rule
+pmvt_sym <- function(c, R, df, abseps = 1e-4) {
+  k <- nrow(R); lam <- one_factor(R)
+  if (!is.null(lam)) pmvt_factor(rep(-c, k), rep(c, k), lam, df) else pmvt_cpp(rep(-c, k), rep(c, k), R, df, abseps)[1]
+}
+# the two-sided equicoordinate quantile of the multivariate t (normal for df = 0): P(|T_i| <= c for all i) = level
+qmvt_two_sided <- function(level, R, df) {
+  k <- nrow(R); exact <- !is.null(one_factor(R))
+  f <- function(c) pmvt_sym(c, R, df, 2e-5) - level
+  q1 <- if (df > 0) stats::qt((1 + level) / 2, df) else stats::qnorm((1 + level) / 2)          # the one-variable bound
+  qk <- if (df > 0) stats::qt(1 - (1 - level) / (2 * k), df) else stats::qnorm(1 - (1 - level) / (2 * k))   # Bonferroni
+  if (k == 1) return(q1)
+  stats::uniroot(f, c(q1, qk + 1e-8), tol = if (exact) 1e-10 else 1e-4)$root
+}
+
 #' Contrasts among estimated marginal means (or slopes)
 #'
 #' @param mtab an object from reg_means() or reg_slopes()

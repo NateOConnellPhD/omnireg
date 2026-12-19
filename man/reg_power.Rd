@@ -30,7 +30,7 @@ function of a refitted model returning a p-value; default the last term of the m
 
 \item{along}{grouping factor to extend (NULL: rows)}
 
-\item{n}{numbers of levels of `along` (or of rows)}
+\item{n}{numbers of levels of \code{along} (or of rows)}
 
 \item{alpha}{significance level}
 
@@ -43,10 +43,10 @@ function of a refitted model returning a p-value; default the last term of the m
 \item{parallel}{use future.apply when installed}
 }
 \description{
-Simulates responses from the fitted model (with fixed effects changed by `coef`), refits the model to
-each, and returns the share of fits in which `test` rejects at `alpha`, with a Clopper-Pearson interval
-for the Monte Carlo error. With `along` and `n`, the number of levels of the grouping factor `along`
-(or of rows, when `along` is NULL) is first set to each value of `n` by resampling whole units, giving a
+Simulates responses from the fitted model (with fixed effects changed by \code{coef}), refits the model to
+each, and returns the share of fits in which \code{test} rejects at \code{alpha}, with a Clopper-Pearson interval
+for the Monte Carlo error. With \code{along} and \code{n}, the number of levels of the grouping factor \code{along}
+(or of rows, when \code{along} is NULL) is first set to each value of \code{n} by resampling whole units, giving a
 power curve. Random effects and dispersion parameters stay at their fitted values. Simulations run in
 parallel through future.apply under the current future::plan() when that package is installed.
 }

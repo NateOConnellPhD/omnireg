@@ -103,6 +103,47 @@ inline int potri(Mat& Mi) {
   return 0;
 }
 
+// Weighted cross-products over rows, S = X' diag(w) X (full, symmetric) and, for nv > 0, G = X' V (V is n x nv):
+// one pass over X in row blocks of 128 (each block scaled by sqrt|w| into cache and added with a rank-k update;
+// rows with negative weight go to a second block that is subtracted). The rows are split into a fixed number of
+// chunks that depends on n and p only, so the result does not depend on the number of threads; the chunks' partial
+// sums are added in chunk order.
+inline void wcross(const double* X, int ldx, int n, int p, const double* w, const double* V, int ldv, int nv,
+                   Mat& S, Mat* G, int nthreads) {
+  S.setZero(p, p); if (G) G->setZero(p, nv);
+  if (n == 0 || p == 0) return;
+  const double cap = 3.3e7 / std::max(1.0, (double)p * p);
+  int nck = std::max(1, std::min({64, n / 4096, (int)cap}));
+  std::vector<Mat> Sc(nck), Gc(G ? nck : 0);
+  const int B = 128;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(std::max(1, std::min(nthreads, nck))) schedule(dynamic, 1)
+#endif
+  for (int c = 0; c < nck; ++c) {
+    const int r0 = (int)((long long)n * c / nck), r1 = (int)((long long)n * (c + 1) / nck);
+    Mat& Sl = Sc[c]; Sl.setZero(p, p); if (G) Gc[c].setZero(p, nv);
+    Mat Yp(B, p), Yn(B, p);
+    for (int b0 = r0; b0 < r1; b0 += B) {
+      const int nb = std::min(B, r1 - b0); int np_ = 0, nn_ = 0;
+      int idxp[B], idxn[B]; double sp[B], sn[B];
+      for (int i = 0; i < nb; ++i) { const double wi = w[b0 + i];
+        if (wi > 0) { idxp[np_] = b0 + i; sp[np_++] = std::sqrt(wi); } else if (wi < 0) { idxn[nn_] = b0 + i; sn[nn_++] = std::sqrt(-wi); } }
+      for (int j = 0; j < p; ++j) { const double* xc = X + (size_t)j * ldx;
+        double* yp = Yp.data() + (size_t)j * B; for (int a = 0; a < np_; ++a) yp[a] = sp[a] * xc[idxp[a]];
+        if (nn_) { double* yn = Yn.data() + (size_t)j * B; for (int a = 0; a < nn_; ++a) yn[a] = sn[a] * xc[idxn[a]]; } }
+      if (np_) syrk(true, p, np_, 1.0, Yp.data(), B, 1.0, Sl.data(), p);
+      if (nn_) syrk(true, p, nn_, -1.0, Yn.data(), B, 1.0, Sl.data(), p);
+      if (G) { Mat& Gl = Gc[c];
+        for (int j = 0; j < p; ++j) { const double* xc = X + (size_t)j * ldx + b0;
+          for (int v = 0; v < nv; ++v) { const double* vc = V + (size_t)v * ldv + b0; double acc = 0;
+            for (int i = 0; i < nb; ++i) acc += xc[i] * vc[i];
+            Gl(j, v) += acc; } } }
+    }
+  }
+  for (int c = 0; c < nck; ++c) { S += Sc[c]; if (G) *G += Gc[c]; }
+  for (int j = 1; j < p; ++j) for (int i = 0; i < j; ++i) S(i, j) = S(j, i);
+}
+
 } // namespace omnila
 
 #endif
