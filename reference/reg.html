@@ -91,7 +91,8 @@ without random effects, by (RE)ML or Laplace/adaptive Gauss-Hermite quadrature.<
 <span>  nonlinear <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  multi <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  joint <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  causal <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  causal <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  na.action <span class="op">=</span> <span class="va">na.omit</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -301,6 +302,12 @@ fitted first, then the joint model by <code><a href="reg_joint.html">reg_joint()
 <dt id="arg-causal">causal<a class="anchor" aria-label="anchor" href="#arg-causal"></a></dt>
 <dd><p>average treatment effects by weighting: <code><a href="reg_specs.html">reg_causalspec()</a></code>; <code>formula</code> is the outcome model
 <code>y ~ treatment</code> (IPW) or <code>y ~ covariates</code> (AIPW), fitted by <code><a href="reg_ipw.html">reg_ipw()</a></code> or <code><a href="reg_aipw.html">reg_aipw()</a></code></p></dd>
+
+
+<dt id="arg-na-action">na.action<a class="anchor" aria-label="anchor" href="#arg-na-action"></a></dt>
+<dd><p>rows with missing values are left out of the fit; <code>na.omit</code> (default) gives residuals, fitted
+values and predictions for the rows used, <code>na.exclude</code> pads them with <code>NA</code> to one value per row of <code>data</code>,
+<code>na.fail</code> stops when any row is incomplete</p></dd>
 
 </dl></div>
     <div class="section level2">

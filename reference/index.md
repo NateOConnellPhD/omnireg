@@ -276,6 +276,8 @@
 
 - [`reg_check()`](https://nateoconnellphd.github.io/omnireg/reference/reg_check.md)
   : One-page model check
+- [`reg_singular()`](https://nateoconnellphd.github.io/omnireg/reference/reg_singular.md)
+  : Is a mixed-model fit singular?
 - [`reg_simres()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simres.md)
   : Simulation-based (scaled quantile) residuals
 - [`reg_simtests()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simtests.md)

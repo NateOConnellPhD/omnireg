@@ -23,7 +23,9 @@ summary(object, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.95, ...)
 
 - vcov:
 
-  "model" (default) or cluster-robust "CR0" / "CR1"
+  "model" (default) or cluster-robust "CR0", "CR1", "CR2"
+  (Bell-McCaffrey / Pustejovsky-Tipton) or "CR3" (models without random
+  effects)
 
 - cluster:
 

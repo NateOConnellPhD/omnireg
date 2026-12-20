@@ -941,6 +941,28 @@ Every item below is checked in `tests/testthat` (1,010 expectations, all
 passing), except the simulation-based calibration, which was run
 separately.
 
+`tools/validation/` (in the repository, not the built package) holds the
+full suite. Where omnireg and a reference disagree, each package’s
+likelihood is evaluated at both sets of estimates, and the projected
+gradient (in SE units) and the Hessian’s eigenvalues confirm that
+omnireg’s answer is a maximum. The scripts are run from the package root
+with `Rscript tools/validation/<script>.R`:
+
+| Script | What it checks |
+|----|----|
+| `ref_datasets.R` | sleepstudy, Penicillin, Pastes, Orthodont, cbpp, Contraception, grouseticks, wine and InstEval against lme4, glmmTMB, ordinal and nlme, cross-evaluated; independent Laplace evaluators for cbpp and wine |
+| `invariance.R` | row order, relabeled IDs and levels, rescaling, centering, contrasts, unit, zero and frequency weights, nesting, RI = CS, 2-level ordinal = logistic, reversed levels, continuation ratio = expanded binomial, NB(theta -\> Inf) = Poisson |
+| `boundary.R` | zero variances, 2 and 3 groups, slopes constant within groups, huge random-effect variances, observation-level effects, unidentifiable terms |
+| `glm_numerics.R` | separation, Firth against logistf and brglm2, extreme counts and offsets, small negative binomial theta, beta at 0 and 1, adaptive quadrature against GLMMadaptive |
+| `covstruct_nlme.R` | AR(1), ARMA, CAR(1) with irregular times and singletons, unstructured with 10 subjects, varIdent / varPower / varExp / varComb, structures with random effects, spatial with a nugget, REML and ML |
+| `design.R` | aliasing, unused and single levels, character and ordered factors, no intercept, offsets, p \> n, infinite and missing values, `na.action`, extreme scales |
+| `inference.R` | Satterthwaite and Kenward-Roger t and F tests against lmerTest at the same estimates; emmeans means, contrasts and adjustments; CR0-CR3 against sandwich and the published formulas; parameter counts |
+| `predict_simulate.R` | new levels, `re.form`, scales, `se.fit`, intervals, level order, unknown levels, spline bases on new data, moments of simulated responses |
+| `optimizer.R` | 15 random starts per model reach the same maximum; identical results on 1 and 2 threads |
+| `output_consistency.R` | logLik, AIC, BIC, fixef, VarCorr, ranef, coef, conditional variances and residuals of each type against lm, glm and lme4 |
+| `sim_known_truth.R` | coverage, type I error and bias by simulation (Wald, Satterthwaite, Kenward-Roger, profile; chi-bar-square LRT) |
+| `fingerprint.R` | prints a fixed set of fits on one machine and compares two machines’ outputs |
+
 | What | Reference | Agreement |
 |----|----|----|
 | lasso, elastic net: gaussian, binomial, Poisson; weights, offsets, penalty factors, limits, sparse x | glmnet | coefficients 1e-7 relative at thresh 1e-16 (1e-12 at 1e-24); same default penalties |
@@ -1363,6 +1385,14 @@ Newer models (this machine, seconds):
   [`lm()`](https://rdrr.io/r/stats/lm.html): σ from the residual df, and
   the log-likelihood, AIC and likelihood-ratio tests at the ML variance.
   `REML = TRUE` given explicitly keeps the REML criterion (as `gls`).
+- Residuals and fitted values follow glm and lme4: Pearson and deviance
+  residuals are not divided by the dispersion (`type = "normalized"`
+  divides by sigma and whitens a residual correlation, as nlme),
+  binomial models with trials give proportions, and aliased coefficients
+  are `NA` in [`coef()`](https://rdrr.io/r/stats/coef.html) (as
+  [`lm()`](https://rdrr.io/r/stats/lm.html)) while
+  [`fixef()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md)
+  keeps the estimable ones (as lme4).
 - Kenward-Roger uses the expected information by default (pbkrtest,
   SAS); `ddf = "KR-observed"` uses the observed information (mmrm’s
   default).

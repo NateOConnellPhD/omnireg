@@ -49,7 +49,8 @@ reg(
   nonlinear = NULL,
   multi = NULL,
   joint = NULL,
-  causal = NULL
+  causal = NULL,
+  na.action = na.omit
 )
 ```
 
@@ -325,6 +326,13 @@ reg(
   [`reg_ipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_ipw.md)
   or
   [`reg_aipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_aipw.md)
+
+- na.action:
+
+  rows with missing values are left out of the fit; `na.omit` (default)
+  gives residuals, fitted values and predictions for the rows used,
+  `na.exclude` pads them with `NA` to one value per row of `data`,
+  `na.fail` stops when any row is incomplete
 
 ## Details
 

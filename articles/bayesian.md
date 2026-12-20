@@ -56,7 +56,7 @@ lung <- na.omit(survival::lung[, c("time", "status", "age", "sex")])
 reg(Surv(time, status) ~ age + sex, lung, method = "bayes", chains = 2, iter = 1000, seed = 2)
 #> Cox proportional hazards model (efron ties): Bayesian fit by NUTS [omnireg]
 #> Formula: Surv(time, status) ~ age + sex
-#> NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.2 s | random effects sampled (non-centred)
+#> NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.3 s | random effects sampled (non-centred)
 #> Priors: b flat | SDs uniform | cor lkj(1)
 #> 
 #> Posterior summary (95% equal-tailed intervals)

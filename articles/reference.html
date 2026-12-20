@@ -367,6 +367,10 @@ another kind of model, so nothing needs a second fitting function:</p>
 <td align="left">causal</td>
 <td align="left">NULL</td>
 </tr>
+<tr class="odd">
+<td align="left">na.action</td>
+<td align="left">na.omit</td>
+</tr>
 </tbody>
 </table>
 <p>An argument that a branch of <code><a href="../reference/reg.html">reg()</a></code> cannot use is an
@@ -1187,7 +1191,8 @@ Usage
 <span>  nonlinear <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  multi <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  joint <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  causal <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  causal <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  na.action <span class="op">=</span> <span class="va">na.omit</span></span>
 <span><span class="op">)</span></span></code></pre>
 <h5 id="reg-3">
 Arguments
@@ -1675,6 +1680,20 @@ average treatment effects by weighting: <code><a href="../reference/reg_specs.ht
 <code>formula</code> is the outcome model <code>y ~ treatment</code>
 (IPW) or <code>y ~ covariates</code> (AIPW), fitted by
 <code><a href="../reference/reg_ipw.html">reg_ipw()</a></code> or <code><a href="../reference/reg_aipw.html">reg_aipw()</a></code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="na.action">na.action</code>
+</td>
+<td>
+<p>
+rows with missing values are left out of the fit; <code>na.omit</code>
+(default) gives residuals, fitted values and predictions for the rows
+used, <code>na.exclude</code> pads them with <code>NA</code> to one
+value per row of <code>data</code>, <code>na.fail</code> stops when any
+row is incomplete
 </p>
 </td>
 </tr>
@@ -9080,7 +9099,8 @@ default for non-gaussian families)
 </td>
 <td>
 <p>
-"model" (default) or cluster-robust "CR0" / "CR1"
+"model" (default) or cluster-robust "CR0", "CR1", "CR2" (Bell-McCaffrey
+/ Pustejovsky-Tipton) or "CR3" (models without random effects)
 </p>
 </td>
 </tr>
@@ -11410,6 +11430,61 @@ random seed
 </table>
 </div>
 <div class="section level4">
+<h4 id="reg-singular">Is a mixed-model fit singular?<a class="anchor" aria-label="anchor" href="#reg-singular"></a>
+</h4>
+<p>Topics: <code>reg_singular</code></p>
+<h5 id="reg-singular-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-singular-1"></a>
+</h5>
+<p>
+A fit is singular when an estimated random-effect covariance matrix is
+singular: a standard deviation at zero, or (unstructured terms) a
+correlation at plus or minus one, seen as a zero on the diagonal of the
+term’s Cholesky factor (relative to the residual SD for linear mixed
+models), as lme4’s <code>isSingular()</code>.
+</p>
+<h5 id="reg-singular-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-singular-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_singular.html">reg_singular</a></span><span class="op">(</span><span class="va">fit</span>, tol <span class="op">=</span> <span class="fl">1e-04</span><span class="op">)</span></span></code></pre>
+<h5 id="reg-singular-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-singular-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="fit">fit</code>
+</td>
+<td>
+<p>
+a fitted model
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="tol">tol</code>
+</td>
+<td>
+<p>
+tolerance on the Cholesky diagonal / standard deviations
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-singular-4">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-singular-4"></a>
+</h5>
+<p>
+<code>TRUE</code> or <code>FALSE</code>, with attribute
+<code>“detail”</code>: one line per singular term
+</p>
+</div>
+<div class="section level4">
 <h4 id="reg-simres">Simulation-based (scaled quantile) residuals<a class="anchor" aria-label="anchor" href="#reg-simres"></a>
 </h4>
 <p>Topics: <code>reg_simres</code></p>
@@ -12772,7 +12847,11 @@ Description
 <code>fixef(fit)</code> returns the fixed-effect estimates,
 <code>ranef(fit)</code> the predicted random effects (one matrix per
 grouping factor) and <code>VarCorr(fit)</code> the estimated covariance
-matrices of the random effects.
+matrices of the random effects. For omnireg fits, <code>ranef(fit,
+condVar = TRUE)</code> adds to each matrix the attribute
+<code>“postVar”</code>, an array of the conditional covariance matrices
+of each level’s random effects given the data at the estimates (as
+lme4’s <code>condVar</code>).
 </p>
 <h5 id="fixef-2">
 Usage

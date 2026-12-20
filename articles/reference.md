@@ -89,6 +89,7 @@ The arguments of
 | multi         | NULL                         |
 | joint         | NULL                         |
 | causal        | NULL                         |
+| na.action     | na.omit                      |
 
 An argument that a branch of
 [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
@@ -477,7 +478,8 @@ reg(
   nonlinear = NULL,
   multi = NULL,
   joint = NULL,
-  causal = NULL
+  causal = NULL,
+  na.action = na.omit
 )
 ```
 
@@ -524,6 +526,7 @@ reg(
 | `multi` | several responses with shared random effects and correlated residuals: [`reg_mvspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is a list of formulas, one per response (fitted by [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)) |
 | `joint` | joint longitudinal and survival model: [`reg_jmspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is the longitudinal mixed model, fitted first, then the joint model by [`reg_joint()`](https://nateoconnellphd.github.io/omnireg/reference/reg_joint.md) |
 | `causal` | average treatment effects by weighting: [`reg_causalspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is the outcome model `y ~ treatment` (IPW) or `y ~ covariates` (AIPW), fitted by [`reg_ipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_ipw.md) or [`reg_aipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_aipw.md) |
+| `na.action` | rows with missing values are left out of the fit; `na.omit` (default) gives residuals, fitted values and predictions for the rows used, `na.exclude` pads them with `NA` to one value per row of `data`, `na.fail` stops when any row is incomplete |
 
 ##### Details
 
@@ -4065,7 +4068,7 @@ summary(object, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.95, ...)
 |----|----|
 | `object` | an regfit |
 | `ddf` | denominator df: "Satterthwaite" (default for linear mixed models), "Kenward-Roger", "between-within", "residual", or "asymptotic" (z tests; default for non-gaussian families) |
-| `vcov` | "model" (default) or cluster-robust "CR0" / "CR1" |
+| `vcov` | "model" (default) or cluster-robust "CR0", "CR1", "CR2" (Bell-McCaffrey / Pustejovsky-Tipton) or "CR3" (models without random effects) |
 | `cluster` | cluster for robust covariance: vector, column name or one-sided formula; default the random-effects grouping factor with the fewest levels |
 | `level` | confidence level |
 | `…` | unused |
@@ -4959,6 +4962,35 @@ reg_check(fit, nsim = 250, influence = FALSE, seed = 1)
 | `influence` | compute leave-one-cluster-out influence for mixed models (refits) |
 | `seed` | random seed |
 
+#### Is a mixed-model fit singular?
+
+Topics: `reg_singular`
+
+##### Description
+
+A fit is singular when an estimated random-effect covariance matrix is
+singular: a standard deviation at zero, or (unstructured terms) a
+correlation at plus or minus one, seen as a zero on the diagonal of the
+term’s Cholesky factor (relative to the residual SD for linear mixed
+models), as lme4’s `isSingular()`.
+
+##### Usage
+
+``` R
+reg_singular(fit, tol = 1e-04)
+```
+
+##### Arguments
+
+|       |                                                          |
+|-------|----------------------------------------------------------|
+| `fit` | a fitted model                                           |
+| `tol` | tolerance on the Cholesky diagonal / standard deviations |
+
+##### Value
+
+`TRUE` or `FALSE`, with attribute `“detail”`: one line per singular term
+
 #### Simulation-based (scaled quantile) residuals
 
 Topics: `reg_simres`
@@ -5526,6 +5558,10 @@ Topics: `fixef`, `ranef`, `VarCorr`
 `fixef(fit)` returns the fixed-effect estimates, `ranef(fit)` the
 predicted random effects (one matrix per grouping factor) and
 `VarCorr(fit)` the estimated covariance matrices of the random effects.
+For omnireg fits, `ranef(fit, condVar = TRUE)` adds to each matrix the
+attribute `“postVar”`, an array of the conditional covariance matrices
+of each level’s random effects given the data at the estimates (as
+lme4’s `condVar`).
 
 ##### Usage
 

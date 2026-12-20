@@ -2,6 +2,89 @@
 
 ## omnireg (development version)
 
+### Validation suite and what it fixed
+
+- `tools/validation/` (not part of the built package) checks omnireg
+  against lme4, glmmTMB, nlme, ordinal, glm, lm, logistf, brglm2,
+  sandwich, lmerTest, pbkrtest, emmeans, GLMMadaptive and MASS. Where
+  packages disagree, each package’s likelihood is evaluated at both sets
+  of estimates, and gradients and Hessian eigenvalues confirm the
+  optimum. Independent Laplace evaluators written in the scripts settle
+  cbpp and wine, where omnireg’s estimates are the better ones. The
+  suite also covers invariances, boundary fits, known-truth simulations
+  (coverage, type I error, bias), random starts, and results across
+  thread counts (identical to the last bit). `fingerprint.R` prints a
+  fixed set of fits and compares two machines. Fast versions of the
+  checks are in `tests/testthat/test-validation.R`.
+- Zero weights now drop their rows, as in
+  [`lm()`](https://rdrr.io/r/stats/lm.html). Before, a linear mixed
+  model with zero weights gave a residual SD different from the fit
+  without those rows.
+- `MASS::negative.binomial(theta)` now holds theta at the given value.
+  Before, the value was ignored and theta was estimated.
+- Random effects that the data cannot identify now stop the fit with a
+  reason, where before they returned an arbitrary estimate: a grouping
+  factor with one level per observation in a Gaussian model, or a term
+  whose groups also enter the fixed part.
+- Infinite values in the response or a covariate are now errors, as in
+  [`lm()`](https://rdrr.io/r/stats/lm.html). Before, they gave NaN
+  estimates. Constants used in a formula (`sin(2 * pi * t)`) no longer
+  break the model frame.
+- Fitted probabilities of 0 or 1, or fitted Poisson means of 0, now warn
+  that the data are probably separated (the rule
+  [`glm()`](https://rdrr.io/r/stats/glm.html) uses).
+- Firth’s penalty: the estimates are now refined by Fisher scoring on
+  the modified score, to 1e-12, with or without random effects. The
+  covariance is now the inverse information at the penalized estimate,
+  as in brglm2 and Heinze & Schemper (2002); it was the inverse of the
+  penalized Hessian.
+- The Poisson log-likelihood now takes y log y - y out of each term, so
+  it keeps its digits with counts of 1e5 and more. It had lost about six
+  digits through cancellation.
+- [`reg_singular()`](https://nateoconnellphd.github.io/omnireg/reference/reg_singular.md)
+  reports a standard deviation at zero or a correlation at +/-1.
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) note singular fits.
+  [`anova()`](https://rdrr.io/r/stats/anova.html) comparing nested
+  random-effect structures uses the chi-bar-square mixture for a
+  variance on its boundary (Self & Liang 1987; Stram & Lee 1994),
+  refitting REML fits by ML where needed.
+- `vcov(fit, "CR3")`: the cluster jackknife covariance of Bell &
+  McCaffrey (2002) for models without random effects. CR2 for linear
+  models equals Bell & McCaffrey’s, and for GLMs the Pustejovsky &
+  Tipton working-model form; both are checked against those formulas
+  written out.
+- The Fai-Cornelius Satterthwaite df of multi-df F tests no longer
+  depend on how the hypothesis matrix is written: its rows are made
+  orthonormal first. They match lmerTest’s on every type III test
+  checked.
+- `ranef(fit, condVar = TRUE)`: conditional covariances of the random
+  effects, as lme4’s.
+- `reg(na.action = na.exclude)` pads residuals, fitted values and
+  predictions with NA, as [`lm()`](https://rdrr.io/r/stats/lm.html);
+  `na.fail` stops.
+- Conventions now follow glm and lme4. Aliased coefficients are `NA` in
+  [`coef()`](https://rdrr.io/r/stats/coef.html)
+  ([`fixef()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md)
+  keeps the estimable ones, as lme4). Binomial models with trials give
+  fitted values and response residuals as proportions. Pearson and
+  deviance residuals of Gaussian models are no longer divided by sigma
+  (`type = "normalized"` is). Models without random effects return empty
+  lists from
+  [`VarCorr()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md)
+  and
+  [`ranef()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md).
+  `lm`-type intervals from
+  [`predict()`](https://rdrr.io/r/stats/predict.html) use t quantiles on
+  the residual df, as
+  [`predict.lm()`](https://rdrr.io/r/stats/predict.lm.html).
+- A Gaussian model whose fixed effects fit the response exactly (for
+  example two complete rows for two coefficients) crashed R. It now
+  stops with a message.
+- A fit whose optimizer stops before convergence now warns.
+- One test used numDeriv, which is not a declared dependency; it now
+  uses central differences.
+
 ### Meta-analysis
 
 - `reg(yi ~ mods, data, family = meta_reg(~ vi))`: random-effects (or

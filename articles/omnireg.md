@@ -105,7 +105,7 @@ summary(g)
 #> day           0.1872 0.05912  3.167 0.00154  0.071360  0.3031
 #> trtactive     0.5258 0.26650  1.973 0.04850  0.003462  1.0480
 #> 
-#> Note: singular fit (at least one random-effect SD is estimated at zero).
+#> Note: singular fit (boundary estimate): subj: the SD of (Intercept) is zero 
 #> 
 #> R-squared (Nakagawa): marginal 0.072, conditional 0.072; ICC subj 0.000
 reg_avg_comparisons(g, variables = "trt", comparison = "ratio")   # g-computation risk ratio
