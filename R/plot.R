@@ -105,7 +105,7 @@ plot.regfit <- function(x, type = c("forest", "ranef", "diagnostics", "curve", "
   }
   if (type == "diagnostics") {
     fv <- unname(if (fit$family$code == 0) fit$fitted else fit$eta)
-    r <- unname(if (fit$family$code == 0) stats::residuals(fit, "pearson") else tryCatch(stats::residuals(fit, "pearson"), error = function(e) stats::residuals(fit, "response")))
+    r <- unname(if (fit$family$code == 0) resid_core(fit, "pearson") / fit$sigma else tryCatch(resid_core(fit, "pearson"), error = function(e) resid_core(fit, "response")))
     nobs_ <- length(r); big <- nobs_ > 5000
     # Large data: points are an evenly spaced subsample of 5000 (no RNG use); the trend line is the mean
     # within 100 equal-count bins of the x variable over all observations, and the QQ plots use 2000
@@ -173,7 +173,7 @@ plot.regfit <- function(x, type = c("forest", "ranef", "diagnostics", "curve", "
       emg <- if (is.null(by)) rep("all", nrow(em)) else as.character(em[[by]])
       pts <- do.call(rbind, lapply(unique(grp), function(gv) { i <- grp == gv; e <- em[emg == gv, ]; xv <- d0[[var]][i]
         if (identical(fit$family$family, "gaussian") && fit$family$code == 0) {
-          yv <- stats::approx(e[[var]], e$estimate, xv, rule = 2)$y + as.numeric(stats::residuals(fit, "response"))[i]
+          yv <- stats::approx(e[[var]], e$estimate, xv, rule = 2)$y + as.numeric(resid_core(fit, "response"))[i]
           out <- data.frame(x = xv, y = yv)
         } else { yy <- as.numeric(fit$y / (if (!is.null(fit$trials) && max(fit$y) > 1) fit$trials else 1))[i]
           if (scale == "link") stop("data = TRUE on the link scale: gaussian models only")

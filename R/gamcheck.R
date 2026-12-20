@@ -24,7 +24,7 @@ reg_kcheck <- function(fit, subsample = 5000, n.rep = 400, seed = NULL) {
     on.exit(if (has) assign(".Random.seed", old, envir = globalenv()) else rm(".Random.seed", envir = globalenv()))
     set.seed(seed)
   }
-  rsd <- unname(stats::residuals(fit, if (fit$family$code == 0) "response" else "deviance"))
+  rsd <- unname(resid_core(fit, if (fit$family$code == 0) "response" else "deviance"))
   d <- fit$frame$data; n <- length(rsd)
   ind <- if (n > subsample) sample(seq_len(n), subsample) else seq_len(n)
   rsd <- rsd[ind]; dd <- d[ind, , drop = FALSE]; nr <- length(rsd)

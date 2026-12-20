@@ -47,7 +47,7 @@ reg_plot_partial <- function(fit, vars = NULL, span = 0.75) {
   if (is.null(vars)) vars <- Filter(function(v) is.numeric(d[[v]]) && !is.factor(d[[v]]) && length(unique(d[[v]])) > 2 &&
                                        !inherits(try(var_columns(fit, v), silent = TRUE), "try-error"), model_vars(fit))
   if (!length(vars)) stop("no numeric predictor outside interactions")
-  rw <- as.numeric(stats::residuals(fit, "working"))
+  rw <- as.numeric(resid_core(fit, "working"))
   plots <- lapply(vars, function(v) {
     j <- var_columns(fit, v); Xj <- fit$X[, j, drop = FALSE]
     comp <- drop(sweep(Xj, 2, colMeans(Xj)) %*% fit$beta[j])

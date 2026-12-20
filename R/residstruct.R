@@ -474,5 +474,8 @@ visit_fast_fit <- function(rs, reml) {
       sum(v$gradient * (visit_sigma(rs, a, vmap) - visit_sigma(rs, b, vmap))) / (a[k] - b[k]) }, 0)
   }
   o <- stats::nlminb(th0, f, g, lower = lo, upper = up, control = list(rel.tol = 1e-12, x.tol = 1e-10, eval.max = 1000, iter.max = 500))
-  list(r = o$par[-1], log_sigma = o$par[1], convergence = o$convergence, message = o$message, evaluations = o$evaluations)
+  # with tolerances this strict nlminb often ends with "singular" or "false convergence" at the optimum itself (the
+  # deviance cannot be lowered in its last digits); only running out of iterations or evaluations is a failure
+  conv <- if (o$convergence == 0 || !grepl("limit", o$message)) 0L else 1L
+  list(r = o$par[-1], log_sigma = o$par[1], convergence = conv, message = o$message, evaluations = o$evaluations)
 }

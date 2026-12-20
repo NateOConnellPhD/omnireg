@@ -12,7 +12,7 @@
 \item{ddf}{denominator df: "Satterthwaite" (default for linear mixed models), "Kenward-Roger",
 "between-within", "residual", or "asymptotic" (z tests; default for non-gaussian families)}
 
-\item{vcov}{"model" (default) or cluster-robust "CR0" / "CR1"}
+\item{vcov}{"model" (default) or cluster-robust "CR0", "CR1", "CR2" (Bell-McCaffrey / Pustejovsky-Tipton) or "CR3" (models without random effects)}
 
 \item{cluster}{cluster for robust covariance: vector, column name or one-sided formula; default
 the random-effects grouping factor with the fewest levels}

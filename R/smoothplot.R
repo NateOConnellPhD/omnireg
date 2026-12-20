@@ -160,7 +160,7 @@ smooth_plots <- function(fit, term = NULL, level = 0.95, residuals = FALSE, n = 
   if (is.null(term)) term <- names(si)
   edf <- tryCatch(smooth_edf(fit, part)$edf, error = function(e) NULL)
   d <- fit$frame$data
-  wr <- if (residuals && part == "cond") tryCatch(stats::residuals(fit, "working"), error = function(e) NULL) else NULL
+  wr <- if (residuals && part == "cond") tryCatch(resid_core(fit, "working"), error = function(e) NULL) else NULL
   plots <- list()
   for (lab in term) {
     es <- tryCatch(reg_smooth_estimates(fit, lab, n, n2, level, too.far, unconditional, part), error = function(e) NULL)

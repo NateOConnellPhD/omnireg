@@ -107,9 +107,13 @@ satt_df <- function(fit, L) {
   ifelse(den <= 0, Inf, 2 * v^2 / den)
 }
 
-# multi-df F test with Satterthwaite df (Fai and Cornelius, as in lmerTest)
+# multi-df F test with Satterthwaite df (Fai and Cornelius, as in lmerTest). Their df depend on the basis in which
+# the hypothesis is written (the eigen-directions of L V L' change under a non-orthogonal change of the rows of L), so
+# the rows are first made orthonormal: the df then depend on the hypothesis alone, and equal lmerTest's whenever its
+# own rows are orthonormal (as for a treatment-coded term)
 satt_F <- function(fit, L, V = fit$vcov) {
   vp <- lmm_vp(fit)
+  L <- rbind(L); qrl <- qr(t(L)); if (qrl$rank) L <- t(qr.Q(qrl)[, seq_len(qrl$rank), drop = FALSE])
   VL <- L %*% V %*% t(L); e <- eigen((VL + t(VL)) / 2, symmetric = TRUE)
   tol <- max(sqrt(.Machine$double.eps) * e$values[1], 0); pos <- e$values > tol; q <- sum(pos)
   PtL <- crossprod(e$vectors, L)[seq_len(q), , drop = FALSE]
@@ -438,9 +442,10 @@ robust_pieces <- function(fit, cluster = NULL) {
   list(S = S, bread = bread, G = nrow(S), keep = seq_len(ncol(S)))
 }
 
-vcov_robust <- function(fit, type = c("CR1", "CR0", "CR2"), cluster = NULL) {
+vcov_robust <- function(fit, type = c("CR1", "CR0", "CR2", "CR3"), cluster = NULL) {
   type <- match.arg(type)
   if (type == "CR2") { cp <- cr2_pieces(fit, cluster); V <- cp$V; attr(V, "clusters") <- cp$G; attr(V, "type") <- "CR2"; return(V) }
+  if (type == "CR3") return(vcov_cr3(fit, cluster))
   rp <- robust_pieces(fit, cluster)
   meat <- crossprod(rp$S)
   V <- rp$bread %*% meat %*% rp$bread
@@ -449,6 +454,40 @@ vcov_robust <- function(fit, type = c("CR1", "CR0", "CR2"), cluster = NULL) {
   if (!is.null(fit$Ab)) V <- fit$Ab %*% V %*% t(fit$Ab)
   dimnames(V) <- dimnames(fit$vcov)
   attr(V, "clusters") <- rp$G
+  V
+}
+
+# CR3 (Bell and McCaffrey 2002; the cluster jackknife up to (G - 1) / G) for models without random effects:
+# sum_j (I - C_j)^{-1} s_j s_j' (I - C_j)^{-1}, with I the information of the coefficients, C_j cluster j's share
+# of it and s_j its score. This is (X'WX)^{-1} sum_j X_j'W_j (I - H_jj)^{-1} e_j e_j' (I - H_jj)^{-1} W_j X_j (X'WX)^{-1}
+# written with the p x p matrices I - C_j (the information without cluster j) in place of the n_j x n_j ones.
+vcov_cr3 <- function(fit, cluster = NULL) {
+  if (!fit$nore) stop("CR3 is available for models without random effects; use CR2 (or CR0 / CR1)")
+  if (fit$family$ordinal || !is.null(fit$cratio) || !is.null(fit$zprob) || isTRUE(fit$multi)) stop("CR3: not available for this model; use CR0 or CR1")
+  ptr <- engine_ptr(fit); cl <- resolve_cluster(fit, cluster)
+  Xe <- fit$eng$X
+  if (fit$family$code == 0) {
+    if (!is.null(fit$rs)) Xe <- rs_whiten(fit$rs, fit$rs_par, Xe)
+    ye <- if (!is.null(fit$rs)) drop(rs_whiten(fit$rs, fit$rs_par, fit$eng$y)) else fit$eng$y
+    e <- ye - drop(Xe %*% beta_free(fit)); ViX <- engine_woodbury(ptr, Xe) / fit$sigma^2
+    sc <- ViX * e; WX <- ViX
+  } else {
+    parts <- engine_glmm_parts(ptr, fit$epar); sc <- Xe * (parts$score - parts$e / 2)
+    eta <- drop(Xe %*% beta_free(fit)) + (if (is.null(fit$eng$offset)) 0 else fit$eng$offset)
+    engine_dev(ptr, fit$epar); WX <- Xe * (-engine_family_derivs(ptr, eta)[, 3])
+  }
+  I <- crossprod(Xe, WX); ids <- split(seq_len(nrow(Xe)), cl)
+  V <- matrix(0, ncol(Xe), ncol(Xe)); bad <- 0L
+  for (j in ids) {
+    sj <- colSums(sc[j, , drop = FALSE]); Ij <- I - crossprod(Xe[j, , drop = FALSE], WX[j, , drop = FALSE])
+    a <- tryCatch(solve(Ij, sj), error = function(e) NULL)
+    if (is.null(a)) { bad <- bad + 1L; next }
+    V <- V + tcrossprod(a)
+  }
+  if (bad) { warning("CR3: leaving out ", bad, " cluster(s) makes the coefficients inestimable (a cluster holds all of some ",
+                     "level or the whole support of a covariate); the covariance is not available"); V[] <- NA_real_ }
+  if (!is.null(fit$Ab)) V <- fit$Ab %*% V %*% t(fit$Ab)
+  dimnames(V) <- dimnames(fit$vcov); attr(V, "clusters") <- length(ids); attr(V, "type") <- "CR3"
   V
 }
 

@@ -21,5 +21,7 @@ VarCorr(x, sigma = 1, ...)
 }
 \description{
 \code{fixef(fit)} returns the fixed-effect estimates, \code{ranef(fit)} the predicted random effects (one matrix per
-grouping factor) and \code{VarCorr(fit)} the estimated covariance matrices of the random effects.
+grouping factor) and \code{VarCorr(fit)} the estimated covariance matrices of the random effects. For omnireg fits,
+\code{ranef(fit, condVar = TRUE)} adds to each matrix the attribute \code{"postVar"}, an array of the conditional
+covariance matrices of each level's random effects given the data at the estimates (as lme4's \code{condVar}).
 }

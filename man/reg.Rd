@@ -46,7 +46,8 @@ reg(
   nonlinear = NULL,
   multi = NULL,
   joint = NULL,
-  causal = NULL
+  causal = NULL,
+  na.action = na.omit
 )
 }
 \arguments{
@@ -175,6 +176,10 @@ fitted first, then the joint model by \code{\link[=reg_joint]{reg_joint()}}}
 
 \item{causal}{average treatment effects by weighting: \code{\link[=reg_causalspec]{reg_causalspec()}}; \code{formula} is the outcome model
 \code{y ~ treatment} (IPW) or \code{y ~ covariates} (AIPW), fitted by \code{\link[=reg_ipw]{reg_ipw()}} or \code{\link[=reg_aipw]{reg_aipw()}}}
+
+\item{na.action}{rows with missing values are left out of the fit; \code{na.omit} (default) gives residuals, fitted
+values and predictions for the rows used, \code{na.exclude} pads them with \code{NA} to one value per row of \code{data},
+\code{na.fail} stops when any row is incomplete}
 }
 \description{
 \code{reg()} fits linear, generalized linear, ordinal, beta and zero-inflated models, with or

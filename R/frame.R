@@ -212,19 +212,34 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
     lhs_only <- setdiff(all.vars(fixed_f[[2]]), rv)
     if (length(lhs_only)) {
       yv <- tryCatch(eval(fixed_f[[2]], data, env), error = function(e) NULL)
-      if (!is.null(yv) && NROW(yv) == nrow(data)) yna <- if (is.matrix(yv)) rowSums(is.na(unclass(yv))) > 0 else is.na(yv)
+      if (!is.null(yv) && NROW(yv) == nrow(data)) {
+        yna <- if (is.matrix(yv)) rowSums(is.na(unclass(yv))) > 0 else is.na(yv)
+        if (is.numeric(yv) && !inherits(yv, "Surv") && any(is.infinite(yv[!yna])))
+          stop("infinite values in the response ", deparse(fixed_f[[2]]), " (", sum(is.infinite(yv[!yna])), " value(s)); remove or recode them", call. = FALSE)
+      }
       else lhs_only <- character(0)
     }
   }
   vars_cc <- setdiff(vars, lhs_only)
   if (is.data.frame(data)) {
     n0 <- nrow(data)
+    # constants of the formula's environment (pi, a scalar k in I(x^k)) are not variables: only data columns and
+    # vectors with one value per row take part in the complete-case rule
+    vars_cc <- vars_cc[vapply(vars_cc, function(v) v %in% names(data) || {
+      o <- tryCatch(get(v, envir = env), error = function(e) NULL); !is.null(o) && !is.function(o) && NROW(o) == n0 }, logical(1))]
     vf <- stats::reformulate(if (length(vars_cc)) paste0("`", vars_cc, "`") else "1", env = env)
     av <- stats::model.frame(vf, data = data, na.action = stats::na.pass)
   } else stop("data must be a data frame")
   ok <- stats::complete.cases(av)
   if (!is.null(yna)) ok <- ok & !yna
-  if (!is.null(weights)) { if (length(weights) != n0) stop("weights must have one value per row of data"); ok <- ok & !is.na(weights) }
+  # infinite values are errors, not missing values (as lm): a fit would otherwise return NaN estimates
+  inf_v <- names(av)[vapply(av, function(v) is.numeric(v) && any(is.infinite(unclass(v)[ok])), logical(1))]
+  if (length(inf_v)) stop("infinite values in ", paste(gsub("`", "", inf_v), collapse = ", "), " (", 
+                          sum(vapply(av[inf_v], function(v) { v <- unclass(v); if (is.matrix(v)) sum(rowSums(is.infinite(v[ok, , drop = FALSE])) > 0) else sum(is.infinite(v[ok])) }, 0)),
+                          " row(s)); remove or recode them", call. = FALSE)
+  # rows with zero weight carry no information: they are left out like incomplete rows, so the fit equals the fit
+  # without them (as lm, which also leaves them out of the residual degrees of freedom)
+  if (!is.null(weights)) { if (length(weights) != n0) stop("weights must have one value per row of data"); ok <- ok & !is.na(weights) & weights != 0 }
   if (!is.null(offset)) { if (length(offset) != n0) stop("offset must have one value per row of data"); ok <- ok & !is.na(offset) }
   keepv <- intersect(names(data), vars)
   d <- if (all(ok)) data[, keepv, drop = FALSE] else data[ok, keepv, drop = FALSE]
@@ -283,8 +298,8 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
   }
   if (length(sm_X)) X <- cbind(X, do.call(cbind, sm_X))
 
-  # rank deficiency: drop aliased fixed-effects columns
-  dropped <- character(0)
+  # rank deficiency: drop aliased fixed-effects columns (coef() reports them as NA, in the original column order)
+  dropped <- character(0); xnames_all <- colnames(X)
   if (ncol(X)) {
     if (nrow(X) > 5000) {                       # rank from the scaled cross-product (cheap for tall X)
       XtX <- crossprod(X); sc <- sqrt(pmax(diag(XtX), 1e-300)); qx <- qr(XtX / tcrossprod(sc), tol = 1e-9)
@@ -309,7 +324,7 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
 
   list(formula = formula, fixed_formula = fixed_f, terms = tt, xlevels = stats::.getXlevels(tt, mfx),
        contrasts = attr(X, "contrasts"), X = X, assign = attr(X, "assign"), yr = yr, weights = w, offset = off,
-       re = re, smooths = smooths, data = d, data_orig = data, rows = rows, n = n, dropped = dropped, env = env)
+       re = re, smooths = smooths, data = d, data_orig = data, rows = rows, n = n, dropped = dropped, xnames_all = xnames_all, env = env)
 }
 
 # 0-based integer codes and labels for a grouping expression (a, a:b, a:b:c, ...); interactions

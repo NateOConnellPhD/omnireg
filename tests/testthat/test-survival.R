@@ -227,8 +227,13 @@ test_that("interval-censored Fine-Gray: one cause is the interval-censored Cox N
   par <- c(runif(sum(mk), 0.01, 0.05), rnorm(K * p, 0, 0.3)); w <- runif(n, 0.5, 1.5)
   f <- function(z) ns$icfg_eval(z, X, as.integer(type), LI, as.integer(RI), mk, w, FALSE)$loglik
   e <- ns$icfg_eval(par, X, as.integer(type), LI, as.integer(RI), mk, w, TRUE)
-  expect_equal(e$grad, numDeriv::grad(f, par), tolerance = 1e-7)
-  expect_equal(e$H, numDeriv::hessian(f, par), tolerance = 1e-6)
+  # central differences: the log-likelihood for the gradient, the analytic gradient for the Hessian
+  h <- 1e-5 * pmax(abs(par), 0.01); E <- diag(h, length(par))
+  gfd <- vapply(seq_along(par), function(j) (f(par + E[, j]) - f(par - E[, j])) / (2 * h[j]), 0)
+  gr <- function(z) ns$icfg_eval(z, X, as.integer(type), LI, as.integer(RI), mk, w, TRUE)$grad
+  Hfd <- vapply(seq_along(par), function(j) (gr(par + E[, j]) - gr(par - E[, j])) / (2 * h[j]), numeric(length(par)))
+  expect_equal(e$grad, gfd, tolerance = 1e-7)
+  expect_equal(e$H, (Hfd + t(Hfd)) / 2, tolerance = 1e-6)
   f2 <- reg(survival::Surv(L, R, type = "interval2") ~ x1 + x2, d, family = fine_gray(1, event = ~ cause))
   expect_equal(dim(coef(f2, "all")), c(2L, 2L)); expect_equal(dim(vcov(f2, "all")), c(4L, 4L))
   pr <- predict(f2, data.frame(x1 = c(0, 1), x2 = 0), times = c(0.5, 1, 2))

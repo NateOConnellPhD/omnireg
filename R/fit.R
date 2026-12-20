@@ -101,6 +101,9 @@
 #'   fitted first, then the joint model by [reg_joint()]
 #' @param causal average treatment effects by weighting: [reg_causalspec()]; `formula` is the outcome model
 #'   `y ~ treatment` (IPW) or `y ~ covariates` (AIPW), fitted by [reg_ipw()] or [reg_aipw()]
+#' @param na.action rows with missing values are left out of the fit; `na.omit` (default) gives residuals, fitted
+#'   values and predictions for the rows used, `na.exclude` pads them with `NA` to one value per row of `data`,
+#'   `na.fail` stops when any row is incomplete
 #' @export
 reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL, offset = NULL, correlation = NULL,
                cov = NULL, ziformula = ~0, dispformula = ~1, penalty = c("none", "firth"), tune = NULL, nAGQ = 1L, contrasts = NULL,
@@ -108,7 +111,7 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
                id = NULL, corstr = "independence", waves = NULL, Mv = 1, R = NULL, scale.fix = FALSE, scale.value = 1,
                prior = NULL, chains = 4, iter = 2000, warmup = floor(iter / 2), adapt_delta = 0.8, max_treedepth = 10, seed = NULL,
                factorization = c("auto", "sparse", "block"), map = NULL, select = FALSE, discrete = FALSE, pql = FALSE, design = NULL,
-               mediation = NULL, nonlinear = NULL, multi = NULL, joint = NULL, causal = NULL) {
+               mediation = NULL, nonlinear = NULL, multi = NULL, joint = NULL, causal = NULL, na.action = na.omit) {
   cl <- match.call()
   if (!is.null(mediation)) return(reg_mediation_fit(cl, mediation, parent.frame()))
   if (!is.null(nonlinear) || !is.null(multi) || !is.null(joint) || !is.null(causal))
@@ -273,6 +276,13 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   fit0 <- fit_model(formula, data, family, REML, w_val, o_val, correlation, cov, match.arg(penalty), nAGQ, contrasts,
          control, factorization, start, cl, parent.frame(), ziformula = ziformula, dispformula = dispformula, pmap = map, select = select, discrete = discrete,
          pql = pql)
+  # nlminb's own end states at strict tolerances (X-, relative, absolute or singular convergence) are at the optimum
+  if (length(fit0$convergence) && !isTRUE(as.integer(fit0$convergence) == 0L) &&
+      !grepl("X-convergence|relative convergence|absolute function convergence|singular convergence", fit0$message %||% ""))
+    warning("the optimizer stopped before convergence (", fit0$message, "): the estimates may not be at the maximum; ",
+            "refit with other starting values (start =) or a larger control$maxit", call. = FALSE)
+  sep_check(fit0, match.arg(penalty))
+  fit0$na.action <- na_info(na.action, fit0$frame$rows, nrow(data), row.names(data))
   # what a refit to a new response needs (refit_fast): the resolved arguments; the model frame is kept in the fit
   fit0$refit_args <- list(family = family, REML = REML, weights = if (inherits(w_val, "varFunc")) w_val else NULL, correlation = correlation, cov = cov,
                           penalty = match.arg(penalty), nAGQ = nAGQ, contrasts = contrasts, control = control, factorization = factorization,
@@ -286,6 +296,13 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
                    factorization, start, cl, env, devFunOnly = FALSE, ziformula = ~0, dispformula = ~1, pmap = NULL, select = FALSE,
                    discrete = FALSE, pql = FALSE, frame = NULL, y_new = NULL) {
   omni_set_threads(omni_threads()); omni_set_la(la_mode())
+  # MASS::negative.binomial(theta): the engine's negative binomial with its dispersion held at the given theta
+  th_fix <- nb_fixed_theta(family)
+  if (!is.null(th_fix)) {
+    family <- nbinom2()
+    pmap <- utils::modifyList(if (is.null(pmap)) list() else pmap, list(disp = NA))
+    start <- utils::modifyList(if (is.null(start)) list() else start, list(extra = log(th_fix)))
+  }
   if (!is.null(pmap)) {
     names(pmap)[names(pmap) == "theta"] <- "cov"; names(pmap)[names(pmap) == "betazi"] <- "zi"
     names(pmap)[names(pmap) == "betadisp"] <- "disp"; names(pmap)[names(pmap) == "psi"] <- "family"
@@ -390,6 +407,9 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   }
   # ---- random-effects terms and covariance structures
   re <- c(mf$re, aux$re); nore <- length(re) == 0
+  re_identifiable(mf$re, X_fit, gauss_free_sigma = fam$code == 0 && is.null(correlation) && is.null(varfun) && is.null(pmap$disp) &&
+                    identical(deparse(dispformula), "~1") &&
+                    (is.null(mf$weights) || length(unique(mf$weights)) == 1L))
   reml_null <- is.null(REML)
   if (is.null(REML)) REML <- fam$code == 0
   reml_lap <- isTRUE(REML) && fam$code != 0
@@ -1138,13 +1158,45 @@ fit_glmm <- function(obj, ctrl, st, start) {
          else opt_lbfgsb(fn, gr, par0, lowr, uppr, ctrl, sdp, lsd, psc)
   }
   par <- o$par; ep <- to_eng(par)
+  ib <- np + seq_len(p)
+  if (firth && (is.null(pm) || (!anyNA(pm[ib]) && !anyDuplicated(pm[ib])))) {
+    # Firth: Fisher scoring on the modified score (Firth 1993; Heinze & Schemper 2002), beta <- beta + I^{-1} U*,
+    # from the quasi-Newton solution to full precision, the variance parameters held. The deviance-scale gradient
+    # of the penalized objective is -2 U*; I = X'WX, or with random effects the fixed-effect information of the
+    # Laplace-approximated likelihood (X'WX less the part the random effects take, as in the penalty itself)
+    dcur <- fn(par)
+    for (it in 1:100) {
+      ep <- to_eng(par); engine_dev(ptr, ep)
+      if (obj$nore) {
+        eta <- drop(Xe %*% par[ib]) + (if (is.null(obj$eng$offset)) 0 else obj$eng$offset)
+        W <- -engine_family_derivs(ptr, eta)[, 3]
+        I <- crossprod(Xe * sqrt(pmax(W, 0)))
+      } else {
+        w <- engine_weights(ptr); Xw <- Xe * w
+        ZWX <- engine_lambda(ptr, engine_Zt(ptr, Xw), TRUE); I <- crossprod(Xe, Xw) - crossprod(ZWX, engine_solveM(ptr, ZWX)); I <- (I + t(I)) / 2
+      }
+      st <- tryCatch(solve(I, -0.5 * gr(par)[ib]), error = function(e) NULL)
+      if (is.null(st) || !all(is.finite(st))) break
+      acc <- FALSE
+      for (a in 2^-(0:10)) {
+        pn <- par; pn[ib] <- par[ib] + a * st; dn <- fn(pn)
+        if (is.finite(dn) && dn <= dcur + 1e-12 * (1 + abs(dcur))) { par <- pn; dcur <- dn; acc <- TRUE; break }
+      }
+      # without random effects the gradient is exact and the steps go to rounding; with them the penalty's gradient is
+      # by differences, so the steps stop at its noise (and at most 20 of them)
+      if (!acc || max(abs(a * st) / (1 + abs(par[ib]))) < (if (obj$nore) 1e-12 else 1e-9) || (!obj$nore && it >= 20)) break
+    }
+    ep <- to_eng(par)
+  }
   dev <- fn(par); invisible(engine_dev(ptr, ep))
   # Hessian of the objective over the free parameters (central differences of the gradient)
   free <- which(!(sdp & par < 1e-6) & !(lsd & par < lowr + 0.5))
   H <- matrix(0, length(par), length(par))
   hh <- 1e-4 * pmax(abs(par), 0.1)
   if (isTRUE(obj$skip_hessian)) free <- integer(0)    # refits that need only the estimates (bootstrap)
-  gr_h <- if (firth && !obj$nore) function(par) { f0 <- firth; firth <<- FALSE; on.exit(firth <<- f0); gr(par) } else gr
+  # with Firth's penalty the covariance is the inverse information of the unpenalized likelihood at the penalized
+  # estimate (Heinze & Schemper 2002; as in logistf and brglm2), so the Hessian is of the unpenalized objective
+  gr_h <- if (firth) function(par) { f0 <- firth; firth <<- FALSE; on.exit(firth <<- f0); gr(par) } else gr
   hess <- function(par) {
     H <- matrix(0, length(par), length(par)); hh <- 1e-4 * pmax(abs(par), 0.1)
     for (j in free) {
@@ -1306,4 +1358,76 @@ arg_is_default <- function(expr, def, data, env) {
     return(FALSE)
   }
   is.atomic(def) && is.atomic(v) && length(v) == length(def) && isTRUE(all.equal(as.vector(v), as.vector(def), check.attributes = FALSE))
+}
+
+# the fixed theta of a MASS::negative.binomial(theta) family object (NULL for anything else)
+# rows left out of the fit (missing values, zero weights), classed for naresid() / napredict(): "omit" leaves the
+# residuals, fitted values and predictions at the rows used; "exclude" pads them with NA to one value per data row
+na_info <- function(na.action, rows, n0, rn) {
+  cls <- if (is.character(na.action)) match.arg(na.action, c("na.omit", "na.exclude", "na.fail"))
+         else if (identical(na.action, stats::na.exclude)) "na.exclude" else if (identical(na.action, stats::na.fail)) "na.fail"
+         else if (identical(na.action, stats::na.omit)) "na.omit" else stop("na.action: na.omit, na.exclude or na.fail")
+  om <- setdiff(seq_len(n0), rows)
+  if (cls == "na.fail" && length(om)) stop("missing values in the model variables (", length(om), " row(s)) and na.action = na.fail", call. = FALSE)
+  if (!length(om)) return(NULL)
+  structure(om, names = rn[om], class = if (cls == "na.exclude") "exclude" else "omit")
+}
+
+# Fitted means at the edge of the parameter space (glm.fit's rule, 10 machine epsilons): in a binomial model a
+# fitted probability of 0 or 1, in a Poisson model a fitted mean of 0. Such fits come from separated data, where
+# the maximum likelihood estimate of some coefficient is infinite and the reported estimate and SE are artefacts of
+# where the iterations stopped.
+sep_check <- function(fit, penalty) {
+  if (identical(penalty, "firth") || is.null(fit$family$family) || is.null(fit$fitted)) return(invisible())
+  mu <- fit$fitted; eps <- 10 * .Machine$double.eps
+  tr <- fit$eng$trials; if (!is.null(tr) && length(tr) == length(mu)) mu <- ifelse(tr > 0, mu / tr, NA)   # counts to proportions
+  if (identical(fit$family$family, "binomial") && any(mu < eps | mu > 1 - eps, na.rm = TRUE))
+    warning("fitted probabilities numerically 0 or 1 occurred: the data are probably separated (a combination of covariates ",
+            "predicts the outcome perfectly), so some coefficients are infinite and their estimates and standard errors ",
+            "are not meaningful. penalty = \"firth\" gives finite estimates", call. = FALSE)
+  if (identical(fit$family$family, "poisson") && any(mu < eps, na.rm = TRUE))
+    warning("fitted means numerically 0 occurred: a combination of covariates has only zero counts, so some coefficients ",
+            "are infinite and their estimates and standard errors are not meaningful. penalty = \"firth\" gives finite estimates",
+            call. = FALSE)
+  invisible()
+}
+
+# Random-effect terms whose variance the data cannot identify stop the fit with a reason, rather than returning an
+# arbitrary estimate: (a) in a Gaussian model with a free residual variance, a grouping factor with one level per
+# observation (its variance and the residual variance enter only as their sum); (b) any term whose columns for some
+# random-effect coefficient lie entirely in the span of the fixed effects (the group also appears as a fixed effect),
+# so the fixed effects absorb those random effects. (b) needs at least as many fixed columns as groups, which makes
+# the check free for ordinary models: it runs only when the number of groups does not exceed rank(X).
+re_identifiable <- function(re, X, gauss_free_sigma) {
+  n <- nrow(X); R <- NULL; rk <- NA
+  for (r in re) {
+    if (!identical(r$kind, "term")) next
+    cd <- r$codes; ng <- length(unique(cd)); lab <- paste0("(", paste(deparse(r$lhs), collapse = ""), " | ", r$group, ")")
+    if (gauss_free_sigma && ng == n && r$structure %in% c("us", "diag"))
+      stop("in ", lab, " every level of ", r$group, " has a single observation, so its variance and the residual variance ",
+           "enter the likelihood only as their sum and cannot be separated; drop the term", call. = FALSE)
+    if (!ncol(X)) next
+    if (is.na(rk)) rk <- qr(X)$rank
+    if (ng > rk) next
+    if (is.null(R)) { R <- tryCatch(chol(crossprod(X)), error = function(e) NULL); if (is.null(R)) next }
+    for (j in seq_len(ncol(r$Xt))) {
+      z <- r$Xt[, j]; nz <- z != 0; if (!any(nz)) next
+      g <- factor(cd[nz]); zz <- as.numeric(rowsum(z[nz]^2, g))
+      v <- rowsum(X[nz, , drop = FALSE] * z[nz], g)                       # X'z for each group's column
+      proj <- colSums(backsolve(R, t(v), transpose = TRUE)^2)              # squared length of its projection onto span(X)
+      if (all(zz - proj <= 1e-8 * zz))
+        stop("the random effects for ", colnames(r$Xt)[j], " in ", lab, " lie entirely in the span of the fixed effects ",
+             "(", r$group, " also enters the fixed part), so their variance is not identifiable. Remove ", r$group,
+             " from the fixed effects or drop the term", call. = FALSE)
+    }
+  }
+  invisible(TRUE)
+}
+
+nb_fixed_theta <- function(family) {
+  if (!is.list(family) || is.null(family$family) || !grepl("^Negative Binomial\\(", family$family)) return(NULL)
+  th <- tryCatch(get(".Theta", envir = environment(family$variance)), error = function(e) NULL)
+  if (is.null(th)) th <- suppressWarnings(as.numeric(sub("^Negative Binomial\\((.*)\\)$", "\\1", family$family)))
+  if (!is.numeric(th) || length(th) != 1 || !is.finite(th) || th <= 0) return(NULL)
+  th
 }

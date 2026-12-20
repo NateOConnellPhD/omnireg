@@ -537,6 +537,10 @@ public:
   double fixScale = 0.0;            // > 0: residual variance held at this value (PQL working models of known-scale families)
   // ---- GLMM state
   Vec u, eta, mu, w, d1, Xb; double pdev = 0, llConst = 0; int pirlsIter = 0;
+  // Poisson (log link): y log y - y per observation, taken out of each term y eta - mu and put back in llConst, so that
+  // the terms summed are O(1) near the fit rather than O(y log y): with counts of 1e5 the totals otherwise cancel in
+  // the last digits of sums of size 1e8 and the log-likelihood loses about six digits
+  Vec ylc;
   Vec gT, gR, gX;                    // LMM gradient parts: 2 tr(.), d r^2 / d theta, REML log|R_X|^2 part
   Vec lastE, lastH, lastZLv, lastC; // GLMM gradient pieces at the last gradient call
   // ---- cache
@@ -627,9 +631,22 @@ public:
   void setOffset(const Vec& o) { offset = o; }
   void initGLMM() {
     llConst = 0;
+    ylc = Vec::Zero(family == 2 ? n : 0);
     for (int i = 0; i < n; ++i) {
       if (family == 1) llConst += pw[i] * (lgam_ts(mtrials[i] + 1) - lgam_ts(y[i] + 1) - lgam_ts(mtrials[i] - y[i] + 1));
-      else if (family == 2 || family == 3) llConst -= pw[i] * lgam_ts(y[i] + 1);
+      else if (family == 2) {
+        const double yi = y[i];
+        if (yi > 0) {
+          ylc[i] = yi * std::log(yi) - yi;
+          // y log y - y - lgamma(y + 1) = -(log(2 pi y) / 2 + Stirling's series) without cancellation for large y
+          double c;
+          if (yi <= 15) c = ylc[i] - lgam_ts(yi + 1);
+          else { const double r = 1.0 / yi, r2 = r * r;
+            c = -(0.5 * std::log(2.0 * M_PI * yi) + r * (1.0 / 12 - r2 * (1.0 / 360 - r2 * (1.0 / 1260 - r2 / 1680)))); }
+          llConst += pw[i] * c;
+        }
+      }
+      else if (family == 3) llConst -= pw[i] * lgam_ts(y[i] + 1);
       else if (family == 4 && y[i] > 0) llConst -= pw[i] * std::log(y[i]);        // the -log y of (alpha - 1) log y (zeros: hurdle)
 
     }
@@ -1559,6 +1576,8 @@ public:
       Rcpp::Named("iter") = it, Rcpp::Named("message") = msg, Rcpp::Named("n_dev") = (double)(nDev - d0), Rcpp::Named("n_grad") = (double)(nGrad - g0));
   }
   Rcpp::List lmmResults() {
+    // no factor when the cross-product [X y]'[X y] is singular: the fixed effects reproduce the response exactly
+    if (R.rows() < p + 1 || R.cols() < p + 1) Rcpp::stop("the fixed effects fit the response exactly (zero residual sum of squares), so the residual variance is not estimable");
     Vec beta = betaLMM();
     Vec uu = solveM(Mat(bW.col(p) - bW.leftCols(p) * beta));
     Vec b = lambdaMul(uu, false);
@@ -1624,7 +1643,7 @@ public:
     const double yi = y[i];
     if (family >= 20) { jetObs<K>(i, e, ll, g1, g2, g3); return; }
     switch (family) {
-    case 2: { double m_ = std::exp(e); ll = yi * e - m_; g1 = yi - m_; g2 = -m_; g3 = -m_; break; }
+    case 2: { double m_ = std::exp(e); ll = yi * e - m_ - (ylc.size() ? ylc[i] : 0.0); g1 = yi - m_; g2 = -m_; g3 = -m_; break; }
     case 3: { double k = std::exp(ldOf(i)), m_ = std::exp(e), km = k + m_;
       ll = lgam_ts(yi + k) - lgam_ts(k) + k * std::log(k) + yi * e - (yi + k) * std::log(km);
       g1 = yi - (yi + k) * m_ / km; g2 = -(yi + k) * k * m_ / (km * km); g3 = -(yi + k) * k * m_ * (k - m_) / (km * km * km); break; }
@@ -2058,7 +2077,7 @@ public:
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(nth) schedule(static)
 #endif
-        for (int i = 0; i < n; ++i) tp[i] = pw[i] * (y[i] * e[i] - std::exp(e[i])); }
+        for (int i = 0; i < n; ++i) tp[i] = pw[i] * (y[i] * e[i] - std::exp(e[i]) - (ylc.size() ? ylc[i] : 0.0)); }
       else {
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(nth) schedule(static)
@@ -2068,7 +2087,7 @@ public:
       return -2.0 * (s + llConst) + penNorm(uu);
     }
     if (family == 1 && link == 0) { for (int i = 0; i < n; ++i) s += pw[i] * (y[i] * e[i] - mtrials[i] * l1pexp(e[i])); }
-    else if (family == 2 && !nzi) { for (int i = 0; i < n; ++i) s += pw[i] * (y[i] * e[i] - std::exp(e[i])); }
+    else if (family == 2 && !nzi) { for (int i = 0; i < n; ++i) s += pw[i] * (y[i] * e[i] - std::exp(e[i]) - (ylc.size() ? ylc[i] : 0.0)); }
     else for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; obs<0>(i, e[i], ll, g1, g2, g3); s += ll; }
     return -2.0 * (s + llConst) + penNorm(uu);
   }
@@ -3132,7 +3151,7 @@ public:
       ta.resize(n); tb.resize(n);
       for (int i = 0; i < n; ++i) ta[i] = std::min(eta[i], 700.0);
       penk::vexp(ta.data(), tb.data(), n);
-      for (int i = 0; i < n; ++i) { const double yi = m.y[i], mu = eta[i] > 700.0 ? std::exp(eta[i]) : tb[i]; s += yi * eta[i] - mu; d1[i] = yi - mu; }
+      for (int i = 0; i < n; ++i) { const double yi = m.y[i], mu = eta[i] > 700.0 ? std::exp(eta[i]) : tb[i]; s += yi * eta[i] - mu - (m.ylc.size() ? m.ylc[i] : 0.0); d1[i] = yi - mu; }
     } else
       for (int i = 0; i < n; ++i) { double ll, g1, g2, g3; m.obs<1>(i, eta[i], ll, g1, g2, g3); s += ll; d1[i] = g1; }
     if (!std::isfinite(s)) return -INF;

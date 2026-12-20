@@ -109,7 +109,7 @@ reg_joint <- function(long, surv, data_surv, id, time, association = c("value", 
     c(gb, gs, gL, gg, ga, gbase)
   }
   # centres and scales from the longitudinal fit
-  sig <- long$sigma; D0 <- long$varcor[[1]]; if (is.null(D0)) stop("reg_joint(): random-effects covariance not found")
+  sig <- long$sigma; D0 <- if (length(long$varcor)) long$varcor[[1]] else NULL; if (is.null(D0)) stop("reg_joint(): random-effects covariance not found")
   D0 <- as.matrix(D0); Di <- solve(D0); bh <- matrix(0, N, q); Cs <- matrix(0, N, q * q)
   for (i in seq_len(N)) { rr <- (lstart[i] + 1):lstart[i + 1]; Zi <- Z[rr, , drop = FALSE]
     V <- solve(crossprod(Zi) / sig^2 + Di); bh[i, ] <- V %*% crossprod(Zi, y[rr] - X[rr, , drop = FALSE] %*% long$beta) / sig^2; Cs[i, ] <- t(chol(V)) }

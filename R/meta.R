@@ -273,7 +273,7 @@ reg_leave1out <- function(fit) {
 plot.reg_meta <- function(x, level = 0.95, ...) {
   z <- stats::qnorm(1 - (1 - level) / 2); se <- sqrt(x$vi)
   d <- data.frame(study = factor(x$slab, levels = rev(x$slab)), y = x$yi, lo = x$yi - z * se, hi = x$yi + z * se, w = x$weights)
-  g <- ggplot2::ggplot(d, ggplot2::aes(.data$y, .data$study)) + ggplot2::geom_errorbarh(ggplot2::aes(xmin = .data$lo, xmax = .data$hi), height = 0.2) +
+  g <- ggplot2::ggplot(d, ggplot2::aes(.data$y, .data$study)) + ggplot2::geom_errorbar(ggplot2::aes(xmin = .data$lo, xmax = .data$hi), width = 0.2, orientation = "y") +
     ggplot2::geom_point(ggplot2::aes(size = .data$w), shape = 15) + ggplot2::scale_size_area(max_size = 4, guide = "none") +
     ggplot2::labs(x = "Effect", y = NULL, title = "Forest plot") + ggplot2::theme_minimal()
   if (x$p == 1) { tb <- meta_coef_table(x, level)

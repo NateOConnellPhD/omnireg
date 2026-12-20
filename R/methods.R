@@ -5,11 +5,40 @@
 #' @export
 fixef.regfit <- function(object, ...) object$beta
 #' @export
-ranef.regfit <- function(object, ...) object$ranef
+ranef.regfit <- function(object, condVar = FALSE, ...) {
+  out <- object$ranef
+  if (!isTRUE(condVar) || !length(out)) return(out)
+  cv <- ranef_condvar(object)
+  for (g in names(out)) if (!is.null(cv[[g]])) attr(out[[g]], "postVar") <- cv[[g]]
+  out
+}
+# conditional covariances of the random effects given the data at the estimates (lme4's condVar): the k x k diagonal
+# blocks of s^2 Lambda M^{-1} Lambda' per level, M = Lambda'Z'WZ Lambda + I at the conditional modes (s^2 = sigma^2
+# for linear mixed models, 1 otherwise; Laplace for GLMMs), by solves with M's factor in blocks of columns
+ranef_condvar <- function(fit) {
+  ptr <- engine_ptr(fit); invisible(engine_dev(ptr, fit$epar))
+  sz <- vapply(seq_along(fit$re), function(i) ncol(fit$re_Xt[[i]]) * length(fit$re[[i]]$levels), 0)
+  off <- c(0, cumsum(sz)); q <- sum(sz); s2 <- if (fit$family$code == 0) fit$sigma^2 else 1
+  out <- list()
+  for (i in which(vapply(fit$re, function(r) identical(r$kind, "term"), NA))) {
+    g <- fit$re[[i]]$group; if (is.null(fit$ranef[[g]])) next
+    k <- ncol(fit$re_Xt[[i]]); J <- length(fit$re[[i]]$levels); A <- array(0, c(k, k, J))
+    lv_per <- max(1L, floor(256 / k))
+    for (j0 in seq(1, J, by = lv_per)) {
+      js <- j0:min(J, j0 + lv_per - 1); cols <- off[i] + as.vector(outer(seq_len(k), (js - 1) * k, `+`))
+      E <- matrix(0, q, length(cols)); E[cbind(cols, seq_along(cols))] <- 1
+      C <- engine_lambda(ptr, engine_solveM(ptr, engine_lambda(ptr, E, TRUE)), FALSE)
+      for (t in seq_along(js)) { rr <- off[i] + (js[t] - 1) * k + seq_len(k); A[, , js[t]] <- s2 * C[rr, (t - 1) * k + seq_len(k), drop = FALSE] }
+    }
+    dimnames(A) <- list(colnames(fit$ranef[[g]]), colnames(fit$ranef[[g]]), rownames(fit$ranef[[g]]))
+    out[[g]] <- A
+  }
+  out
+}
 #' @export
 VarCorr.regfit <- function(x, sigma = 1, ...) x$varcor
 #' @export
-vcov.regfit <- function(object, type = c("model", "CR0", "CR1", "CR2"), cluster = NULL, ...) {
+vcov.regfit <- function(object, type = c("model", "CR0", "CR1", "CR2", "CR3"), cluster = NULL, ...) {
   if (identical(object$type, "bayes")) return(object$vcov)    # posterior covariance of the fixed effects
   if (identical(object$type, "gee")) return(object$gee$V[[gee_vtype(if (missing(type)) NULL else type, object$gee$vdefault)]])
   type <- match.arg(type)
@@ -32,7 +61,7 @@ model.matrix.regfit <- function(object, ...) object$X
 df.residual.regfit <- function(object, ...) object$nobs - length(object$beta) - (if (object$family$code == 0) 0 else 0)
 #' @export
 coef.regfit <- function(object, ...) {
-  if (object$nore || !length(object$ranef)) return(object$beta)
+  if (object$nore || !length(object$ranef)) return(with_aliased(object, object$beta))
   lapply(object$ranef, function(R) {
     B <- matrix(object$beta, nrow(R), length(object$beta), byrow = TRUE, dimnames = list(rownames(R), names(object$beta)))
     for (cn in colnames(R)) if (cn %in% colnames(B)) B[, cn] <- B[, cn] + R[, cn]
@@ -40,10 +69,18 @@ coef.regfit <- function(object, ...) {
   })
 }
 #' @export
-fitted.regfit <- function(object, ...) {
-  f <- object$fitted
+fitted.regfit <- function(object, ...) stats::naresid(object$na.action, fitted_core(object))
+fitted_core <- function(object) {
   if (object$family$ordinal) return(stats::predict(object, type = "mean"))
-  f
+  tr <- if (identical(object$family$family, "binomial")) { if (!is.null(object$trials)) object$trials else object$eng$trials } else NULL
+  if (!is.null(tr) && length(tr) == length(object$fitted)) return(object$fitted / tr)   # proportions, as glm and lme4
+  object$fitted
+}
+# coefficients of a model whose design was rank deficient: the aliased columns as NA, in the design's column order (lm)
+with_aliased <- function(object, b) {
+  al <- object$frame$dropped; xa <- object$frame$xnames_all
+  if (!length(al) || is.null(xa) || !all(names(b) %in% xa)) return(b)
+  out <- stats::setNames(rep(NA_real_, length(xa)), xa); out[names(b)] <- b; out
 }
 
 # SD / correlation display of a covariance matrix
@@ -140,6 +177,8 @@ print.regfit <- function(x, digits = 4, ...) {
       cat(" ", g, "\n"); print(round(sdcor_mat(x$varcor[[g]]), digits), na.print = "") }
   }
   if (x$family$code == 0) cat(sprintf("  Residual SD: %.*f\n", digits, x$sigma))
+  sg <- tryCatch(reg_singular(x), error = function(e) FALSE)
+  if (isTRUE(sg)) cat("  Singular fit (boundary estimate):", paste(attr(sg, "detail"), collapse = "; "), "\n")
   if (length(x$smooth_var)) { se <- tryCatch(smooth_edf(x), error = function(e) NULL)
     if (!is.null(se)) cat(sprintf("Smooth terms: %s\n", paste(sprintf("%s (edf %.2f)", names(se$edf), se$edf), collapse = ", "))) }
   cat("\nFixed effects:\n"); print(round(x$beta, digits))

@@ -93,16 +93,16 @@ augment.regfit <- function(x, data = NULL, newdata = NULL, type.predict = c("res
   type.predict <- match.arg(type.predict)
   if (!is.null(newdata)) { d <- as.data.frame(newdata); d$.fitted <- as.numeric(stats::predict(x, newdata, type = type.predict)); return(tibble_or_df(d)) }
   d <- if (is.null(data)) x$frame$data_orig[x$frame$rows, , drop = FALSE] else as.data.frame(data)[x$frame$rows, , drop = FALSE]
-  d$.fitted <- as.numeric(if (type.predict == "response") stats::fitted(x) else x$eta)
-  d$.resid <- as.numeric(stats::residuals(x, "response"))
+  d$.fitted <- as.numeric(if (type.predict == "response") fitted_core(x) else x$eta)
+  d$.resid <- as.numeric(resid_core(x, "response"))
   if (has_vc(x)) d$.fixed <- as.numeric(if (type.predict == "response" && x$family$code != 0) x$family$linkinv(x$eta_fixed) else x$eta_fixed)
   else if (x$type %in% c("lm", "glm")) {
     inf <- tryCatch(influence_closed(x), error = function(e) NULL)
     if (!is.null(inf)) { d$.hat <- inf$hat; d$.cooksd <- inf$cooks
       n <- x$nobs; p <- length(x$beta)
       d$.std.resid <- if (x$type == "lm") { w <- if (is.null(x$weights)) 1 else x$weights; (x$y - x$fitted) * sqrt(w) / (x$sigma * sqrt(1 - inf$hat)) } else {
-        phi <- if (x$family$family %in% c("binomial", "poisson")) 1 else sum(stats::residuals(x, "pearson")^2) / (n - p)
-        as.numeric(stats::residuals(x, "deviance")) / sqrt(phi * (1 - inf$hat)) } }
+        phi <- if (x$family$family %in% c("binomial", "poisson")) 1 else sum(resid_core(x, "pearson")^2) / (n - p)
+        as.numeric(resid_core(x, "deviance")) / sqrt(phi * (1 - inf$hat)) } }
   }
   rownames(d) <- NULL
   tibble_or_df(d)

@@ -127,7 +127,7 @@ re_table <- function(fit, level = 0.95) {
 #' @param object an regfit
 #' @param ddf denominator df: "Satterthwaite" (default for linear mixed models), "Kenward-Roger",
 #'   "between-within", "residual", or "asymptotic" (z tests; default for non-gaussian families)
-#' @param vcov "model" (default) or cluster-robust "CR0" / "CR1"
+#' @param vcov "model" (default) or cluster-robust "CR0", "CR1", "CR2" (Bell-McCaffrey / Pustejovsky-Tipton) or "CR3" (models without random effects)
 #' @param cluster cluster for robust covariance: vector, column name or one-sided formula; default
 #'   the random-effects grouping factor with the fewest levels
 #' @param level confidence level
@@ -286,7 +286,8 @@ print.summary.regfit <- function(x, digits = 4, ...) {
   if (!fit$nore && length(fit$psi)) {
     sdz <- unlist(lapply(seq_along(fit$structs), function(i) { st <- fit$structs[[i]]; p <- fit$psi[[i]]
       if (!length(p) || fit$re[[i]]$kind == "smooth" || !is.null(fit$re[[i]]$aux_smooth)) return(FALSE); if (st$type == "us") { k <- st$k; d <- if (k == 1) 1 else cumsum(c(1, k:2)); p[d] <= 1e-6 } else p[st$lower == 0 & is.finite(st$lower)] <= 1e-6 }))
-    if (any(sdz, na.rm = TRUE)) cat("\nNote: singular fit (at least one random-effect SD is estimated at zero).\n")
+    sg <- reg_singular(fit)
+    if (isTRUE(sg)) cat("\nNote: singular fit (boundary estimate):", paste(attr(sg, "detail"), collapse = "; "), "\n")
   }
   r2 <- if (fit$type %in% c("rlm", "rglm", "rp", "ic_cox") || !is.null(fit$svy) || !is.null(fit$ipw) || !is.null(fit$pwexp)) NULL else tryCatch(reg_r2(fit), error = function(e) NULL)
   if (!is.null(r2) && is.finite(r2$R2_marginal)) {
@@ -523,7 +524,9 @@ print.reg_anova <- function(x, digits = 4, ...) {
   ty <- attr(x, "type"); if (is.null(ty)) ty <- "III"
   lab <- c(satterthwaite = "Satterthwaite", `kenward-roger` = "Kenward-Roger", `kenward-roger-observed` = "Kenward-Roger (observed information)", `between-within` = "between-within",
            residual = "residual", asymptotic = "asymptotic (Wald chi-square)")[attr(x, "ddf")]
-  if (!is.null(attr(x, "lrt"))) { cat("Likelihood-ratio tests\n"); y <- as.data.frame(unclass(x)); print(y, digits = digits, row.names = FALSE); return(invisible(x)) }
+  if (!is.null(attr(x, "lrt"))) { cat("Likelihood-ratio tests\n"); y <- as.data.frame(unclass(x)); print(y, digits = digits, row.names = FALSE)
+    if (!is.null(x$reference)) cat("Added variance components are tested against the chi-bar-square mixture in 'reference' (the null SD is on\nthe boundary; Self and Liang 1987, Stram and Lee 1994); p.naive uses chi2(Df).\n")
+    return(invisible(x)) }
   if (identical(attr(x, "ddf"), "cluster")) lab <- "clusters - p"
   cat(sprintf("Type %s tests of fixed effects (%s)\n", ty, if (attr(x, "vcov") == "CR2") "CR2 covariance, Hotelling T-squared approximation (HTZ)" else
     paste0(lab, " df", if (attr(x, "vcov") != "model") paste0(", ", attr(x, "vcov"), " covariance") else "")))
@@ -536,19 +539,34 @@ print.reg_anova <- function(x, digits = 4, ...) {
 
 lrt_table <- function(fits, deparse_names) {
   lmm <- vapply(fits, function(f) f$family$code == 0, NA)
-  if (any(vapply(fits, `[[`, NA, "REML")) && all(lmm)) {
+  reml <- vapply(fits, function(f) isTRUE(f$REML), NA)
+  if (any(reml) && all(lmm)) {
     Xs <- lapply(fits, function(f) sort(colnames(f$X)))
-    if (length(unique(Xs)) > 1) {
-      message("refitting REML fits with ML (fixed effects differ)")
-      fits <- lapply(fits, function(f) if (f$REML) stats::update(f, REML = FALSE) else f)
+    if (length(unique(Xs)) > 1 || !all(reml)) {
+      message(if (length(unique(Xs)) > 1) "refitting REML fits with ML (fixed effects differ)" else "refitting REML fits with ML (some fits are ML)")
+      fits <- lapply(fits, function(f) if (isTRUE(f$REML)) stats::update(f, REML = FALSE) else f)
     }
   }
   o <- order(vapply(fits, `[[`, 0, "npar")); fits <- fits[o]; nm <- deparse_names[o]
   ll <- vapply(fits, `[[`, 0, "logLik"); np <- vapply(fits, `[[`, 0, "npar"); nobs <- vapply(fits, `[[`, 0, "nobs")
   if (length(unique(nobs)) > 1) warning("models are fitted to different numbers of observations")
   chisq <- c(NA, 2 * diff(ll)); dfd <- c(NA, diff(np))
+  pv <- stats::pchisq(chisq, dfd, lower.tail = FALSE); pnaive <- pv; how <- rep(NA_character_, length(fits))
+  # a model that adds variance components to the one before it, with the same fixed effects: the null value of each
+  # added standard deviation is on the boundary, so the reference distribution is a chi-bar-square mixture
+  for (i in seq_along(fits)[-1]) {
+    a <- fits[[i - 1]]; b <- fits[[i]]
+    same_fixed <- identical(sort(colnames(a$X)), sort(colnames(b$X))) && identical(a$family$family, b$family$family) && a$nobs == b$nobs
+    sa <- re_signature(a); sb <- re_signature(b); m <- sb$nsd - sa$nsd
+    nested <- all(vapply(sa$terms, function(t) any(vapply(sb$terms, function(u) u$group == t$group && all(t$cols %in% u$cols), NA)), NA))
+    if (same_fixed && m >= 1 && nested && dfd[i] >= m && isTRUE(a$REML) == isTRUE(b$REML)) {
+      pv[i] <- chibar_p(chisq[i], dfd[i], m)
+      how[i] <- if (m == 1) sprintf("0.5 chi2(%d) + 0.5 chi2(%d)", dfd[i] - 1, dfd[i]) else sprintf("chi-bar-square, %d boundary parameters", m)
+    }
+  }
   tab <- data.frame(model = nm, npar = np, AIC = -2 * ll + 2 * np, BIC = -2 * ll + log(nobs) * np, logLik = ll,
-                    deviance = -2 * ll, Chisq = chisq, Df = dfd, p.value = stats::pchisq(chisq, dfd, lower.tail = FALSE))
+                    deviance = -2 * ll, Chisq = chisq, Df = dfd, p.value = pv)
+  if (any(!is.na(how))) { tab$p.naive <- pnaive; tab$reference <- how }
   structure(tab, class = c("reg_anova", "data.frame"), lrt = TRUE)
 }
 
@@ -568,4 +586,57 @@ update.regfit <- function(object, ..., evaluate = TRUE) {
     }
   }
   if (evaluate) eval(cl, object$frame$env) else cl
+}
+
+#' Is a mixed-model fit singular?
+#'
+#' A fit is singular when an estimated random-effect covariance matrix is singular: a standard deviation at zero, or
+#' (unstructured terms) a correlation at plus or minus one, seen as a zero on the diagonal of the term's Cholesky factor
+#' (relative to the residual SD for linear mixed models), as lme4's `isSingular()`.
+#' @param fit a fitted model
+#' @param tol tolerance on the Cholesky diagonal / standard deviations
+#' @return `TRUE` or `FALSE`, with attribute `"detail"`: one line per singular term
+#' @export
+reg_singular <- function(fit, tol = 1e-4) {
+  det <- character(0)
+  if (!inherits(fit, "regfit") || isTRUE(fit$nore) || !length(fit$psi) || is.null(fit$structs)) return(structure(FALSE, detail = det))
+  for (i in seq_along(fit$structs)) {
+    st <- fit$structs[[i]]; p <- fit$psi[[i]]; r <- fit$re[[i]]
+    if (!length(p) || identical(r$kind, "smooth") || identical(r$kind, "fixed") || !is.null(r$aux_smooth)) next
+    grp <- r$group; cn <- colnames(fit$varcor[[grp]]) %||% colnames(r$Xt) %||% paste0("V", seq_len(st$k %||% 1L))   # varcor by name: it leaves out smooth terms
+    if (identical(st$type, "us")) {
+      k <- st$k; L <- matrix(0, k, k); L[lower.tri(L, diag = TRUE)] <- p
+      for (j in seq_len(k)) if (abs(L[j, j]) <= tol) {
+        det <- c(det, if (sum(L[j, seq_len(j - 1)]^2) <= tol^2) sprintf("%s: the SD of %s is zero", grp, cn[j])
+                      else sprintf("%s: %s is perfectly correlated with the other terms (correlation at +/-1)", grp, cn[j]))
+      }
+    } else {
+      sdp <- is.finite(st$lower) & st$lower == 0
+      if (any(sdp & p <= tol)) det <- c(det, sprintf("%s: %s at zero", grp, paste(st$names[sdp & p <= tol], collapse = ", ")))
+    }
+  }
+  structure(length(det) > 0, detail = det)
+}
+
+# number of variance (standard-deviation) parameters of a fit's random effects, and its terms, for boundary LRTs
+re_signature <- function(fit) {
+  if (!inherits(fit, "regfit") || isTRUE(fit$nore) || is.null(fit$structs)) return(list(nsd = 0L, terms = list()))
+  nsd <- 0L; terms <- list()
+  for (i in seq_along(fit$structs)) {
+    st <- fit$structs[[i]]; r <- fit$re[[i]]
+    if (identical(r$kind, "smooth") || identical(r$kind, "fixed") || !is.null(r$aux_smooth)) next
+    nsd <- nsd + sum(is.finite(st$lower) & st$lower == 0)
+    terms[[length(terms) + 1]] <- list(group = paste(sort(strsplit(r$group, ":", fixed = TRUE)[[1]]), collapse = ":"),
+                                       cols = colnames(fit$varcor[[r$group]]) %||% colnames(r$Xt) %||% character(0))
+  }
+  list(nsd = nsd, terms = terms)
+}
+
+# chi-bar-square p-value for adding m variance components and dfd parameters in all (Self and Liang 1987; Stram and
+# Lee 1994): sum_j choose(m, j) 2^-m P(chi2_{dfd - m + j} > lr), chi2_0 a point mass at zero
+chibar_p <- function(lr, dfd, m) {
+  if (!is.finite(lr)) return(NA_real_)
+  if (lr <= 0) return(1)
+  w <- stats::dbinom(0:m, m, 0.5); df <- dfd - m + 0:m
+  sum(w * ifelse(df == 0, 0, stats::pchisq(lr, pmax(df, 1), lower.tail = FALSE)))
 }

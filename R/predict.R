@@ -274,10 +274,23 @@ ordinal_probs <- function(fit, eta) {
 predict.regfit <- function(object, newdata = NULL, re.form = NULL, type = c("link", "response", "prob", "class", "mean", "conditional", "zprob", "disp"),
                           se.fit = FALSE, interval = c("none", "confidence", "prediction"), level = 0.95,
                           allow.new.levels = TRUE, unconditional = FALSE, ...) {
+  out <- predict_core(object, newdata = newdata, re.form = re.form, type = if (missing(type)) NULL else type, se.fit = se.fit,
+                      interval = if (missing(interval)) NULL else interval, level = level, allow.new.levels = allow.new.levels,
+                      unconditional = unconditional, ...)
+  if (!is.null(newdata) || !inherits(object$na.action, "exclude")) return(out)
+  # na.action = na.exclude: predictions for the fitting data padded with NA at the excluded rows
+  pad <- function(v) if (is.numeric(v) && (NROW(v) == object$nobs)) stats::napredict(object$na.action, v) else v
+  if (is.list(out) && !is.data.frame(out)) lapply(out, pad) else pad(out)
+}
+predict_core <- function(object, newdata = NULL, re.form = NULL, type = c("link", "response", "prob", "class", "mean", "conditional", "zprob", "disp"),
+                          se.fit = FALSE, interval = c("none", "confidence", "prediction"), level = 0.95,
+                          allow.new.levels = TRUE, unconditional = FALSE, ...) {
+  if (is.null(type)) type <- eval(formals(predict_core)$type); if (is.null(interval)) interval <- eval(formals(predict_core)$interval)
+  missing_type <- length(type) > 1
   if (!is.null(object$nl)) return(predict_nl(object, newdata, re.form))
-  if (identical(object$type, "categorical")) return(predict_categorical(object, newdata, type = if (missing(type)) "prob" else type, re.form = re.form))
-  if (identical(object$type, "cox")) return(predict_cox(object, newdata, type = if (missing(type)) "lp" else type, re.form = re.form, se.fit = se.fit, ...))
-  if (identical(object$type, "cure")) return(predict_cure(object, newdata, if (missing(type)) "cure" else type))
+  if (identical(object$type, "categorical")) return(predict_categorical(object, newdata, type = if (missing_type) "prob" else type, re.form = re.form))
+  if (identical(object$type, "cox")) return(predict_cox(object, newdata, type = if (missing_type) "lp" else type, re.form = re.form, se.fit = se.fit, ...))
+  if (identical(object$type, "cure")) return(predict_cure(object, newdata, if (missing_type) "cure" else type))
   if (identical(object$type, "coxlp")) { object$type <- "cox"; type <- "link" }
   type <- match.arg(type); interval <- match.arg(interval)
   fit <- object
@@ -351,7 +364,9 @@ predict.regfit <- function(object, newdata = NULL, re.form = NULL, type = c("lin
                                            "use type = \"link\"")
   }
   if (interval == "none" && !se.fit) return(out)
-  z <- stats::qnorm(1 - (1 - level) / 2)
+  # t quantiles on the residual df where the model's own inference uses them (lm, gls: as predict.lm), else normal
+  rdf <- if (fit$type %in% c("lm", "gls", "rlm") && identical(norm_ddf(fit, NULL), "residual")) fit$nobs - length(fit$beta) else Inf
+  z <- stats::qt(1 - (1 - level) / 2, rdf)
   res <- data.frame(fit = out)
   if (se.fit) res$se.fit <- if (type == "link" || fam$code == 0) se else abs(fam$mu.eta(eta)) * se
   if (interval == "confidence") {
@@ -378,7 +393,12 @@ predict.regfit <- function(object, newdata = NULL, re.form = NULL, type = c("lin
 #' @export
 residuals.regfit <- function(object, type = c("response", "pearson", "deviance", "working", "normalized"), ...) {
   if (identical(object$type, "cox")) return(cox_residuals(object, if (missing(type)) "martingale" else type))
-  type <- match.arg(type); fit <- object; fam <- fit$family
+  stats::naresid(object$na.action, resid_core(object, match.arg(type)))
+}
+# residuals of the rows used in the fit (no padding for na.action = na.exclude): what internal code works with
+resid_core <- function(object, type = "response") {
+  if (identical(object$type, "cox")) return(cox_residuals(object, type))
+  fit <- object; fam <- fit$family
   if (fit$type %in% c("rq", "lqmm")) { if (type != "response") stop("quantile regression: response residuals only"); return(fit$y - fit$fitted) }
   if (identical(fit$type, "gee")) {
     mu <- fit$fitted
@@ -391,8 +411,10 @@ residuals.regfit <- function(object, type = c("response", "pearson", "deviance",
   }
   y <- fit$y; mu <- fit$fitted
   if (fam$code == 0) {
+    # Pearson and deviance residuals are not divided by the residual SD (as glm and lme4: the dispersion stays out);
+    # they carry the prior weights and any variance function. "normalized" divides by sigma (and whitens: nlme)
     r <- y - mu
-    if (type %in% c("pearson", "deviance")) { r <- r / fit$sigma; if (!is.null(fit$weights)) r <- r * sqrt(fit$weights)
+    if (type %in% c("pearson", "deviance")) { if (!is.null(fit$weights)) r <- r * sqrt(fit$weights)
       if (!is.null(fit$rs)) { s <- rs_sd(fit$rs, fit$rs_par); if (!is.null(s)) r <- r / s } }
     if (type == "normalized") {
       r <- (y - mu); if (!is.null(fit$weights)) r <- r * sqrt(fit$weights)
@@ -404,7 +426,7 @@ residuals.regfit <- function(object, type = c("response", "pearson", "deviance",
   m <- if (!is.null(fit$trials)) fit$trials else 1
   ptr <- engine_ptr(fit)
   if (!is.null(fit$cratio)) stop("residuals for continuation-ratio models are not available")
-  if (type == "response") return(y - mu)
+  if (type == "response") return((y - mu) / m)        # binomial with trials: on the proportion scale (glm, lme4)
   if (type == "working") return((y - fam$linkinv(fit$eta) * m) / fam$mu.eta(fit$eta) / m)
   v <- cond_var(fit)
   if (type == "pearson") return((y - mu) / sqrt(v))
