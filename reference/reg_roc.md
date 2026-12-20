@@ -1,9 +1,10 @@
 # ROC curve and calibration plot for binary outcomes
 
-\`reg_roc()\`: the ROC curve of the model's predicted probabilities
-(population level unless \`re.form = NULL\`), its AUC with the DeLong
-standard error and CI (as pROC), and \`plot()\`.
-\`reg_plot_calibration()\`: observed against predicted outcome: the mean
+`reg_roc()`: the ROC curve of the model's predicted probabilities
+(population level unless `re.form = NULL`), its AUC with the DeLong
+standard error and CI (as pROC), and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html).
+`reg_plot_calibration()`: observed against predicted outcome: the mean
 observed outcome in equal-count bins of the prediction (with binomial or
 t CIs), a loess curve over all observations, and the identity line; the
 calibration intercept and slope (logistic recalibration for binary

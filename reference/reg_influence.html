@@ -4,13 +4,13 @@ weighted design, as stats' influence measures for lm / glm. For GLMs, DFBETA is 
 from deleting a case, from the working residuals, and DFBETAS scale it by the model's dispersion where
 that is fixed (binomial, Poisson): the definitions stats uses from R 4.6 (earlier versions used
 deviance residuals and a leave-one-out scale for every family). With random effects: the model is refitted
-without each level of a grouping factor (`groups`, default the first) and Cook's distance and the
+without each level of a grouping factor (groups, default the first) and Cook's distance and the
 DFBETAS of the fixed effects are computed from the refits, as lme4's influence() / car."><meta property="og:description" content="For models without random effects: leverages (hat values), Cook's distances and DFBETAS from the
 weighted design, as stats' influence measures for lm / glm. For GLMs, DFBETA is the one-step change
 from deleting a case, from the working residuals, and DFBETAS scale it by the model's dispersion where
 that is fixed (binomial, Poisson): the definitions stats uses from R 4.6 (earlier versions used
 deviance residuals and a leave-one-out scale for every family). With random effects: the model is refitted
-without each level of a grouping factor (`groups`, default the first) and Cook's distance and the
+without each level of a grouping factor (groups, default the first) and Cook's distance and the
 DFBETAS of the fixed effects are computed from the refits, as lme4's influence() / car."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
@@ -32,6 +32,7 @@ DFBETAS of the fixed effects are computed from the refits, as lme4's influence()
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesian.html">Bayesian fits</a></li>
+    <li><a class="dropdown-item" href="../articles/reference.html">omnireg reference manual</a></li>
     <li><a class="dropdown-item" href="../articles/survival-causal.html">Survival, causal inference and mediation</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -57,7 +58,7 @@ weighted design, as stats' influence measures for lm / glm. For GLMs, DFBETA is 
 from deleting a case, from the working residuals, and DFBETAS scale it by the model's dispersion where
 that is fixed (binomial, Poisson): the definitions stats uses from R 4.6 (earlier versions used
 deviance residuals and a leave-one-out scale for every family). With random effects: the model is refitted
-without each level of a grouping factor (`groups`, default the first) and Cook's distance and the
+without each level of a grouping factor (<code>groups</code>, default the first) and Cook's distance and the
 DFBETAS of the fixed effects are computed from the refits, as lme4's influence() / car.</p>
     </div>
 

@@ -99,7 +99,7 @@ reg_table(
 - format:
 
   "html" (default), "latex", "markdown", "docx" (a Word file with native
-  tables; needs \`file\`) or "data.frame"
+  tables; needs `file`) or "data.frame"
 
 - file:
 

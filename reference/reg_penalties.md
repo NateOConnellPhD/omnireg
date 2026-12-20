@@ -1,12 +1,17 @@
 # Penalties for penalized regression
 
-Penalty specifications for the \`penalty\` argument of \[reg()\] (and
-for \[reg_penalized()\]). The fit minimizes the (weighted) average
-negative log-likelihood of the model plus the penalty, along a path of
-penalty levels \\\lambda\\, by coordinate descent on standardized
-predictors (Friedman, Hastie and Tibshirani 2010), with strong-rule
-screening (Tibshirani et al. 2012). The penalty level is chosen as set
-by \`tune\` in \[reg()\] (see \[reg_tune()\]).
+Penalty specifications for the `penalty` argument of
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+(and for
+[`reg_penalized()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalized.md)).
+The fit minimizes the (weighted) average negative log-likelihood of the
+model plus the penalty, along a path of penalty levels \\\lambda\\, by
+coordinate descent on standardized predictors (Friedman, Hastie and
+Tibshirani 2010), with strong-rule screening (Tibshirani et al. 2012).
+The penalty level is chosen as set by `tune` in
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+(see
+[`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md)).
 
 ## Usage
 
@@ -58,12 +63,11 @@ adaptive_lasso(
 - groups:
 
   group of each column of the design matrix (excluding the intercept): a
-  vector, or \`NULL\` for one group per formula term
+  vector, or `NULL` for one group per formula term
 
 - penalty:
 
-  for \`group_lasso()\`: \`"lasso"\`, \`"mcp"\` or \`"scad"\` of the
-  group norm
+  for `group_lasso()`: `"lasso"`, `"mcp"` or `"scad"` of the group norm
 
 - multiplier:
 
@@ -80,7 +84,7 @@ adaptive_lasso(
 
 - init:
 
-  adaptive lasso: initial estimate when \`weights\` is not given
+  adaptive lasso: initial estimate when `weights` is not given
 
 - power:
 
@@ -88,45 +92,116 @@ adaptive_lasso(
 
 ## Value
 
-a penalty specification (class \`"reg_penalty"\`)
+a penalty specification (class `"reg_penalty"`)
 
 ## Details
 
-\* \`lasso()\`: \\\lambda \sum_j f_j \|\beta_j\|\\. \*
-\`elastic_net(alpha)\`: \\\lambda \sum_j f_j \\\alpha\|\beta_j\| +
-(1-\alpha)\beta_j^2/2\\\\. \* \`ridge()\`: the elastic net with \`alpha
-= 0\`. \* \`mcp(gamma)\`, \`scad(gamma)\`: the minimax concave (Zhang
-2010) and smoothly clipped absolute deviation (Fan and Li 2001)
-penalties (Breheny and Huang 2011), with an optional ridge part (\`alpha
-\< 1\`). The objective is that of ncvreg: for squared error the response
-is not standardized. \* \`group_lasso(groups)\`: \\\lambda \sum_g m_g
-\\\theta_g\\\\, with \\\theta_g\\ the coefficients of the group's
-columns orthonormalized with respect to the observation weights (Yuan
-and Lin 2006; Breheny and Huang 2015), so a group enters or leaves as a
-whole; \`penalty\` \`"mcp"\` or \`"scad"\` gives the group MCP or SCAD
-of the group norm. By default each term of the formula (a factor's dummy
-columns, a spline basis) is one group and \\m_g\\ is the square root of
-the group's size. \* \`sparse_group_lasso(groups, mix)\`:
-\\\lambda\\\tau\sum_j f_j\|\beta_j\| + (1-\tau)\sum_g m_g
-\\\beta_g\\\\\\ with \\\tau\\ = \`mix\` (Simon, Friedman, Hastie and
-Tibshirani 2013): sparse groups that are themselves sparse. \*
-\`adaptive_lasso()\`: the lasso with penalty factors
-\\1/\|\tilde\beta_j\|^{power}\\ from an initial estimate (Zou 2006): a
-ridge fit tuned by cross-validation (\`init = "ridge"\`), or the
-unpenalized fit (\`init = "unpenalized"\`), or \`weights\` given
-directly.
+- `lasso()`: \\\lambda \sum_j f_j \|\beta_j\|\\.
 
-Arguments shared by all penalties (passed through \`...\`):
-\`penalty.factor\` (relative penalty of each column, rescaled to sum to
-the number of columns as in glmnet; 0 leaves a column unpenalized,
-\`Inf\` excludes it), \`exclude\`, \`lower.limits\`, \`upper.limits\`,
-\`standardize\` (default \`TRUE\`; coefficients are reported on the
-original scale), \`thresh\` (convergence threshold, default \`1e-7\`),
-\`maxit\`, \`dfmax\`, \`pmax\`, \`nlambda\` (default 100),
-\`lambda.min.ratio\`, \`lambda\` (a penalty level, which fixes the fit,
-or a grid), \`type.gaussian\` (\`"covariance"\` or \`"naive"\` updates
-for squared error) and \`relax\` (report the relaxed fit: the
-unpenalized refit on the selected support).
+- `elastic_net(alpha)`: \\\lambda \sum_j f_j \\\alpha\|\beta_j\| +
+  (1-\alpha)\beta_j^2/2\\\\.
+
+- `ridge()`: the elastic net with `alpha = 0`.
+
+- `mcp(gamma)`, `scad(gamma)`: the minimax concave (Zhang 2010) and
+  smoothly clipped absolute deviation (Fan and Li 2001) penalties
+  (Breheny and Huang 2011), with an optional ridge part (`alpha < 1`).
+  The objective is that of ncvreg: for squared error the response is not
+  standardized.
+
+- `group_lasso(groups)`: \\\lambda \sum_g m_g \\\theta_g\\\\, with
+  \\\theta_g\\ the coefficients of the group's columns orthonormalized
+  with respect to the observation weights (Yuan and Lin 2006; Breheny
+  and Huang 2015), so a group enters or leaves as a whole; `penalty`
+  `"mcp"` or `"scad"` gives the group MCP or SCAD of the group norm. By
+  default each term of the formula (a factor's dummy columns, a spline
+  basis) is one group and \\m_g\\ is the square root of the group's
+  size.
+
+- `sparse_group_lasso(groups, mix)`: \\\lambda\\\tau\sum_j
+  f_j\|\beta_j\| + (1-\tau)\sum_g m_g \\\beta_g\\\\\\ with \\\tau\\ =
+  `mix` (Simon, Friedman, Hastie and Tibshirani 2013): sparse groups
+  that are themselves sparse.
+
+- `adaptive_lasso()`: the lasso with penalty factors
+  \\1/\|\tilde\beta_j\|^{power}\\ from an initial estimate (Zou 2006): a
+  ridge fit tuned by cross-validation (`init = "ridge"`), or the
+  unpenalized fit (`init = "unpenalized"`), or `weights` given directly.
+
+Arguments shared by all penalties (passed through `...`):
+`penalty.factor` (relative penalty of each column, rescaled to sum to
+the number of columns as in glmnet; 0 leaves a column unpenalized, `Inf`
+excludes it), `exclude`, `lower.limits`, `upper.limits`, `standardize`
+(default `TRUE`; coefficients are reported on the original scale),
+`thresh` (convergence threshold, default `1e-7`), `maxit`, `dfmax`,
+`pmax`, `nlambda` (default 100), `lambda.min.ratio`, `lambda` (a penalty
+level, which fixes the fit, or a grid), `type.gaussian` (`"covariance"`
+or `"naive"` updates for squared error) and `relax` (report the relaxed
+fit: the unpenalized refit on the selected support); for mixed models
+also `ranef` and `ranef.factor` (random-effect selection, below).
+
+## Mixed models
+
+With random-effects terms in the formula (`(1 + t | g)`, nested and
+crossed terms, the covariance structures of
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)),
+the lasso, ridge, elastic net, adaptive lasso, MCP and SCAD penalize the
+fixed effects of a linear mixed model (gaussian) or a generalized linear
+mixed model (binomial, poisson); the result has class `"reg_penmm"`. A
+linear mixed model minimizes exactly \$\$-\ell(\beta, \theta,
+\sigma^2)/n + \lambda P(\beta),\$\$ the marginal likelihood penalized as
+in Schelldorfer, Buhlmann and van de Geer (2011). Two exact steps meet:
+coordinate descent in the fixed effects at given covariance parameters,
+run on the Gram matrix \\X'V^{-1}X\\ assembled block by block over the
+connected components of observations and levels (so a sweep costs
+nothing in the number of observations), and a Newton iteration in the
+covariance parameters on their profile, which is continuously
+differentiable with gradient from the envelope theorem: on the pattern
+of active coefficients, signs and (MCP, SCAD) pieces the penalty is
+quadratic and the fixed effects and residual variance have closed forms.
+At the solution the Karush-Kuhn-Tucker conditions hold in the fixed
+effects and the covariance parameters are stationary. Generalized linear
+mixed models minimize the Laplace deviance of
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)'s
+fit plus the penalty, by proximal Newton (Lee, Sun and Saunders 2014):
+the quadratic model takes the Laplace fixed-effect information and
+differences of the exact gradient in the covariance parameters,
+coordinate descent solves it with the penalty, and an Armijo search
+accepts the step; at `lambda = 0` the fit is
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)'s
+Laplace fit, and the solutions meet the Karush-Kuhn-Tucker conditions of
+the penalized Laplace likelihood. `pql = TRUE` in
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+uses penalized quasi-likelihood instead (Breslow and Clayton 1993), as
+glmmLasso (Groll and Tutz 2014) and rPQL (Hui, Muller and Welsh 2017):
+the working linear mixed model, with residual variance 1, is solved
+exactly at each update of the working response.
+
+`ranef = TRUE` also selects random effects: the variances of independent
+random-effect components (terms `(1 | g)`, `(1 + x || g)` or
+`diag(1 + x | g)`) get the penalty \\n\lambda\sum_k r_k\tau_k\\ on
+\\\tau_k \ge 0\\ (relative variances for linear mixed models), with
+adaptive weights \\r_k = f / \tilde\tau_k^{power}\\ from the unpenalized
+fit (`ranef.factor` = \\f\\, default 1). A variance is zero exactly when
+its one-sided score at zero is below its penalty, so the selection is a
+penalized boundary score test; the deviance is smooth in the variance on
+\\\tau \ge 0\\. With selection the penalty is chosen on relaxed fits
+(`relax`, default `TRUE` then): every pair of a fixed-effect support and
+a random-effect support met along the path is refitted without penalty
+and scored by its information criterion, so the shrinkage of the
+variances does not drive the choice and the two kinds of effects need
+not enter in step; the selected model is reported by its unpenalized fit
+(`$supports` lists the candidates). Unstructured terms (`(1 + x | g)`)
+are not selected: give them as `||` terms. The penalty level is chosen
+by BIC (the default for `tune = "auto"`), `"aic"`, or (linear mixed
+models) `"cv"`, which leaves out whole blocks and scores their marginal
+likelihood; information criteria use the exact (gaussian) or Laplace
+likelihood. The adaptive lasso takes its weights from the unpenalized
+mixed-model fit (ridge with a small penalty when there are at least as
+many columns as observations). Methods: `print`, `coef` (any `lambda` of
+the path), `predict` (`re.form = NA` for the population level; levels
+not in the fit get zero random effects), `fitted`, `residuals`,
+`logLik`, `ranef`, `VarCorr`, `plot` (the coefficient path).
 
 ## References
 
@@ -141,7 +216,15 @@ penalized linear and logistic regression models with grouped predictors.
 Statistics and Computing 25, 173-187. Simon, N., Friedman, J., Hastie,
 T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
 Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101,
-1418-1429.
+1418-1429. Schelldorfer, J., Buhlmann, P. and van de Geer, S. (2011).
+Estimation for high-dimensional linear mixed-effects models using
+l1-penalization. Scandinavian Journal of Statistics 38, 197-214. Groll,
+A. and Tutz, G. (2014). Variable selection for generalized linear mixed
+models by L1-penalized estimation. Statistics and Computing 24, 137-154.
+Hui, F. K. C., Muller, S. and Welsh, A. H. (2017). Joint selection in
+mixed models using regularized PQL. JASA 112, 1323-1333. Breslow, N. E.
+and Clayton, D. G. (1993). Approximate inference in generalized linear
+mixed models. JASA 88, 9-25.
 
 ## Examples
 
@@ -155,4 +238,22 @@ coef(fit)
 #> -0.052126434  0.956462424 -0.240327781  0.000000000  0.000000000  0.003247493 
 #>           X6           X7           X8           X9          X10 
 #>  0.000000000 -0.008571526  0.000000000  0.000000000  0.000000000 
+
+# the fixed effects of a linear mixed model
+d$g <- factor(rep(1:20, each = 10)); d$y <- d$y + rnorm(20)[d$g]
+fm <- reg(y ~ X1 + X2 + X3 + X4 + X5 + (1 | g), d, penalty = lasso())
+fm
+#> Penalized linear mixed model (lasso penalty, BIC-selected lambda = 0.07027)
+#> 200 observations in 20 independent blocks; random effects by g
+#> 
+#> Fixed effects (3 of 6 nonzero):
+#> (Intercept)          X1          X2 
+#>      0.3816      0.9503     -0.2374 
+#> 
+#> Random effects:
+#>  g: SD 0.779
+#>   Residual SD: 1.066 
+predict(fm, newdata = d[1:3, ])
+#>          1          2          3 
+#> -0.7689532 -0.3028061 -1.2471502 
 ```

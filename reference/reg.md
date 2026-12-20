@@ -1,8 +1,8 @@
 # Fit a regression model, with or without random effects
 
-\`reg()\` fits linear, generalized linear, ordinal, beta and
-zero-inflated models, with or without random effects, by (RE)ML or
-Laplace/adaptive Gauss-Hermite quadrature.
+`reg()` fits linear, generalized linear, ordinal, beta and zero-inflated
+models, with or without random effects, by (RE)ML or Laplace/adaptive
+Gauss-Hermite quadrature.
 
 ## Usage
 
@@ -44,7 +44,12 @@ reg(
   select = FALSE,
   discrete = FALSE,
   pql = FALSE,
-  design = NULL
+  design = NULL,
+  mediation = NULL,
+  nonlinear = NULL,
+  multi = NULL,
+  joint = NULL,
+  causal = NULL
 )
 ```
 
@@ -80,8 +85,11 @@ reg(
 - weights:
 
   prior weights (precision weights for gaussian; for binomial with a
-  proportion response, the number of trials), or an nlme variance
-  function (varIdent, varPower, varExp)
+  proportion response, the number of trials), or a residual variance
+  function
+  ([`var_ident()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md),
+  [`var_power()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md),
+  ...; nlme's are accepted)
 
 - offset:
 
@@ -90,8 +98,18 @@ reg(
 - correlation:
 
   residual correlation within clusters for linear mixed models: an nlme
-  corStruct (corAR1, corCAR1, corCompSymm), e.g. corAR1(form = ~ time \|
-  id)
+  correlation
+  ([`car1()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md),
+  [`arma()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md),
+  [`symm()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md),
+  spatial
+  [`sp_exp()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md),
+  ..., the visit structures
+  [`us()`](https://nateoconnellphd.github.io/omnireg/reference/us.md),
+  [`ar1()`](https://nateoconnellphd.github.io/omnireg/reference/us.md),
+  [`cs()`](https://nateoconnellphd.github.io/omnireg/reference/us.md),
+  [`toep()`](https://nateoconnellphd.github.io/omnireg/reference/us.md);
+  nlme's corStruct objects are accepted), e.g. car1(time \| id)
 
 - cov:
 
@@ -113,18 +131,28 @@ reg(
 
   "none", "firth" (Firth's bias-reduction penalty; binomial and Poisson
   models without random effects), or a penalty for penalized regression:
-  \[lasso()\], \[elastic_net()\], \[ridge()\], \[mcp()\], \[scad()\],
-  \[group_lasso()\], \[sparse_group_lasso()\], \[adaptive_lasso()\]
-  (fixed effects only; gaussian, binomial, Poisson and other GLM
-  families, multinomial, several gaussian responses (\`cbind(y1, y2) ~
-  ...\`) and Cox models). The penalty level is chosen as \`tune\` says.
-  Penalized fits give no standard errors.
+  [`lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  [`elastic_net()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  [`ridge()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  [`mcp()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  [`scad()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  [`group_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  [`sparse_group_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  [`adaptive_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+  (gaussian, binomial, Poisson and other GLM families, multinomial,
+  several gaussian responses (`cbind(y1, y2) ~ ...`) and Cox models;
+  with random-effects terms, the fixed effects of linear and generalized
+  linear mixed models, see the "Mixed models" section of
+  [reg_penalties](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)).
+  The penalty level is chosen as `tune` says. Penalized fits give no
+  standard errors.
 
 - tune:
 
-  for penalized fits: how the penalty level is chosen, \[reg_tune()\]
+  for penalized fits: how the penalty level is chosen,
+  [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md)
   (default: O'Connell's procedure for the lasso and elastic net,
-  cross-validation otherwise)
+  cross-validation otherwise; BIC for mixed models)
 
 - nAGQ:
 
@@ -158,7 +186,14 @@ reg(
 - corstr:
 
   GEE working correlation: "independence" (default), "exchangeable",
-  "ar1", "m-dependent", "unstructured" or "fixed"
+  "ar1", "m-dependent", "unstructured" or "fixed". With
+  `family = cumulative()` (ordinal GEE: a cumulative-link marginal
+  model, Lipsitz, Kim and Zhao 1994) the working association between two
+  responses of a cluster is a global odds ratio: "independence" (the
+  estimates are the cumulative-link ML estimates, with cluster-robust
+  covariance), "exchangeable" (one odds ratio for all pairs) or
+  "unstructured" (one per pair of waves), estimated by moment equations;
+  the robust, CR1 and model-based covariances are available
 
 - waves:
 
@@ -207,14 +242,13 @@ reg(
 
 - map:
 
-  fix or tie parameters, as glmmTMB's map: a list with any of \`beta\`
-  (fixed effects), \`cov\` (covariance parameters, in the order of
-  \`fit\$map\$names\`), \`zi\`, \`disp\` (zero-inflation and dispersion
-  coefficients) and \`family\` (family parameters). Each is a vector
-  with one entry per parameter: NA fixes the parameter at its value in
-  \`start\` (\`start\$beta\`, \`start\$psi\`, \`start\$extra\`; the
-  default start otherwise) and equal values tie parameters to one
-  estimate.
+  fix or tie parameters, as glmmTMB's map: a list with any of `beta`
+  (fixed effects), `cov` (covariance parameters, in the order of
+  `fit$map$names`), `zi`, `disp` (zero-inflation and dispersion
+  coefficients) and `family` (family parameters). Each is a vector with
+  one entry per parameter: NA fixes the parameter at its value in
+  `start` (`start$beta`, `start$psi`, `start$extra`; the default start
+  otherwise) and equal values tie parameters to one estimate.
 
 - select:
 
@@ -240,16 +274,61 @@ reg(
   the weighted gaussian working model by REML (or ML), with the scale
   held at 1. Much faster than the Laplace fit for large data; the
   estimates are PQL's, which can be biased for binary data with large
-  variance components. Every method then works on the fit as usual.
+  variance components. Every method then works on the fit as usual. With
+  a `penalty` and random effects, `pql = TRUE` fits the penalized GLMM
+  by penalized quasi-likelihood (as glmmLasso) instead of the penalized
+  Laplace likelihood.
 
 - design:
 
   a complex survey design from svy_design(): design-weighted estimates
   with linearization standard errors
 
+- mediation:
+
+  causal mediation:
+  [`reg_med()`](https://nateoconnellphd.github.io/omnireg/reference/reg_med.md)
+  with the mediator models; `formula` is then the outcome model, each
+  mediator model is fitted with the same data, weights and other
+  arguments, and the result is that of
+  [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md)
+  on the fits
+
+- nonlinear:
+
+  nonlinear mixed model:
+  [`reg_nlspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md);
+  `formula` is `response ~ nonlinear expression` (fitted by
+  [`reg_nl()`](https://nateoconnellphd.github.io/omnireg/reference/reg_nl.md))
+
+- multi:
+
+  several responses with shared random effects and correlated residuals:
+  [`reg_mvspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md);
+  `formula` is a list of formulas, one per response (fitted by
+  [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md))
+
+- joint:
+
+  joint longitudinal and survival model:
+  [`reg_jmspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md);
+  `formula` is the longitudinal mixed model, fitted first, then the
+  joint model by
+  [`reg_joint()`](https://nateoconnellphd.github.io/omnireg/reference/reg_joint.md)
+
+- causal:
+
+  average treatment effects by weighting:
+  [`reg_causalspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md);
+  `formula` is the outcome model `y ~ treatment` (IPW) or
+  `y ~ covariates` (AIPW), fitted by
+  [`reg_ipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_ipw.md)
+  or
+  [`reg_aipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_aipw.md)
+
 ## Details
 
 Every argument that is given acts on the fit: an argument the chosen
 kind of model cannot use is an error rather than silently ignored.
-Arguments at their defaults, and \`start\`, \`control\` and
-\`factorization\`, are always accepted.
+Arguments at their defaults, and `start`, `control` and `factorization`,
+are always accepted.

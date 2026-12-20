@@ -2,8 +2,8 @@
 
 For ordinal (cumulative, continuation-ratio, adjacent-category) and
 multinomial models: predicted category probabilities across a numeric
-\`var\` (stacked areas) or across the levels of a factor (stacked bars),
-with the other predictors at typical values; \`by\` adds facets.
+`var` (stacked areas) or across the levels of a factor (stacked bars),
+with the other predictors at typical values; `by` adds facets.
 
 ## Usage
 
@@ -27,4 +27,4 @@ reg_plot_ordinal(fit, var, by = NULL, n = 100)
 
 - n:
 
-  grid size for numeric \`var\`
+  grid size for numeric `var`

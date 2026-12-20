@@ -1,11 +1,11 @@
 # Survey design specification
 
-Passed to \`reg(..., design = svy_design(...))\`. Sampling units by
-stage (\`ids = ~ psu\` or \`~ psu + ssu\`, \`~ 1\` for none), strata
-(\`~ stratum\`, one per stage at most), sampling weights, and finite
-population corrections (population sizes or sampling fractions, one per
-stage). \`nest = TRUE\` relabels PSUs within strata. \`lonely_psu\` sets
-what a stratum with one PSU contributes (as options(survey.lonely.psu)).
+Passed to `reg(..., design = svy_design(...))`. Sampling units by stage
+(`ids = ~ psu` or `~ psu + ssu`, `~ 1` for none), strata (`~ stratum`,
+one per stage at most), sampling weights, and finite population
+corrections (population sizes or sampling fractions, one per stage).
+`nest = TRUE` relabels PSUs within strata. `lonely_psu` sets what a
+stratum with one PSU contributes (as options(survey.lonely.psu)).
 
 ## Usage
 

@@ -28,13 +28,15 @@ reg_grid_law(
 
 - object:
 
-  a \`reg()\` fit tuned by O'Connell's procedure
+  a
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  fit tuned by O'Connell's procedure
 
 - R:
 
   number of partitions in the rerun (default the number used), or
-  \`"single"\` for the observed frequencies of the stored partitions
-  taken one at a time
+  `"single"` for the observed frequencies of the stored partitions taken
+  one at a time
 
 - newdata:
 
@@ -55,4 +57,4 @@ reg_grid_law(
 
 ## Value
 
-a list of class \`"reg_grid_law"\`
+a list of class `"reg_grid_law"`

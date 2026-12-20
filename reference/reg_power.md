@@ -1,14 +1,14 @@
 # Power by simulation
 
 Simulates responses from the fitted model (with fixed effects changed by
-\`coef\`), refits the model to each, and returns the share of fits in
-which \`test\` rejects at \`alpha\`, with a Clopper-Pearson interval for
-the Monte Carlo error. With \`along\` and \`n\`, the number of levels of
-the grouping factor \`along\` (or of rows, when \`along\` is NULL) is
-first set to each value of \`n\` by resampling whole units, giving a
-power curve. Random effects and dispersion parameters stay at their
-fitted values. Simulations run in parallel through future.apply under
-the current future::plan() when that package is installed.
+`coef`), refits the model to each, and returns the share of fits in
+which `test` rejects at `alpha`, with a Clopper-Pearson interval for the
+Monte Carlo error. With `along` and `n`, the number of levels of the
+grouping factor `along` (or of rows, when `along` is NULL) is first set
+to each value of `n` by resampling whole units, giving a power curve.
+Random effects and dispersion parameters stay at their fitted values.
+Simulations run in parallel through future.apply under the current
+future::plan() when that package is installed.
 
 ## Usage
 
@@ -54,7 +54,7 @@ reg_power(
 
 - n:
 
-  numbers of levels of \`along\` (or of rows)
+  numbers of levels of `along` (or of rows)
 
 - alpha:
 

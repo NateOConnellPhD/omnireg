@@ -3,19 +3,19 @@
 datasets: with the folds averaged out, the corrected analysis retains the signals and those null
 coefficients that survive thresholding at the target penalty, and both the target and the
 surviving set change from one dataset to the next (Section 5.3 of O'Connell, &quot;The target and
-stability of cross-validated lasso&quot;). `reg_sampling_law()` estimates that law by simulating the
+stability of cross-validated lasso&quot;). reg_sampling_law() estimates that law by simulating the
 paper's local experiment with its unknowns replaced by estimates: the score \(W\) is drawn
 from \(N(0, \hat\Omega)\); for each draw the target is the minimizer of
 \(E\{\mathcal C(u; a_K W + K^{-1/2} Z) \mid W\}\) (Theorem 1), the expectation taken over
-`ncopy` copies \(Z\); and the retained set is the support of the local fit at that target."><meta property="og:description" content="Repetition removes the variation that comes from the folds. What remains is variation over
+ncopy copies \(Z\); and the retained set is the support of the local fit at that target."><meta property="og:description" content="Repetition removes the variation that comes from the folds. What remains is variation over
 datasets: with the folds averaged out, the corrected analysis retains the signals and those null
 coefficients that survive thresholding at the target penalty, and both the target and the
 surviving set change from one dataset to the next (Section 5.3 of O'Connell, &quot;The target and
-stability of cross-validated lasso&quot;). `reg_sampling_law()` estimates that law by simulating the
+stability of cross-validated lasso&quot;). reg_sampling_law() estimates that law by simulating the
 paper's local experiment with its unknowns replaced by estimates: the score \(W\) is drawn
 from \(N(0, \hat\Omega)\); for each draw the target is the minimizer of
 \(E\{\mathcal C(u; a_K W + K^{-1/2} Z) \mid W\}\) (Theorem 1), the expectation taken over
-`ncopy` copies \(Z\); and the retained set is the support of the local fit at that target."></head><body>
+ncopy copies \(Z\); and the retained set is the support of the local fit at that target."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -36,6 +36,7 @@ from \(N(0, \hat\Omega)\); for each draw the target is the minimizer of
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesian.html">Bayesian fits</a></li>
+    <li><a class="dropdown-item" href="../articles/reference.html">omnireg reference manual</a></li>
     <li><a class="dropdown-item" href="../articles/survival-causal.html">Survival, causal inference and mediation</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -60,11 +61,11 @@ from \(N(0, \hat\Omega)\); for each draw the target is the minimizer of
 datasets: with the folds averaged out, the corrected analysis retains the signals and those null
 coefficients that survive thresholding at the target penalty, and both the target and the
 surviving set change from one dataset to the next (Section 5.3 of O'Connell, "The target and
-stability of cross-validated lasso"). `reg_sampling_law()` estimates that law by simulating the
+stability of cross-validated lasso"). <code>reg_sampling_law()</code> estimates that law by simulating the
 paper's local experiment with its unknowns replaced by estimates: the score \(W\) is drawn
 from \(N(0, \hat\Omega)\); for each draw the target is the minimizer of
 \(E\{\mathcal C(u; a_K W + K^{-1/2} Z) \mid W\}\) (Theorem 1), the expectation taken over
-`ncopy` copies \(Z\); and the retained set is the support of the local fit at that target.</p>
+<code>ncopy</code> copies \(Z\); and the retained set is the support of the local fit at that target.</p>
     </div>
 
     <div class="section level2">
@@ -77,7 +78,7 @@ from \(N(0, \hat\Omega)\); for each draw the target is the minimizer of
 
 
 <dl><dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
-<dd><p>a `reg()` fit tuned by O'Connell's procedure (lasso, with an intercept, without
+<dd><p>a <code><a href="reg.html">reg()</a></code> fit tuned by O'Connell's procedure (lasso, with an intercept, without
 observation weights; gaussian, binomial or Poisson)</p></dd>
 
 
@@ -99,10 +100,10 @@ observation weights; gaussian, binomial or Poisson)</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>a list of class `"reg_sampling_law"`: `coefficients` (role, retained, `p.retain`, the
-  probability over datasets that the corrected analysis retains it, and `sampling.var`),
-  `target` (mean and standard deviation over datasets of the target penalty, on the scale of
-  \(\hat\lambda\)), `expected.disagreements` and `signals`</p>
+    <p>a list of class <code>"reg_sampling_law"</code>: <code>coefficients</code> (role, retained, <code>p.retain</code>, the
+probability over datasets that the corrected analysis retains it, and <code>sampling.var</code>),
+<code>target</code> (mean and standard deviation over datasets of the target penalty, on the scale of
+\(\hat\lambda\)), <code>expected.disagreements</code> and <code>signals</code></p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

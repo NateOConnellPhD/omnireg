@@ -1,13 +1,14 @@
 # Time-dependent prediction accuracy of survival models
 
-At each of \`times\`: the cumulative/dynamic AUC with inverse
-probability of censoring weights (Kaplan-Meier censoring model; as
-timeROC's \`weighting = "marginal"\`), the IPCW Brier score of the
-predicted risks (as riskRegression's \`Score(cens.model = "km")\`), the
-null model's Brier score (Kaplan-Meier risk) and the index of prediction
-accuracy IPA = 1 - Brier / Brier_null; calibration in deciles of
-predicted risk against Kaplan-Meier risk (\`plot()\`). Bootstrap CIs
-(\`B \> 0\`; the model held fixed, in parallel under future.apply).
+At each of `times`: the cumulative/dynamic AUC with inverse probability
+of censoring weights (Kaplan-Meier censoring model; as timeROC's
+`weighting = "marginal"`), the IPCW Brier score of the predicted risks
+(as riskRegression's `Score(cens.model = "km")`), the null model's Brier
+score (Kaplan-Meier risk) and the index of prediction accuracy IPA = 1 -
+Brier / Brier_null; calibration in deciles of predicted risk against
+Kaplan-Meier risk
+([`plot()`](https://rdrr.io/r/graphics/plot.default.html)). Bootstrap
+CIs (`B > 0`; the model held fixed, in parallel under future.apply).
 
 ## Usage
 

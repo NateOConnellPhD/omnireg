@@ -2,7 +2,7 @@
 
 The score test of Grambsch and Therneau for adding an interaction of
 each covariate with a transform of time, with the full information
-matrix of the expanded model (as survival's \`cox.zph\` from version 3),
+matrix of the expanded model (as survival's `cox.zph` from version 3),
 one test per model term and a global test.
 
 ## Usage
@@ -15,7 +15,8 @@ reg_zph(fit, transform = "km", terms = TRUE)
 
 - fit:
 
-  a Cox fit from \`reg()\`
+  a Cox fit from
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
 
 - transform:
 

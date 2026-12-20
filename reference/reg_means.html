@@ -22,6 +22,7 @@ the model (equal weights by default) with numeric covariates at their means."></
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesian.html">Bayesian fits</a></li>
+    <li><a class="dropdown-item" href="../articles/reference.html">omnireg reference manual</a></li>
     <li><a class="dropdown-item" href="../articles/survival-causal.html">Survival, causal inference and mediation</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -57,7 +58,9 @@ the model (equal weights by default) with numeric covariates at their means.</p>
 <span>  vcov <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  cluster <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
-<span>  weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"equal"</span>, <span class="st">"proportional"</span><span class="op">)</span></span>
+<span>  weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"equal"</span>, <span class="st">"proportional"</span><span class="op">)</span>,</span>
+<span>  bias_adjust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  sigma <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -91,6 +94,16 @@ the model (equal weights by default) with numeric covariates at their means.</p>
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
 <dd><p>"equal" (average over the other factors' levels equally) or "proportional"</p></dd>
+
+
+<dt id="arg-bias-adjust">bias_adjust<a class="anchor" aria-label="anchor" href="#arg-bias-adjust"></a></dt>
+<dd><p>with <code>type = "response"</code>: the second-order adjustment g^-1(eta) + sigma^2 / 2 (g^-1)”(eta)
+for averaging over a normal effect on the link scale (emmeans' <code>bias.adjust</code>), for population-averaged means of
+mixed models or of log-transformed responses</p></dd>
+
+
+<dt id="arg-sigma">sigma<a class="anchor" aria-label="anchor" href="#arg-sigma"></a></dt>
+<dd><p>SD of that effect on the link scale (default: the random intercepts' total SD)</p></dd>
 
 </dl></div>
 

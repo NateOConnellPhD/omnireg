@@ -3,12 +3,12 @@
 Binary outcomes: C statistic (AUC), Somers' Dxy, Brier score,
 calibration intercept and slope (logistic recalibration on the linear
 predictor) and calibration-in-the-large; continuous outcomes: R2, RMSE,
-MAE, calibration intercept and slope. With \`B \> 0\`, Harrell's
-bootstrap optimism: the model is refitted on each bootstrap sample and
-the indices on the bootstrap sample minus those on the original data
-estimate the optimism, subtracted from the apparent indices (as
-rms::validate). Population-level predictions (random effects set to
-zero) unless \`re.form = NULL\`.
+MAE, calibration intercept and slope. With `B > 0`, Harrell's bootstrap
+optimism: the model is refitted on each bootstrap sample and the indices
+on the bootstrap sample minus those on the original data estimate the
+optimism, subtracted from the apparent indices (as rms::validate).
+Population-level predictions (random effects set to zero) unless
+`re.form = NULL`.
 
 ## Usage
 

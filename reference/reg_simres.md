@@ -1,13 +1,15 @@
 # Simulation-based (scaled quantile) residuals
 
-Simulates \`nsim\` responses from the fitted model (new random effects
-by default, as DHARMa) and returns each observation's quantile in its
+Simulates `nsim` responses from the fitted model (new random effects by
+default, as DHARMa) and returns each observation's quantile in its
 simulated distribution: uniform on (0, 1) under a correctly specified
 model, whatever the family. Discrete responses get the randomized
-probability integral transform. \`reg_simtests()\` tests uniformity,
-dispersion, zero-inflation and outliers; \`plot()\` draws the uniform QQ
-plot and the residuals against the predictions with quantile regression
-lines.
+probability integral transform.
+[`reg_simtests()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simtests.md)
+tests uniformity, dispersion, zero-inflation and outliers;
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+uniform QQ plot and the residuals against the predictions with quantile
+regression lines.
 
 ## Usage
 

@@ -5,10 +5,11 @@ frailties), multinomial or adjacent-category model (with random
 effects), quantile regression or quantile mixed model (asymmetric
 Laplace working likelihood; Yu and Moyeed 2001; its posterior SDs are
 not calibrated for the quantile, use the likelihood fit's sandwich or
-bootstrap for that), or nonlinear (mixed) model from \`reg_nl()\`.
-\`reg(..., method = "bayes")\` calls this for the first three. Random
+bootstrap for that), or nonlinear (mixed) model from
+[`reg_nl()`](https://nateoconnellphd.github.io/omnireg/reference/reg_nl.md).
+`reg(..., method = "bayes")` calls this for the first three. Random
 effects are sampled non-centred, with SD and LKJ correlation priors from
-\`prior\`.
+`prior`.
 
 ## Usage
 
@@ -35,13 +36,14 @@ reg_bayes(
 
 - prior:
 
-  \`reg_prior()\`: \`b\` and \`intercept\` for the coefficients, \`sd\`
-  for random-effect SDs, \`cor\` (lkj) for their correlations, \`sigma\`
-  for the AL scale or the nonlinear model's residual SD
+  [`reg_prior()`](https://nateoconnellphd.github.io/omnireg/reference/reg_prior.md):
+  `b` and `intercept` for the coefficients, `sd` for random-effect SDs,
+  `cor` (lkj) for their correlations, `sigma` for the AL scale or the
+  nonlinear model's residual SD
 
 - chains, iter, warmup, adapt_delta, max_treedepth, seed:
 
-  sampler settings (\`iter\` includes warmup)
+  sampler settings (`iter` includes warmup)
 
 - dense_max:
 

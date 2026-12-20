@@ -1,8 +1,8 @@
 # Delta-method inference for functions of the coefficients
 
-\`reg_hypothesis(fit, "b_wt / b_hp")\` or with a function: estimate,
+`reg_hypothesis(fit, "b_wt / b_hp")` or with a function: estimate,
 delta-method SE (numerical Jacobian), z (or t with the model's df rule)
-test of equality to \`null\`, and CI, as car::deltaMethod /
+test of equality to `null`, and CI, as car::deltaMethod /
 marginaleffects::hypotheses. In a string, coefficients are referred to
 by name (backticks for names that are not syntactic) or as b1, b2, ...
 in order.

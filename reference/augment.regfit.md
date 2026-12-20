@@ -1,6 +1,6 @@
 # Augment data with fitted values and residuals
 
-The model frame (or \`newdata\`) with .fitted (response scale), .resid
+The model frame (or `newdata`) with .fitted (response scale), .resid
 (response residuals), and for linear and generalized linear models
 without random effects .hat, .cooksd and .std.resid; for mixed models
 .fixed, the population-level fitted value.

@@ -16,7 +16,9 @@ reg_means(
   vcov = NULL,
   cluster = NULL,
   level = 0.95,
-  weights = c("equal", "proportional")
+  weights = c("equal", "proportional"),
+  bias_adjust = FALSE,
+  sigma = NULL
 )
 ```
 
@@ -52,3 +54,15 @@ reg_means(
 
   "equal" (average over the other factors' levels equally) or
   "proportional"
+
+- bias_adjust:
+
+  with `type = "response"`: the second-order adjustment g^-1(eta) +
+  sigma^2 / 2 (g^-1)”(eta) for averaging over a normal effect on the
+  link scale (emmeans' `bias.adjust`), for population-averaged means of
+  mixed models or of log-transformed responses
+
+- sigma:
+
+  SD of that effect on the link scale (default: the random intercepts'
+  total SD)

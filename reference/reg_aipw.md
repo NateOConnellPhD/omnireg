@@ -4,7 +4,7 @@ The ATE (or ATT) of a binary treatment from a logistic propensity model
 and outcome models fitted separately in each arm (consistent if either
 model is right): mean difference (or the risk difference, risk ratio and
 odds ratio for binary outcomes) with influence-function standard errors.
-Propensity scores are bounded by \`trim\`.
+Propensity scores are bounded by `trim`.
 
 ## Usage
 
@@ -25,12 +25,12 @@ reg_aipw(
 
 - outcome:
 
-  formula of the outcome model given covariates, \`y ~ covariates\`
+  formula of the outcome model given covariates, `y ~ covariates`
   (fitted in each arm)
 
 - treatment:
 
-  formula of the propensity model, \`treat ~ covariates\`
+  formula of the propensity model, `treat ~ covariates`
 
 - data:
 

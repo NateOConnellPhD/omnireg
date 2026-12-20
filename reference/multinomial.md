@@ -1,6 +1,6 @@
 # Multinomial (baseline-category logit) family
 
-\`reg(y ~ x + (1 \| g), data, family = multinomial())\` for a factor
+`reg(y ~ x + (1 | g), data, family = multinomial())` for a factor
 response with K levels: K - 1 logits against the first level, each with
 its own coefficients. A random-effects term gets K - 1 effects per level
 (one per logit) with an unstructured covariance by default, so the

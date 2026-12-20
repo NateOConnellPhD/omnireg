@@ -1,13 +1,14 @@
 # Fit to multiply imputed data and pool
 
-\`reg_mi(y ~ x + (1 \| g), imp)\` fits \`reg()\` to every completed data
-set of a mice \`mids\` object (or a list of data frames) and pools the
-fixed effects by Rubin's rules: total variance T = U + (1 + 1/m) B,
-Barnard-Rubin degrees of freedom with the complete-data df \`dfcom\`
-(residual df for models without random effects, the model's df rule
-otherwise), relative increase in variance, and fraction of missing
-information. \`reg_mi_effects()\` pools marginal means and contrasts of
-effects() the same way.
+`reg_mi(y ~ x + (1 | g), imp)` fits
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) to
+every completed data set of a mice `mids` object (or a list of data
+frames) and pools the fixed effects by Rubin's rules: total variance T =
+U + (1 + 1/m) B, Barnard-Rubin degrees of freedom with the complete-data
+df `dfcom` (residual df for models without random effects, the model's
+df rule otherwise), relative increase in variance, and fraction of
+missing information. `reg_mi_effects()` pools marginal means and
+contrasts of effects() the same way.
 
 ## Usage
 

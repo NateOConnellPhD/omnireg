@@ -1,10 +1,10 @@
 # Plots of a penalized fit
 
-- \`"path"\`:
+- `"path"`:
 
   the coefficient paths against log(lambda), with the selected penalty.
 
-- \`"cv"\`:
+- `"cv"`:
 
   the cross-validation curve. For O'Connell's procedure:
   single-partition curves (grey), their average (black), the selected
@@ -13,18 +13,18 @@
   cross-validation: the mean curve with one standard error, and the min
   and 1se penalties.
 
-- \`"law"\`:
+- `"law"`:
 
   O'Connell's procedure: the law of the selected penalty over reruns,
   \\P(\hat\lambda_R \le \lambda)\\, from the grid law on the search set
   (steps) and the slope law of Theorem 3(b) at the refined penalties
   (points).
 
-- \`"stability"\`:
+- `"stability"`:
 
   O'Connell's procedure: for each coefficient whose status changes in
   the search, the grid-law probability that two reruns disagree about
-  it, against \`eta\`.
+  it, against `eta`.
 
 ## Usage
 
@@ -46,7 +46,9 @@ tidy.reg_pen(x, ...)
 
 - x:
 
-  a penalized \`reg()\` fit
+  a penalized
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  fit
 
 - y:
 
@@ -62,8 +64,8 @@ tidy.reg_pen(x, ...)
 
 - zoom:
 
-  restrict \`"cv"\` to penalties where the averaged curve is within 10
-  the minimum
+  restrict `"cv"` to penalties where the averaged curve is within 10% of
+  its range of the minimum
 
 - ...:
 

@@ -1,8 +1,8 @@
 # Tidy a fitted model
 
-One row per coefficient (\`effects = "fixed"\`), variance parameter
-(\`"ran_pars"\`: sd\_\_, cor\_\_ terms and the residual SD, as
-broom.mixed), or random-effect prediction (\`"ran_vals"\`, with
+One row per coefficient (`effects = "fixed"`), variance parameter
+(`"ran_pars"`: sd\_\_, cor\_\_ terms and the residual SD, as
+broom.mixed), or random-effect prediction (`"ran_vals"`, with
 conditional SDs).
 
 ## Usage

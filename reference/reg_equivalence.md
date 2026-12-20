@@ -1,6 +1,6 @@
 # Equivalence and non-inferiority tests (TOST)
 
-Two one-sided tests that an estimate lies within \`bounds\` (Schuirmann
+Two one-sided tests that an estimate lies within `bounds` (Schuirmann
 1987): p = max of the two one-sided p-values, with the (1 - 2 alpha)
 confidence interval. Works on the coefficients of a fit, on the
 contrasts or means of effects(), or on any table with estimate,

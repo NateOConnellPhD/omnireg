@@ -1,12 +1,11 @@
 # Univariable (and multivariable) regression table
 
-Fits \`outcome ~ predictor\` (plus \`adjust\` covariates and \`random\`
-terms) for each predictor in turn and tabulates each predictor's
-coefficients (factor levels against their reference level, with an
-overall test for factors with several levels), sample size, estimate
-(odds / rate / hazard ratios for logit, log and Cox models), CI and p
-value; with \`multivariable = TRUE\`, the model with all predictors goes
-alongside.
+Fits `outcome ~ predictor` (plus `adjust` covariates and `random` terms)
+for each predictor in turn and tabulates each predictor's coefficients
+(factor levels against their reference level, with an overall test for
+factors with several levels), sample size, estimate (odds / rate /
+hazard ratios for logit, log and Cox models), CI and p value; with
+`multivariable = TRUE`, the model with all predictors goes alongside.
 
 ## Usage
 

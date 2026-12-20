@@ -20,6 +20,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesian.html">Bayesian fits</a></li>
+    <li><a class="dropdown-item" href="../articles/reference.html">omnireg reference manual</a></li>
     <li><a class="dropdown-item" href="../articles/survival-causal.html">Survival, causal inference and mediation</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -81,6 +82,20 @@
 
         </dt>
         <dd>Residual covariance structures by visit (mixed models for repeated measures)</dd>
+
+        <dt>
+
+          <code><a href="car1.html">car1()</a></code> <code><a href="car1.html">arma()</a></code> <code><a href="car1.html">symm()</a></code> <code><a href="car1.html">sp_exp()</a></code> <code><a href="car1.html">sp_gau()</a></code> <code><a href="car1.html">sp_lin()</a></code> <code><a href="car1.html">sp_ratio()</a></code> <code><a href="car1.html">sp_sph()</a></code>
+
+        </dt>
+        <dd>Residual correlation structures on positions or coordinates</dd>
+
+        <dt>
+
+          <code><a href="var_ident.html">var_ident()</a></code> <code><a href="var_ident.html">var_power()</a></code> <code><a href="var_ident.html">var_exp()</a></code> <code><a href="var_ident.html">var_constpower()</a></code> <code><a href="var_ident.html">var_fixed()</a></code> <code><a href="var_ident.html">var_comb()</a></code>
+
+        </dt>
+        <dd>Residual variance functions</dd>
 
         <dt>
 
@@ -209,6 +224,13 @@
 
         </dt>
         <dd>Plots of a penalized fit</dd>
+
+        <dt>
+
+          <code><a href="predict.reg_penmm.html">predict(<i>&lt;reg_penmm&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Predictions from a penalized mixed model</dd>
       </dl></div><div class="section level2">
       <h2 id="survival">Survival<a class="anchor" aria-label="anchor" href="#survival"></a></h2>
 
@@ -220,6 +242,13 @@
 
 
       <dl><dt>
+
+          <code><a href="Surv.html">Surv()</a></code>
+
+        </dt>
+        <dd>Survival response</dd>
+
+        <dt>
 
           <code><a href="cox.html">cox()</a></code>
 
@@ -270,10 +299,157 @@
 
         <dt>
 
+          <code><a href="psurv.html">psurv()</a></code>
+
+        </dt>
+        <dd>Generalized gamma, generalized F and Gompertz survival models</dd>
+
+        <dt>
+
+          <code><a href="rmst_reg.html">rmst_reg()</a></code>
+
+        </dt>
+        <dd>Restricted mean survival time regression</dd>
+
+        <dt>
+
+          <code><a href="pseudo_reg.html">pseudo_reg()</a></code>
+
+        </dt>
+        <dd>Pseudo-observation regression for survival, restricted mean survival, cumulative incidence and time lost</dd>
+
+        <dt>
+
+          <code><a href="addhaz.html">addhaz()</a></code>
+
+        </dt>
+        <dd>Additive hazards regression (Lin and Ying 1994)</dd>
+
+        <dt>
+
+          <code><a href="aalen_reg.html">aalen_reg()</a></code>
+
+        </dt>
+        <dd>Aalen's nonparametric additive hazards model</dd>
+
+        <dt>
+
+          <code><a href="cure_reg.html">cure_reg()</a></code>
+
+        </dt>
+        <dd>Cure models</dd>
+
+        <dt>
+
+          <code><a href="meta_reg.html">meta_reg()</a></code>
+
+        </dt>
+        <dd>Meta-analysis and meta-regression</dd>
+
+        <dt>
+
+          <code><a href="meta_mh.html">meta_mh()</a></code>
+
+        </dt>
+        <dd>Mantel-Haenszel and Peto meta-analysis of 2 x 2 tables</dd>
+
+        <dt>
+
+          <code><a href="reg_egger.html">reg_egger()</a></code> <code><a href="reg_egger.html">reg_funnel()</a></code>
+
+        </dt>
+        <dd>Funnel plot and regression test for funnel-plot asymmetry</dd>
+
+        <dt>
+
+          <code><a href="reg_leave1out.html">reg_leave1out()</a></code>
+
+        </dt>
+        <dd>Leave-one-out meta-analysis</dd>
+
+        <dt>
+
+          <code><a href="reg_trimfill.html">reg_trimfill()</a></code>
+
+        </dt>
+        <dd>Trim and fill</dd>
+
+        <dt>
+
+          <code><a href="reg_mcf.html">reg_mcf()</a></code>
+
+        </dt>
+        <dd>Mean cumulative function of recurrent events</dd>
+
+        <dt>
+
+          <code><a href="reg_transmat.html">reg_transmat()</a></code>
+
+        </dt>
+        <dd>Transition matrix of a multi-state model</dd>
+
+        <dt>
+
+          <code><a href="reg_msprep.html">reg_msprep()</a></code>
+
+        </dt>
+        <dd>Multi-state data in long (counting-process) format</dd>
+
+        <dt>
+
+          <code><a href="reg_expand_covs.html">reg_expand_covs()</a></code>
+
+        </dt>
+        <dd>Transition-specific covariates</dd>
+
+        <dt>
+
+          <code><a href="reg_msfit.html">reg_msfit()</a></code>
+
+        </dt>
+        <dd>Cumulative transition hazards of a multi-state Cox model</dd>
+
+        <dt>
+
+          <code><a href="reg_probtrans.html">reg_probtrans()</a></code>
+
+        </dt>
+        <dd>Transition probabilities of a Markov multi-state model</dd>
+
+        <dt>
+
+          <code><a href="reg_elos.html">reg_elos()</a></code>
+
+        </dt>
+        <dd>Expected length of stay in each state</dd>
+
+        <dt>
+
+          <code><a href="reg_mssample.html">reg_mssample()</a></code>
+
+        </dt>
+        <dd>Simulation-based prediction for multi-state models (Markov and semi-Markov)</dd>
+
+        <dt>
+
+          <code><a href="predict.reg_icfg.html">predict(<i>&lt;reg_icfg&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Cumulative incidence from an interval-censored Fine-Gray fit</dd>
+
+        <dt>
+
+          <code><a href="reg_joint_frailty.html">reg_joint_frailty()</a></code>
+
+        </dt>
+        <dd>Joint frailty model for recurrent events and a terminal event</dd>
+
+        <dt>
+
           <code><a href="reg_survfit.html">reg_survfit()</a></code>
 
         </dt>
-        <dd>Survival curves from a Cox model</dd>
+        <dd>Survival curves from a survival model</dd>
 
         <dt>
 
@@ -291,6 +467,13 @@
 
         <dt>
 
+          <code><a href="reg_logrank.html">reg_logrank()</a></code>
+
+        </dt>
+        <dd>Log-rank and Fleming-Harrington tests</dd>
+
+        <dt>
+
           <code><a href="reg_cif.html">reg_cif()</a></code>
 
         </dt>
@@ -301,7 +484,7 @@
           <code><a href="reg_surv_ate.html">reg_surv_ate()</a></code>
 
         </dt>
-        <dd>Adjusted survival, risk and restricted mean survival time from a Cox model</dd>
+        <dd>Adjusted survival, risk and restricted mean survival time from a survival model</dd>
 
         <dt>
 
@@ -342,6 +525,13 @@
 
         <dt>
 
+          <code><a href="reg_ipw_gee.html">reg_ipw_gee()</a></code>
+
+        </dt>
+        <dd>Inverse-probability-weighted GEE for monotone dropout</dd>
+
+        <dt>
+
           <code><a href="reg_aipw.html">reg_aipw()</a></code>
 
         </dt>
@@ -360,6 +550,27 @@
 
         </dt>
         <dd>Causal mediation analysis</dd>
+
+        <dt>
+
+          <code><a href="reg_med.html">reg_med()</a></code>
+
+        </dt>
+        <dd>Mediator models for reg()</dd>
+
+        <dt>
+
+          <code><a href="reg_medsens.html">reg_medsens()</a></code>
+
+        </dt>
+        <dd>Sensitivity analysis for causal mediation</dd>
+
+        <dt>
+
+          <code><a href="reg_specs.html">reg_nlspec()</a></code> <code><a href="reg_specs.html">reg_mvspec()</a></code> <code><a href="reg_specs.html">reg_jmspec()</a></code> <code><a href="reg_specs.html">reg_causalspec()</a></code>
+
+        </dt>
+        <dd>Specifications for reg(): nonlinear, multi-response, joint and causal models</dd>
       </dl></div><div class="section level2">
       <h2 id="inference-and-tests">Inference and tests<a class="anchor" aria-label="anchor" href="#inference-and-tests"></a></h2>
 
@@ -713,6 +924,13 @@
 
         </dt>
         <dd>Conditional modes of the random effects with their conditional SDs</dd>
+
+        <dt>
+
+          <code><a href="fixef.html">fixef()</a></code> <code><a href="fixef.html">ranef()</a></code> <code><a href="fixef.html">VarCorr()</a></code>
+
+        </dt>
+        <dd>Fixed effects, random effects and variance components</dd>
       </dl></div><div class="section level2">
       <h2 id="tables-and-tidiers">Tables and tidiers<a class="anchor" aria-label="anchor" href="#tables-and-tidiers"></a></h2>
 

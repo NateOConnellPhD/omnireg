@@ -37,6 +37,22 @@
   [`ar1h()`](https://nateoconnellphd.github.io/omnireg/reference/us.md)
   : Residual covariance structures by visit (mixed models for repeated
   measures)
+- [`car1()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  [`arma()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  [`symm()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  [`sp_exp()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  [`sp_gau()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  [`sp_lin()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  [`sp_ratio()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  [`sp_sph()`](https://nateoconnellphd.github.io/omnireg/reference/car1.md)
+  : Residual correlation structures on positions or coordinates
+- [`var_ident()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md)
+  [`var_power()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md)
+  [`var_exp()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md)
+  [`var_constpower()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md)
+  [`var_fixed()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md)
+  [`var_comb()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md)
+  : Residual variance functions
 - [`rcs()`](https://nateoconnellphd.github.io/omnireg/reference/rcs.md)
   : Restricted cubic spline basis
 - [`reg_nl()`](https://nateoconnellphd.github.io/omnireg/reference/reg_nl.md)
@@ -83,9 +99,13 @@
 - [`plot(`*`<reg_pen>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
   [`tidy.reg_pen()`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
   : Plots of a penalized fit
+- [`predict(`*`<reg_penmm>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/predict.reg_penmm.md)
+  : Predictions from a penalized mixed model
 
 ## Survival
 
+- [`Surv()`](https://nateoconnellphd.github.io/omnireg/reference/Surv.md)
+  : Survival response
 - [`cox()`](https://nateoconnellphd.github.io/omnireg/reference/cox.md)
   : Cox proportional hazards models
 - [`fine_gray()`](https://nateoconnellphd.github.io/omnireg/reference/fine_gray.md)
@@ -101,17 +121,64 @@
   : Flexible parametric survival models
 - [`pw_exp()`](https://nateoconnellphd.github.io/omnireg/reference/pw_exp.md)
   : Piecewise exponential survival models
+- [`psurv()`](https://nateoconnellphd.github.io/omnireg/reference/psurv.md)
+  : Generalized gamma, generalized F and Gompertz survival models
+- [`rmst_reg()`](https://nateoconnellphd.github.io/omnireg/reference/rmst_reg.md)
+  : Restricted mean survival time regression
+- [`pseudo_reg()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_reg.md)
+  : Pseudo-observation regression for survival, restricted mean
+  survival, cumulative incidence and time lost
+- [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md)
+  : Additive hazards regression (Lin and Ying 1994)
+- [`aalen_reg()`](https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.md)
+  : Aalen's nonparametric additive hazards model
+- [`cure_reg()`](https://nateoconnellphd.github.io/omnireg/reference/cure_reg.md)
+  : Cure models
+- [`meta_reg()`](https://nateoconnellphd.github.io/omnireg/reference/meta_reg.md)
+  : Meta-analysis and meta-regression
+- [`meta_mh()`](https://nateoconnellphd.github.io/omnireg/reference/meta_mh.md)
+  : Mantel-Haenszel and Peto meta-analysis of 2 x 2 tables
+- [`reg_egger()`](https://nateoconnellphd.github.io/omnireg/reference/reg_egger.md)
+  [`reg_funnel()`](https://nateoconnellphd.github.io/omnireg/reference/reg_egger.md)
+  : Funnel plot and regression test for funnel-plot asymmetry
+- [`reg_leave1out()`](https://nateoconnellphd.github.io/omnireg/reference/reg_leave1out.md)
+  : Leave-one-out meta-analysis
+- [`reg_trimfill()`](https://nateoconnellphd.github.io/omnireg/reference/reg_trimfill.md)
+  : Trim and fill
+- [`reg_mcf()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mcf.md)
+  : Mean cumulative function of recurrent events
+- [`reg_transmat()`](https://nateoconnellphd.github.io/omnireg/reference/reg_transmat.md)
+  : Transition matrix of a multi-state model
+- [`reg_msprep()`](https://nateoconnellphd.github.io/omnireg/reference/reg_msprep.md)
+  : Multi-state data in long (counting-process) format
+- [`reg_expand_covs()`](https://nateoconnellphd.github.io/omnireg/reference/reg_expand_covs.md)
+  : Transition-specific covariates
+- [`reg_msfit()`](https://nateoconnellphd.github.io/omnireg/reference/reg_msfit.md)
+  : Cumulative transition hazards of a multi-state Cox model
+- [`reg_probtrans()`](https://nateoconnellphd.github.io/omnireg/reference/reg_probtrans.md)
+  : Transition probabilities of a Markov multi-state model
+- [`reg_elos()`](https://nateoconnellphd.github.io/omnireg/reference/reg_elos.md)
+  : Expected length of stay in each state
+- [`reg_mssample()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mssample.md)
+  : Simulation-based prediction for multi-state models (Markov and
+  semi-Markov)
+- [`predict(`*`<reg_icfg>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/predict.reg_icfg.md)
+  : Cumulative incidence from an interval-censored Fine-Gray fit
+- [`reg_joint_frailty()`](https://nateoconnellphd.github.io/omnireg/reference/reg_joint_frailty.md)
+  : Joint frailty model for recurrent events and a terminal event
 - [`reg_survfit()`](https://nateoconnellphd.github.io/omnireg/reference/reg_survfit.md)
-  : Survival curves from a Cox model
+  : Survival curves from a survival model
 - [`reg_zph()`](https://nateoconnellphd.github.io/omnireg/reference/reg_zph.md)
   : Test of proportional hazards for a Cox model
 - [`reg_rmst()`](https://nateoconnellphd.github.io/omnireg/reference/reg_rmst.md)
   : Restricted mean survival time
+- [`reg_logrank()`](https://nateoconnellphd.github.io/omnireg/reference/reg_logrank.md)
+  : Log-rank and Fleming-Harrington tests
 - [`reg_cif()`](https://nateoconnellphd.github.io/omnireg/reference/reg_cif.md)
   : Cumulative incidence (Aalen-Johansen) and Gray's test
 - [`reg_surv_ate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_surv_ate.md)
-  : Adjusted survival, risk and restricted mean survival time from a Cox
-  model
+  : Adjusted survival, risk and restricted mean survival time from a
+  survival model
 - [`reg_td_accuracy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_td_accuracy.md)
   : Time-dependent prediction accuracy of survival models
 - [`reg_joint()`](https://nateoconnellphd.github.io/omnireg/reference/reg_joint.md)
@@ -123,12 +190,24 @@
 
 - [`reg_ipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_ipw.md)
   : Inverse probability weighting
+- [`reg_ipw_gee()`](https://nateoconnellphd.github.io/omnireg/reference/reg_ipw_gee.md)
+  : Inverse-probability-weighted GEE for monotone dropout
 - [`reg_aipw()`](https://nateoconnellphd.github.io/omnireg/reference/reg_aipw.md)
   : Augmented inverse probability weighting (doubly robust)
 - [`reg_evalue()`](https://nateoconnellphd.github.io/omnireg/reference/reg_evalue.md)
   : E-values for unmeasured confounding
 - [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md)
   : Causal mediation analysis
+- [`reg_med()`](https://nateoconnellphd.github.io/omnireg/reference/reg_med.md)
+  : Mediator models for reg()
+- [`reg_medsens()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medsens.md)
+  : Sensitivity analysis for causal mediation
+- [`reg_nlspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md)
+  [`reg_mvspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md)
+  [`reg_jmspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md)
+  [`reg_causalspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md)
+  : Specifications for reg(): nonlinear, multi-response, joint and
+  causal models
 
 ## Inference and tests
 
@@ -238,6 +317,10 @@
   : Stacked category probabilities
 - [`reg_ranef()`](https://nateoconnellphd.github.io/omnireg/reference/reg_ranef.md)
   : Conditional modes of the random effects with their conditional SDs
+- [`fixef()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md)
+  [`ranef()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md)
+  [`VarCorr()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md)
+  : Fixed effects, random effects and variance components
 
 ## Tables and tidiers
 

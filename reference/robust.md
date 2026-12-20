@@ -1,11 +1,13 @@
 # Robust linear regression
 
-\`reg(y ~ x, data, family = robust())\` fits an MM-estimator (default;
+`reg(y ~ x, data, family = robust())` fits an MM-estimator (default;
 Yohai 1987): a fast-S estimate of the coefficients and scale (bisquare
-chi, 50 with 95 allows for the estimated scale and asymmetric errors.
-\`method = "M"\` gives Huber, bisquare or Hampel M-estimation by IRLS
-with the MAD scale, with Huber's (1981) covariance correction.
-Robustness weights are in \`fit\$robust\$weights\`.
+chi, 50% breakdown) followed by a bisquare M-step at that scale with 95%
+efficiency at the normal, and the asymptotic covariance of Croux, Dhaene
+and Hoorelbeke (2003), which allows for the estimated scale and
+asymmetric errors. `method = "M"` gives Huber, bisquare or Hampel
+M-estimation by IRLS with the MAD scale, with Huber's (1981) covariance
+correction. Robustness weights are in `fit$robust$weights`.
 
 ## Usage
 

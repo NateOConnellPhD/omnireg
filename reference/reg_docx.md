@@ -5,7 +5,7 @@ reg_table(); effects() results; ANOVA, effect-size, marginal-effect,
 pooled-MI, power and univariable tables; data frames) or an image
 (ggplot objects), in order, in the three-rule journal style, with
 captions from the argument names. The document is written only to
-\`file\`.
+`file`.
 
 ## Usage
 

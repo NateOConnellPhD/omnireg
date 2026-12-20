@@ -1,16 +1,18 @@
 # Joint model of a longitudinal marker and a time to event
 
 Shared-random-effects joint model: the longitudinal model is a fitted
-Gaussian linear mixed model (\`reg()\`, one random-effects term grouped
-by subject), and the hazard is h_i(t) = h0(t) exp(W_i gamma + alpha
-m_i(t)), where m_i(t) is the subject's true marker value at t (fixed
-plus random part of the mixed model; with \`association = "slope"\` its
-time derivative, with "both" the two). The baseline hazard is piecewise
-constant (knots at quantiles of the event times, as JM) or Weibull. The
-marginal likelihood integrates the random effects with a Gauss-Hermite
-rule centred and scaled at each subject's posterior (re-centred at the
-joint fit until the likelihood settles) and the cumulative hazard with
-Gauss-Legendre points on each baseline interval; gradients are analytic.
+Gaussian linear mixed model
+([`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md),
+one random-effects term grouped by subject), and the hazard is h_i(t) =
+h0(t) exp(W_i gamma + alpha m_i(t)), where m_i(t) is the subject's true
+marker value at t (fixed plus random part of the mixed model; with
+`association = "slope"` its time derivative, with "both" the two). The
+baseline hazard is piecewise constant (knots at quantiles of the event
+times, as JM) or Weibull. The marginal likelihood integrates the random
+effects with a Gauss-Hermite rule centred and scaled at each subject's
+posterior (re-centred at the joint fit until the likelihood settles) and
+the cumulative hazard with Gauss-Legendre points on each baseline
+interval; gradients are analytic.
 
 ## Usage
 
@@ -34,12 +36,13 @@ reg_joint(
 
 - long:
 
-  fitted longitudinal model: Gaussian LMM from \`reg()\` with one
-  random-effects term (subject)
+  fitted longitudinal model: Gaussian LMM from
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  with one random-effects term (subject)
 
 - surv:
 
-  survival formula \`Surv(time, status) ~ baseline covariates\`
+  survival formula `Surv(time, status) ~ baseline covariates`
 
 - data_surv:
 

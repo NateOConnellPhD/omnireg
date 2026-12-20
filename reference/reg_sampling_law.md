@@ -6,12 +6,12 @@ analysis retains the signals and those null coefficients that survive
 thresholding at the target penalty, and both the target and the
 surviving set change from one dataset to the next (Section 5.3 of
 O'Connell, "The target and stability of cross-validated lasso").
-\`reg_sampling_law()\` estimates that law by simulating the paper's
-local experiment with its unknowns replaced by estimates: the score
-\\W\\ is drawn from \\N(0, \hat\Omega)\\; for each draw the target is
-the minimizer of \\E\\\mathcal C(u; a_K W + K^{-1/2} Z) \mid W\\\\
-(Theorem 1), the expectation taken over \`ncopy\` copies \\Z\\; and the
-retained set is the support of the local fit at that target.
+`reg_sampling_law()` estimates that law by simulating the paper's local
+experiment with its unknowns replaced by estimates: the score \\W\\ is
+drawn from \\N(0, \hat\Omega)\\; for each draw the target is the
+minimizer of \\E\\\mathcal C(u; a_K W + K^{-1/2} Z) \mid W\\\\ (Theorem
+1), the expectation taken over `ncopy` copies \\Z\\; and the retained
+set is the support of the local fit at that target.
 
 ## Usage
 
@@ -23,8 +23,10 @@ reg_sampling_law(object, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
 
 - object:
 
-  a \`reg()\` fit tuned by O'Connell's procedure (lasso, with an
-  intercept, without observation weights; gaussian, binomial or Poisson)
+  a
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  fit tuned by O'Connell's procedure (lasso, with an intercept, without
+  observation weights; gaussian, binomial or Poisson)
 
 - signals:
 
@@ -45,11 +47,11 @@ reg_sampling_law(object, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
 
 ## Value
 
-a list of class \`"reg_sampling_law"\`: \`coefficients\` (role,
-retained, \`p.retain\`, the probability over datasets that the corrected
-analysis retains it, and \`sampling.var\`), \`target\` (mean and
-standard deviation over datasets of the target penalty, on the scale of
-\\\hat\lambda\\), \`expected.disagreements\` and \`signals\`
+a list of class `"reg_sampling_law"`: `coefficients` (role, retained,
+`p.retain`, the probability over datasets that the corrected analysis
+retains it, and `sampling.var`), `target` (mean and standard deviation
+over datasets of the target penalty, on the scale of \\\hat\lambda\\),
+`expected.disagreements` and `signals`
 
 ## Details
 

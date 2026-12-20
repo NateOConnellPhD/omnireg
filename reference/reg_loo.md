@@ -1,13 +1,17 @@
 # Leave-one-out cross-validation and WAIC for Bayesian fits
 
-PSIS-LOO (Vehtari, Gelman and Gabry 2017) through the loo package, from
-the pointwise log-likelihood conditional on the random effects;
-\`reg_waic()\` the widely applicable information criterion.
+Pareto-smoothed importance-sampling LOO (PSIS-LOO; Vehtari, Gelman and
+Gabry 2017; Vehtari et al. 2024) from the pointwise log-likelihood
+conditional on the random effects, computed in C++ (one thread per block
+of observations): elpd_loo, p_loo and looic with their standard errors,
+and per observation the elpd, its Monte Carlo SE, the Pareto k
+diagnostic, the effective sample size and the relative efficiency of the
+draws. `reg_waic()` gives the widely applicable information criterion.
 
 ## Usage
 
 ``` r
-reg_loo(fit, ...)
+reg_loo(fit)
 
 reg_waic(fit)
 ```
@@ -17,7 +21,3 @@ reg_waic(fit)
 - fit:
 
   a Bayesian fit
-
-- ...:
-
-  passed to loo::loo

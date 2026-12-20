@@ -1,8 +1,8 @@
 # Penalized regression on a design matrix
 
 The matrix interface of penalized fits: the same engine, penalties and
-tuning as \`reg(..., penalty = )\`, for a predictor matrix (dense or a
-sparse \`dgCMatrix\`, fitted without densifying) and a response.
+tuning as `reg(..., penalty = )`, for a predictor matrix (dense or a
+sparse `dgCMatrix`, fitted without densifying) and a response.
 
 ## Usage
 
@@ -31,21 +31,22 @@ reg_penalized(
 
   response: numeric; binary (factor, logical, 0/1) or two-column counts
   for binomial; counts for Poisson; a factor for multinomial; a numeric
-  matrix for several gaussian responses; a \`Surv\` object for Cox
-  models
+  matrix for several gaussian responses; a `Surv` object for Cox models
 
 - family:
 
   family object or name ("gaussian", "binomial", "poisson",
-  "multinomial", "cox", or a glm family such as \`Gamma("log")\`)
+  "multinomial", "cox", or a glm family such as `Gamma("log")`)
 
 - penalty:
 
-  a penalty from \[reg_penalties\]
+  a penalty from
+  [reg_penalties](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
 
 - tune:
 
-  a tuning specification from \[reg_tune()\]
+  a tuning specification from
+  [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md)
 
 - weights:
 
@@ -65,4 +66,4 @@ reg_penalized(
 
 ## Value
 
-an object of class \`"reg_pen"\`
+an object of class `"reg_pen"`

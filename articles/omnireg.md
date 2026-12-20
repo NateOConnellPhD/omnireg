@@ -120,8 +120,8 @@ quantiles and censored data use the same call with another family:
 [`cumulative()`](https://nateoconnellphd.github.io/omnireg/reference/cumulative.md),
 [`multinomial()`](https://nateoconnellphd.github.io/omnireg/reference/multinomial.md),
 `quantile_reg(tau)`, `aft("weibull")`, and a
-[`Surv()`](https://rdrr.io/pkg/survival/man/Surv.html) response gives a
-Cox model.
+[`Surv()`](https://nateoconnellphd.github.io/omnireg/reference/Surv.md)
+response gives a Cox model.
 [`?reg_families`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md)
 lists them.
 

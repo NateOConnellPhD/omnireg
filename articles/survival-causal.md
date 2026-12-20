@@ -99,6 +99,13 @@ summary(rp)
 #>      Estimate       SE      z       p     Lower   Upper
 #> age   0.01642 0.009225  1.780 0.07509 -0.001661  0.0345
 #> sexF -0.50260 0.167400 -3.002 0.00268 -0.830700 -0.1745
+#> 
+#> Baseline spline in log time (hazard scale; knots at log t = 1.609, 5.124, 5.826, 6.783)
+#>        Estimate     SE      z        p    Lower   Upper
+#> gamma0  -7.7020 1.2980 -5.933  < 1e-04 -10.2500 -5.1570
+#> gamma1   1.0060 0.2943  3.419 0.000628   0.4295  1.5830
+#> gamma2  -0.1073 0.1312 -0.818 0.413571  -0.3645  0.1499
+#> gamma3   0.1311 0.1875  0.699 0.484473  -0.2364  0.4985
 ```
 
 Competing risks: cumulative incidence by group with Gray’s test.
@@ -183,7 +190,7 @@ fm <- reg(m ~ t + c, dm)
 fy <- reg(y ~ t * m + c, dm, family = binomial())
 reg_mediate(fm, fy, "t", m_cde = 0)
 #> Causal mediation: t -> m -> outcome; t = 1 vs 0
-#> Gaussian mediator, logit-link outcome; differences in mean outcome; 95 % CI (delta method); 600 rows
+#> Gaussian mediator; outcome mean (logit link); differences; 95% CI (delta method); 600 rows
 #> 
 #>                                 Effect Estimate      SE     Lower  Upper
 #>  Indirect effect (treated) [total NIE]  0.13270 0.02411  0.085480 0.1800
@@ -203,7 +210,7 @@ reg_mediate(fm, fy, "t", m_cde = 0)
 #>  0.40393
 reg_mediate(fm, fy, "t", scale = "odds ratio")
 #> Causal mediation: t -> m -> outcome; t = 1 vs 0
-#> Gaussian mediator, logit-link outcome; odds ratios; 95 % CI (delta method); 600 rows
+#> Gaussian mediator; outcome mean (logit link); odds ratios; 95% CI (delta method); 600 rows
 #> 
 #>                                 Effect Estimate     SE  Lower  Upper        p
 #>  Indirect effect (treated) [total NIE]   1.7110 0.1711 1.4060 2.0810  < 1e-04

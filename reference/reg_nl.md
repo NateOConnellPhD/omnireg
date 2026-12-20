@@ -1,13 +1,11 @@
 # Nonlinear mixed-effects models
 
-\`reg_nl(height ~ SSlogis(age, Asym, xmid, scal), data, fixed = Asym +
-xmid + scal ~ 1, random = Asym ~ 1 \| Tree, start = c(Asym = 200, xmid =
-700, scal = 350))\` fits the model of nlme::nlme by the same
-Lindstrom-Bates algorithm (ML by default, as nlme; REML = TRUE for
-REML). Without \`random\` it is nonlinear least squares (nls). The
-model's right-hand side is any R expression in the data and the
-parameters; selfStart models supply their own gradient, other
-expressions are differentiated numerically.
+`reg_nl(height ~ SSlogis(age, Asym, xmid, scal), data, fixed = Asym + xmid + scal ~ 1, random = Asym ~ 1 | Tree, start = c(Asym = 200, xmid = 700, scal = 350))`
+fits the model of nlme::nlme by the same Lindstrom-Bates algorithm (ML
+by default, as nlme; REML = TRUE for REML). Without `random` it is
+nonlinear least squares (nls). The model's right-hand side is any R
+expression in the data and the parameters; selfStart models supply their
+own gradient, other expressions are differentiated numerically.
 
 ## Usage
 
@@ -36,13 +34,13 @@ reg_nl(
 
 - fixed:
 
-  formula \`p1 + p2 ~ 1\`, or a list of formulas \`p ~ covariates\`, one
-  per parameter
+  formula `p1 + p2 ~ 1`, or a list of formulas `p ~ covariates`, one per
+  parameter
 
 - random:
 
-  NULL, or \`p1 + p2 ~ 1 \| group\` (general covariance), or with \`cov
-  = "diag"\` independent effects
+  NULL, or `p1 + p2 ~ 1 | group` (general covariance), or with
+  `cov = "diag"` independent effects
 
 - start:
 
