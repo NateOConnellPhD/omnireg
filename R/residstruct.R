@@ -52,6 +52,122 @@ ar1 <- function(x) resid_spec("ar1", substitute(x), FALSE)
 #' @export
 ar1h <- function(x) resid_spec("ar1", substitute(x), TRUE)
 
+# ---- omnireg's own constructors for the nlme-type structures (no nlme needed) ----
+side_formula <- function(e, env) stats::as.formula(call("~", e), env = env)
+cor_spec <- function(cls, e, env, extra = list()) structure(c(list(cls = cls, formula = side_formula(e, env)), extra), class = "reg_corspec")
+#' @export
+formula.reg_corspec <- function(x, ...) x$formula
+#' @export
+print.reg_corspec <- function(x, ...) { cat("residual correlation:", x$cls, deparse(x$formula), "\n"); invisible(x) }
+
+#' Residual correlation structures on positions or coordinates
+#'
+#' omnireg's own constructors for the `correlation` argument of `reg()` (gaussian models), the structures of nlme's
+#' `corCAR1()`, `corARMA()`, `corSymm()` and the spatial `corExp()`, `corGaus()`, `corLin()`, `corRatio()`,
+#' `corSpher()`; nlme's objects are accepted as well. Give `position | cluster` (or `x + y | cluster` for the spatial
+#' ones; leave out `| cluster` for one cluster). For visit-indexed structures (unstructured, Toeplitz, compound
+#' symmetry, AR(1) over visits, with or without heterogeneous variances) see [us()].
+#' \itemize{
+#'   \item `car1()`: continuous-time AR(1), correlation phi^|t - s| for real times (phi in (0, 1)); for integer times
+#'     it is the AR(1) that respects gaps;
+#'   \item `arma()`: ARMA(p, q) over integer positions (stationary and invertible through partial autocorrelations);
+#'   \item `symm()`: a general correlation between positions with a common variance (canonical partial correlations);
+#'   \item `sp_exp()`, `sp_gau()`, `sp_lin()`, `sp_ratio()`, `sp_sph()`: exponential, Gaussian, linear, rational
+#'     quadratic and spherical correlation in the Euclidean distance between coordinates, optionally with a nugget.
+#' }
+#' @param x `position | cluster`, or `x + y | cluster` for the spatial structures
+#' @param p,q autoregressive and moving-average orders
+#' @param nugget add a nugget effect (spatial structures)
+#' @return a correlation specification
+#' @examples
+#' \dontrun{
+#' reg(y ~ time, d, correlation = car1(time | id))
+#' reg(y ~ x, d, correlation = sp_exp(lon + lat | region, nugget = TRUE))
+#' }
+#' @export
+car1 <- function(x) cor_spec("corCAR1", substitute(x), parent.frame())
+#' @rdname car1
+#' @export
+arma <- function(x, p = 0L, q = 0L) {
+  if (p + q == 0) stop("arma(): give p and/or q")
+  cor_spec("corARMA", substitute(x), parent.frame(), list(p = as.integer(p), q = as.integer(q)))
+}
+#' @rdname car1
+#' @export
+symm <- function(x) cor_spec("corSymm", substitute(x), parent.frame())
+#' @rdname car1
+#' @export
+sp_exp <- function(x, nugget = FALSE) cor_spec("corExp", substitute(x), parent.frame(), list(nugget = nugget))
+#' @rdname car1
+#' @export
+sp_gau <- function(x, nugget = FALSE) cor_spec("corGaus", substitute(x), parent.frame(), list(nugget = nugget))
+#' @rdname car1
+#' @export
+sp_lin <- function(x, nugget = FALSE) cor_spec("corLin", substitute(x), parent.frame(), list(nugget = nugget))
+#' @rdname car1
+#' @export
+sp_ratio <- function(x, nugget = FALSE) cor_spec("corRatio", substitute(x), parent.frame(), list(nugget = nugget))
+#' @rdname car1
+#' @export
+sp_sph <- function(x, nugget = FALSE) cor_spec("corSpher", substitute(x), parent.frame(), list(nugget = nugget))
+
+var_spec <- function(cls, e, env) structure(list(cls = cls, formula = side_formula(e, env)), class = c("reg_varspec", "varFunc"))
+#' @export
+formula.reg_varspec <- function(x, ...) x$formula
+#' @export
+print.reg_varspec <- function(x, ...) { cat("residual variance function:", x$cls, deparse(x$formula), "\n"); invisible(x) }
+
+#' Residual variance functions
+#'
+#' omnireg's own constructors for the `weights` argument of `reg()` (gaussian models), the variance functions of
+#' nlme's `varIdent()`, `varPower()`, `varExp()`, `varConstPower()`, `varFixed()` and `varComb()`; nlme's objects are
+#' accepted as well. The residual SD is sigma times
+#' \itemize{
+#'   \item `var_ident(g)`: a ratio per level of `g` (the first level 1);
+#'   \item `var_power(v)`: |v|^delta;
+#'   \item `var_exp(v)`: exp(delta v);
+#'   \item `var_constpower(v)`: c + |v|^delta (c > 0);
+#'   \item `var_fixed(v)`: sqrt(v) (variance proportional to v, no parameter);
+#'   \item `var_comb(...)`: the product of several.
+#' }
+#' @param g grouping variable
+#' @param v variance covariate
+#' @param ... variance functions to multiply
+#' @return a variance-function specification
+#' @examples
+#' \dontrun{reg(y ~ x, d, weights = var_comb(var_ident(sex), var_power(dose)))}
+#' @export
+var_ident <- function(g) var_spec("varIdent", call("|", 1, substitute(g)), parent.frame())
+#' @rdname var_ident
+#' @export
+var_power <- function(v) var_spec("varPower", substitute(v), parent.frame())
+#' @rdname var_ident
+#' @export
+var_exp <- function(v) var_spec("varExp", substitute(v), parent.frame())
+#' @rdname var_ident
+#' @export
+var_constpower <- function(v) var_spec("varConstPower", substitute(v), parent.frame())
+#' @rdname var_ident
+#' @export
+var_fixed <- function(v) var_spec("varFixed", substitute(v), parent.frame())
+#' @rdname var_ident
+#' @export
+var_comb <- function(...) {
+  parts <- list(...)
+  if (!length(parts) || !all(vapply(parts, inherits, TRUE, "varFunc"))) stop("var_comb(): give variance functions")
+  structure(list(parts = parts), class = c("reg_varcomb", "varFunc"))
+}
+#' @export
+formula.reg_varcomb <- function(x, ...) {
+  v <- unique(unlist(lapply(x$parts, function(p) all.vars(stats::formula(p)))))
+  stats::reformulate(if (length(v)) v else "1")
+}
+res_vf_vars <- function(v) {
+  if (inherits(v, "reg_varcomb")) unique(unlist(lapply(v$parts, res_vf_vars)))
+  else if (inherits(v, "varComb")) unique(unlist(lapply(as.list(v), res_vf_vars)))
+  else all.vars(stats::formula(v))
+}
+
 # Cholesky factor of a correlation matrix from unconstrained canonical partial correlations (tanh scale)
 cpc_chol <- function(z, k) {
   P <- matrix(0, k, k); P[lower.tri(P)] <- tanh(z)
@@ -141,7 +257,8 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
     return(rs)
   }
   if (!is.null(correlation)) {
-    cls <- class(correlation)[1]
+    own <- inherits(correlation, "reg_corspec")
+    cls <- if (own) correlation$cls else class(correlation)[1]
     fo <- stats::formula(correlation)
     grp <- form_groups(fo)
     cov_f <- form_covariates(fo)
@@ -152,7 +269,7 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
     if (cls %in% names(spat)) {
       if (!length(cvars)) stop(cls, ": give the coordinates, form = ~ x + y | group")
       co <- as.matrix(stats::model.frame(cov_f, d)); storage.mode(co) <- "double"
-      nug <- isTRUE(attr(correlation, "nugget"))
+      nug <- if (own) isTRUE(correlation$nugget) else isTRUE(attr(correlation, "nugget"))
       rs <- setup_blocks(rs, cl, seq_len(n))
       dd <- { o <- rs$ord + 1L; cs <- rs$cstart; dist_all <- c()
         for (cc in seq_len(min(length(cs) - 1, 200))) { r <- o[(cs[cc] + 1):cs[cc + 1]]; if (length(r) > 1) dist_all <- c(dist_all, stats::dist(co[r, , drop = FALSE])) }
@@ -175,7 +292,8 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
                                          start = cor_to_cpc(R0), lower = rep(-Inf, Tn * (Tn - 1) / 2), upper = rep(Inf, Tn * (Tn - 1) / 2),
                                          names = outer(u, u, function(a, b) paste0("cpc_", b, "_", a))[lower.tri(diag(Tn))], label = "corSymm"))
       } else {
-        pq <- attr(correlation, "p"); qq <- attr(correlation, "q"); if (is.null(pq)) pq <- 0L; if (is.null(qq)) qq <- 0L
+        pq <- if (own) correlation$p else attr(correlation, "p"); qq <- if (own) correlation$q else attr(correlation, "q")
+        if (is.null(pq)) pq <- 0L; if (is.null(qq)) qq <- 0L
         if (pq + qq == 0) stop("corARMA: give p and/or q")
         vi <- as.integer(round(tv)); if (any(duplicated(cbind(cl, vi)))) stop("corARMA: repeated positions within a cluster")
         rs <- setup_blocks(rs, cl, vi)
@@ -186,7 +304,7 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
       }
     } else {
       ctype <- switch(cls, corAR1 = "ar1", corCAR1 = "car1", corCompSymm = "cs",
-                      stop("correlation: corAR1, corCAR1, corCompSymm, corSymm, corARMA, corExp, corGaus, corLin, corRatio, corSpher, or us(), toep(), cs(), ar1() and their h versions"))
+                      stop("correlation: car1(), arma(), symm(), sp_exp(), sp_gau(), sp_lin(), sp_ratio(), sp_sph(), us(), toep(), cs(), ar1() and their h versions, or nlme's corStruct objects"))
       tv <- if (length(cvars)) as.numeric(eval(cov_f[[2]], d, mf$env)) else stats::ave(seq_len(n), cl, FUN = seq_along)
       ord <- order(cl, tv)
       prev <- rep(NA_integer_, n); dt <- rep(NA_real_, n)
@@ -194,7 +312,7 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
       prev[ord[same]] <- ord[which(same) - 1L]
       dt[ord[same]] <- tv[ord][same] - tv[ord][which(same) - 1L]
       if (ctype == "ar1" && any(dt[!is.na(dt)] <= 0)) stop("corAR1: the covariate must be distinct within clusters")
-      init <- tryCatch(as.numeric(stats::coef(correlation, unconstrained = FALSE)), error = function(e) numeric(0))
+      init <- if (own) numeric(0) else tryCatch(as.numeric(stats::coef(correlation, unconstrained = FALSE)), error = function(e) numeric(0))
       rho0 <- if (length(init) == 1 && is.finite(init) && init != 0) init else 0.2
       csize <- tabulate(cl)
       rs <- utils::modifyList(rs, list(type = ctype, cl = cl, prev = prev, dt = dt, csize = csize, ncor = 1L,
@@ -204,9 +322,11 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
     }
   }
   if (!is.null(varfun)) {
-    comps <- if (inherits(varfun, "varComb")) as.list(varfun) else list(varfun)
+    flat <- function(v) if (inherits(v, "reg_varcomb")) unlist(lapply(v$parts, flat), recursive = FALSE)
+                        else if (inherits(v, "varComb")) as.list(v) else list(v)
+    comps <- flat(varfun)
     for (vfun in comps) {
-      vcls <- class(vfun)[1]
+      vcls <- if (inherits(vfun, "reg_varspec")) vfun$cls else class(vfun)[1]
       fo <- stats::formula(vfun)
       if (vcls == "varFixed") {
         v <- as.numeric(eval(fo[[2]], d, mf$env)); rs <- add_var(rs, list(type = "fixed", s = sqrt(v)), numeric(0), numeric(0), numeric(0), character(0))
@@ -221,7 +341,7 @@ resid_struct <- function(correlation, varfun, mf, re, eng) {
         if (vcls == "varPower" && any(v == 0)) stop("varPower: covariate has zeros")
         if (vcls == "varConstPower") rs <- add_var(rs, list(type = "constpower", v = v), c(0, 0), c(-Inf, -Inf), c(Inf, Inf), c("log_const", "power"))
         else rs <- add_var(rs, list(type = if (vcls == "varPower") "power" else "exp", v = v), 0, -Inf, Inf, "delta")
-      } else stop("weights: varIdent, varPower, varExp, varConstPower, varFixed or varComb of them")
+      } else stop("weights: var_ident(), var_power(), var_exp(), var_constpower(), var_fixed(), var_comb() of them, or nlme's varFunc objects")
     }
   }
   rs

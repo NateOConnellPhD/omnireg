@@ -176,7 +176,8 @@ rmst_profiles <- function(fit, newdata, tau, times = NULL, level = 0.95) {
     r <- surv_spec_quantities(sp, sets, numeric(0), tau)
     est <- vapply(r, function(a) a$theta[1], 0); se <- vapply(r, function(a) sqrt(drop(crossprod(a$J[, 1], sp$V %*% a$J[, 1]))), 0)
   } else {
-    if (!identical(fit$type, "cox") || !isTRUE(fit$nore)) stop("model-based RMST: Cox models without random effects or parametric survival models")
+    if (identical(fit$type, "cox") && !isTRUE(fit$nore)) return(frailty_marginal(fit, nd, NULL, level, tau)$rmst)
+    if (!identical(fit$type, "cox")) stop("model-based RMST: Cox models or parametric survival models")
     sv <- fit$cox$surv; strat <- as.integer(fit$cox$strat); n <- fit$nobs
     if (!is.null(fit$cox$strata)) stop("model-based RMST for profiles: Cox models without strata")
     start <- if (is.null(sv$start)) rep(-Inf, n) else sv$start; start[!is.finite(start)] <- -1e300

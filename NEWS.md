@@ -19,11 +19,46 @@
   the diagonal of the sampling covariance and the rest enter through the Woodbury identity without forming the
   random-effect design; with one grouped level every step is O(k p): 20,000 estimates in 2,000 studies in 0.17 s
   (rma.mv would need 20,000 x 20,000 matrices).
+* Structured random effects in multilevel meta-analysis: `~ inner | outer` terms with `struct =` "CS", "HCS", "UN",
+  "ID", "DIAG", "AR", "HAR", "CAR", the spatial "SPEXP", "SPGAU", "SPLIN", "SPRAT", "SPSPH" (`x + y | outer`) and
+  "GEN" (random intercepts and slopes, e.g. dose-response), any number of them; known correlation matrices for
+  `~ 1 | id` terms (`R =`, phylogenetic or genetic, with `Rscale`); fixed components (`fix =`). The marginal
+  covariance is block diagonal over the clusters the terms link; each block is factored in C++ and the REML or ML
+  likelihood is maximized with its exact gradient (several starts for spatial ranges). Equal to `rma.mv()` to its
+  tolerance for every structure (log-likelihoods equal or higher); 1,000 studies with 2,002 estimates and an
+  unstructured 3 x 3 covariance: 0.5 s (rma.mv 178 s, 45 s with `sparse = TRUE`).
 * `reg_trimfill()`: Duval and Tweedie's trim and fill (L0, R0 and Q0 estimators, their SEs and the R0 test), equal to
   metafor's `trimfill()`.
 
+## Residual structures
+
+* omnireg's own constructors for the residual structures that needed nlme's objects: `car1()`, `arma()`, `symm()`,
+  `sp_exp()`, `sp_gau()`, `sp_lin()`, `sp_ratio()`, `sp_sph()` for `correlation =`, and `var_ident()`, `var_power()`,
+  `var_exp()`, `var_constpower()`, `var_fixed()`, `var_comb()` for `weights =`. They give the same fits as nlme's
+  objects (log-likelihoods equal), which are still accepted.
+* Fix: fixed variance weights with no free variance parameter (`varFixed()` alone) were ignored; the fit now
+  equals `gls(weights = varFixed())` (1e-13).
+* Fix: an nlme `varComb()` containing `varIdent()` failed to find the grouping variable.
+
 ## GEE
 
+* Ordinal GEE: `reg(y ~ x, data, family = cumulative(link), id =, corstr =)` fits a cumulative-link marginal model to
+  clustered ordinal responses (Lipsitz, Kim and Zhao 1994). The working covariance of the cumulative indicators uses
+  Plackett global odds ratios between the responses of a cluster: `"independence"` (the cumulative-link ML estimates
+  with a cluster-robust covariance), `"exchangeable"` (one odds ratio) or `"unstructured"` (one per pair of waves),
+  estimated by moment equations that alternate with Fisher scoring in C++ (OpenMP over clusters). Thresholds get the
+  same robust, CR1 or model-based covariance as the slopes; predictions, marginal means and contrasts work as for other
+  fits. Validated against an independent implementation of the estimating equations and sandwich (to 1e-7) and by
+  simulation (coverage 0.935-0.968, smaller variance than independence for within-cluster covariates); 80,000
+  responses in 0.8 s. geepack's `ordgee()` was not used as a benchmark: it disagrees with the cumulative-link ML fit
+  under independence.
+* `reg_ipw_gee()`: inverse-probability-weighted GEE for monotone dropout that is missing at random (Robins, Rotnitzky
+  and Zhao 1995). A logistic model for remaining at each wave gives the weights; the weighted GEE uses an independence
+  working correlation; the default covariance accounts for the estimated weights through the stacked estimating
+  equations (the naive sandwich stays available as `vcov(fit, "robust")`). Stabilized weights (`stabilize = ~ baseline`)
+  and quantile truncation are available; the numerator model enters the sandwich as well. Equal to a brute-force
+  stacked M-estimation sandwich to 1e-10; 300-replicate simulations give coverage 0.94-0.96 for gaussian and binary
+  outcomes.
 * `vcov = "MBN"`: the Morel, Bokossa and Neerchal (2003) small-sample covariance, c x V_robust + delta x phi x
   V_model, with the sample-size factor c, the design effect phi = max(1, trace(V_robust V_model^-1) / k) and
   delta = k / (m - k) (1/2 when m <= 3k), as SAS's `EMPIRICAL=MBN` defaults; it keeps full rank with fewer clusters
@@ -71,6 +106,21 @@ omnireg's own code.
 
 ## Survival
 
+* Population-averaged survival and RMST from frailty Cox models: `reg_survfit(fit, newdata, marginal = TRUE)` and
+  `reg_rmst(fit, newdata, tau)` for random-intercept (log-normal) and shared gamma frailty fits integrate the
+  conditional survival over the frailty distribution of a new cluster ((1 + theta H)^(-1/theta); Gauss-Hermite for
+  log-normal, with the baseline weighted by the frailties' posterior means exp(b + v / 2), the Laplace-EM baseline,
+  which removes the bias of the plug-in baseline). Delta-method SEs from the baseline's martingale variance, the
+  inverse penalized information of the coefficients and frailties, and the frailty variance's sampling variance with
+  its total effect (implicit-function shift of the coefficients and frailties). In simulations: unbiased, coverage
+  93-97%.
+* `reg_mssample()`: simulation-based prediction for multi-state models, Markov (clock forward) and semi-Markov
+  (clock reset), as mstate's `mssample()`: state occupation probabilities with Monte Carlo SEs, path
+  probabilities, or the sampled paths; optional effects of earlier states' entry times (`beta_state`). Paths are
+  sampled in C++ over threads (binary search on each state's cumulated log stay probabilities; a hashed generator per
+  path, so results do not depend on the threads): 1,000,000 paths of the EBMT illness-death model in 0.1 s
+  (mssample: 44 s for 20,000). For a Markov model the occupation probabilities agree with the Aalen-Johansen
+  estimates within Monte Carlo error; for a clock-reset model with mssample's.
 * Shared gamma frailty Cox models: `cox(frailty = "gamma")` with a random intercept `(1 | g)` is coxph's
   `frailty(g, distribution = "gamma")`, with strata, counting-process data, case weights and Breslow or Efron ties.
   Each Newton step for the penalized partial likelihood takes one pass over the data: the exact gradient and
@@ -178,6 +228,40 @@ omnireg's own code.
 * `reg_mcf()`: the mean cumulative function of recurrent events by group, with the Lawless-Nadeau robust variance and
   group differences; equal to timereg's clustered `aalen()` to 1e-14.
 
+## Joint and nested gamma frailty models
+
+* `reg_joint_frailty()`: the joint frailty model for recurrent events and a terminal event (Rondeau et al. 2007): a
+  gamma frailty u multiplies the recurrent intensity and, as u^gamma, the terminal hazard; both baselines are
+  nonparametric (jumps at the event times, as Liu, Wolfe and Huang 2004), counting-process data with time-varying
+  recurrent covariates and left truncation. `gamma = NULL` estimates gamma; a fixed value (1: the shared frailty model)
+  is allowed.
+* `reg(Surv(time, status) ~ x + (1 | a/b), data, family = cox(frailty = "gamma"))`: nested gamma frailties (Rondeau,
+  Filleul and Joly 2006) with a nonparametric baseline, cluster and subgroup frailty variances estimated.
+* Both maximize the marginal likelihood by profiling: for fixed parameters the baseline jumps solve their
+  stationarity equations (Breslow-type ratios with posterior frailty means), iterated with SQUAREM; the profile
+  log-likelihood is maximized by projected Newton with its gradient from the envelope theorem and its Hessian from
+  central differences of that gradient, which also gives profile-likelihood standard errors. Posterior integrals:
+  adaptive Gauss-Hermite quadrature on the log-frailty scale (log-concave), one fixed rule so the profile is smooth in
+  the parameters; closed forms where the data or a fixed gamma allow.
+* Checks: with gamma fixed at 0 the joint model splits exactly into the gamma-frailty Andersen-Gill model and a Cox
+  model for the terminal event (coefficients and variance to 1e-7); the nested model's limits as either variance goes
+  to zero equal the shared gamma frailty fits (1e-7 and 2e-6); the profile score equals numerical derivatives of the
+  profile log-likelihood (1e-5); simulations give coverage 0.95-0.98 (joint, 150 replicates) and 0.93-0.97 (nested).
+
+## Interval-censored competing risks
+
+* `reg(Surv(left, right, type = "interval2") ~ x, data, family = fine_gray(cause, event = ~ type))`: proportional
+  subdistribution hazards for interval-censored competing risks, all causes jointly, by nonparametric maximum
+  likelihood (Mao, Lin and Zeng 2017). Each cause's cumulative subdistribution hazard is a step function with masses
+  at the right ends of its events; masses and coefficients are found jointly by projected Levenberg-Marquardt Newton
+  (the likelihood has saddles: the event-free term log(sum_k exp(-h_k) - (K - 1)) is not concave for K > 1), with
+  the Hessian's mass blocks assembled in C++ from reverse cumulative sums over each cause's support (O(n + m_k m_l)).
+  Standard errors from the profile likelihood (Zeng, Mao and Lin 2016), here from central differences of the profile
+  score (2 K p profile maximizations). With one cause the fit equals `ic_cox()`'s NPMLE (coefficients 7e-9,
+  log-likelihood 1e-13); gradient and Hessian equal numerical derivatives to 1e-7; 160-replicate simulation under
+  proportional subdistribution hazards for both causes: bias within Monte Carlo error, coverage 0.95-0.98. 3,000
+  subjects (1,536 support points) in 11 s. `predict()` gives cumulative incidences; `coef(fit, "all")` every cause.
+
 ## Penalized mixed models
 
 * With random-effects terms in the formula, `penalty = lasso()`, `elastic_net()`, `ridge()`, `adaptive_lasso()`,
@@ -196,6 +280,21 @@ omnireg's own code.
   its Laplace deviance equals the mixed-model engine's to 1e-12.
 * The penalty is chosen by BIC (default), AIC or, for linear mixed models, cross-validation over whole blocks
   scored by their marginal likelihood (`reg_tune("bic")`, `"aic"`, `"cv"`).
+* GLMMs (any family of the mixed-model engine) now minimize the Laplace deviance of `reg()` plus the penalty, by
+  proximal Newton: the quadratic model has the Laplace fixed-effect information and differences of the exact gradient
+  in the covariance parameters, made positive by absolute eigenvalues; coordinate descent in C++ solves it with the
+  lasso, elastic net, MCP or SCAD (each coordinate's problem solved exactly, piece by piece); an Armijo search on the
+  penalized Laplace deviance accepts the step. At `lambda = 0` the fit equals `reg()`'s Laplace fit (deviance to
+  1e-11); along the path the KKT conditions hold to 1e-8 relative to the gradient. `pql = TRUE` keeps penalized
+  quasi-likelihood.
+* `ranef = TRUE` selects random effects together with the fixed effects: the variances of independent components
+  (`(1 | g)`, `(1 + x || g)`, `diag()`) get an adaptive linear penalty on the variance scale (relative variances for
+  linear mixed models), so a variance is zero exactly when its one-sided score at zero is below its penalty. The
+  penalty is chosen on relaxed fits: every pair of a fixed-effect and a random-effect support on the path is refitted
+  without penalty and scored by BIC (or AIC), and the selected model is reported by its unpenalized fit. Simulations
+  (100 replicates, 80 clusters of 10, 8 candidate fixed effects, 4 candidate random effects): the correct random
+  effects in 100% (Poisson) and 89% (gaussian), the exact fixed-effect set in 95% and 94%, unbiased SDs. Equal to a
+  dense brute-force minimization of the penalized likelihood on the support (objective to 1e-10).
 * Methods: `print`, `coef` (any penalty of the path), `predict` (with or without the random effects; new levels
   get zero), `fitted`, `residuals`, `logLik`, `ranef`, `VarCorr`, `plot`.
 * A 50-penalty lasso path for a linear mixed model with random intercepts and slopes, 100,000 observations in
@@ -203,6 +302,25 @@ omnireg's own code.
 
 ## Mediation
 
+* Interventional effects: `reg_mediate(..., estimand = "interventional", confounders = )` (VanderWeele, Vansteelandt
+  and Robins 2014; Vansteelandt and Daniel 2017). Mediators are drawn from their distribution given treatment and
+  covariates, exposure-induced mediator-outcome confounders under the outcome's treatment; joint indirect and direct
+  effects (treated and control versions), the overall effect and the proportion mediated, and with several mediators
+  the effect through each and through their mutual dependence. Exact integration by the mediation kernel over an
+  augmented chain of draws (separate draws of earlier mediators for a later mediator's marginal distribution); delta,
+  quasi-Bayesian or bootstrap intervals; difference, ratio and odds-ratio scales. Without confounders and with one
+  mediator they equal the natural effects (1e-12); with linear models they equal the closed forms (1e-8); with a
+  logistic outcome, binary confounder and correlated mediators they equal brute-force Monte Carlo of the definitions.
+* `reg_medsens()` with a probit mediator and/or a probit outcome (bivariate normal errors with correlation rho): a
+  linear mediator with a probit outcome inverts the fitted probit exactly at each rho; a probit mediator refits the
+  outcome given M by maximum likelihood (the conditional density of the error given the mediator's sign; for a
+  probit outcome the bivariate normal probability), by Newton's method with the exact Hessian. Probit mediator with
+  probit outcome is new (the mediation package has no such case). Control and treated ACMEs and the direct effects,
+  delta-method bands with the exact gradient and the two-step (Murphy-Topel) covariance, the rho at which each ACME
+  is zero and McKelvey-Zavoina R^2 products. At rho = 0 the curves equal `reg_mediate()`'s estimates (1e-8); in
+  simulations with confounding the estimate at the true rho is unbiased with 94-98% coverage. A treatment-mediator
+  interaction is allowed. The bivariate normal distribution function is omnireg's own (Plackett's identity with
+  Gauss-Legendre rules, adaptive near |rho| = 1; equal to mvtnorm's TVPACK to 6e-16).
 * `reg_mediate()` takes several mediators in causal order (a list of fits; a mediator's model may contain earlier
   mediators): joint natural effects and the path-specific split of the indirect effect along the order (VanderWeele
   and Vansteelandt 2014; Daniel et al. 2015), equal to the product-of-coefficients forms for linear models and to

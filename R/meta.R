@@ -26,12 +26,23 @@
 #'   such terms (crossed), each level with its own variance (REML or ML, as metafor's `rma.mv()`); levels with one
 #'   row each join the diagonal of the sampling covariance and the others enter through the Woodbury identity
 #' @param V a known sampling covariance matrix (multivariate meta-analysis), instead of `vi`
+#' @param struct for `~ inner | outer` terms in `random` (in order; recycled): "CS" (compound symmetry, default), "HCS",
+#'   "UN", "ID", "DIAG", "AR", "HAR", "CAR" (continuous-time AR; `time | outer`), "SPEXP", "SPGAU", "SPLIN", "SPRAT",
+#'   "SPSPH" (spatial; `x + y | outer`), or "GEN" (random intercepts and slopes `x | outer`, unstructured), as metafor's
+#'   `rma.mv()`. The marginal covariance is block diagonal over the clusters the terms define; blocks are factored in
+#'   C++ and the REML or ML likelihood is maximized with its exact gradient
+#' @param R named list of known correlation matrices for `~ 1 | id` terms (phylogenetic or genetic correlation), with
+#'   row and column names matching the levels of `id`
+#' @param Rscale scaling of `R`: "cor" (cov2cor), "none", "cor0" or "cov0" (as metafor)
+#' @param fix list with one entry per random-effects component (in the order the terms expand), each `NULL` or a vector
+#'   of that component's parameters with `NA` for those to estimate and values for those held fixed (variances; for
+#'   the heteroscedastic structures, SDs; correlations; CAR/spatial: tau^2 and rho)
 #' @export
 meta_reg <- function(vi = NULL, method = c("REML", "ML", "DL", "HE", "SJ", "PM", "EB", "HS", "FE"), test = c("z", "knha"), sei = NULL, slab = NULL,
-                     random = NULL, V = NULL) {
+                     random = NULL, V = NULL, struct = "CS", R = NULL, Rscale = c("cor", "none", "cor0", "cov0"), fix = NULL) {
   if (is.null(vi) && is.null(sei) && is.null(V)) stop("meta_reg(): give the sampling variances vi (or standard errors sei, or the covariance V)")
   structure(list(family = "meta", link = "identity", vi = vi, sei = sei, method = match.arg(method), test = match.arg(test), slab = slab,
-                 random = random, V = V), class = "family")
+                 random = random, V = V, struct = struct, R = R, Rscale = match.arg(Rscale), fix = fix), class = "family")
 }
 
 meta_col <- function(spec, d) {
@@ -496,6 +507,9 @@ meta_mv_eval <- function(sig2, y, X, vdiag, Vfull, levs, reml, grad = TRUE) {
 }
 
 fit_meta_mv <- function(formula, data, family, cl) {
+  terms <- if (inherits(family$random, "formula")) list(family$random) else family$random
+  structured <- any(vapply(terms, function(tm) { r <- tm[[length(tm)]]; is.call(r) && identical(r[[1]], as.name("|")) && !(identical(r[[2]], 1) || identical(r[[2]], 1L)) }, NA))
+  if (structured || !is.null(family$R) || !is.null(family$fix)) return(fit_meta_struct(formula, data, family, cl))
   mf <- stats::model.frame(formula, data, na.action = stats::na.pass); y <- stats::model.response(mf); X <- stats::model.matrix(formula, mf)
   v <- meta_col(family$vi, data); Vfull <- family$V; if (is.null(v) && !is.null(family$sei)) v <- meta_col(family$sei, data)^2
   if (is.null(v) && is.null(Vfull)) stop("meta_reg(): give vi or V")

@@ -6,7 +6,7 @@
 # ------------------------------------------------------------------------------------------------
 
 pen_common_args <- c("penalty.factor", "exclude", "lower.limits", "upper.limits", "standardize", "thresh", "maxit",
-                     "dfmax", "pmax", "nlambda", "lambda.min.ratio", "lambda", "type.gaussian", "early.stop", "relax")
+                     "dfmax", "pmax", "nlambda", "lambda.min.ratio", "lambda", "type.gaussian", "early.stop", "relax", "ranef", "ranef.factor", "pql")
 
 new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multiplier = NULL, mix = NULL, adaptive = NULL) {
   args <- list(...)
@@ -53,7 +53,8 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #' threshold, default `1e-7`), `maxit`, `dfmax`, `pmax`, `nlambda` (default 100),
 #' `lambda.min.ratio`, `lambda` (a penalty level, which fixes the fit, or a grid),
 #' `type.gaussian` (`"covariance"` or `"naive"` updates for squared error) and `relax` (report the
-#' relaxed fit: the unpenalized refit on the selected support).
+#' relaxed fit: the unpenalized refit on the selected support); for mixed models also `ranef` and
+#' `ranef.factor` (random-effect selection, below).
 #'
 #' @section Mixed models:
 #' With random-effects terms in the formula (`(1 + t | g)`, nested and crossed terms, the covariance
@@ -69,10 +70,28 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #' with gradient from the envelope theorem: on the pattern of active coefficients, signs and (MCP,
 #' SCAD) pieces the penalty is quadratic and the fixed effects and residual variance have closed
 #' forms. At the solution the Karush-Kuhn-Tucker conditions hold in the fixed effects and the
-#' covariance parameters are stationary. Generalized linear mixed models use penalized
-#' quasi-likelihood (Breslow and Clayton 1993), as glmmLasso (Groll and Tutz 2014) and rPQL (Hui,
-#' Muller and Welsh 2017): the working linear mixed model, with residual variance 1, is solved
-#' exactly at each update of the working response. The penalty level is chosen by BIC (the default
+#' covariance parameters are stationary. Generalized linear mixed models minimize the Laplace
+#' deviance of [reg()]'s fit plus the penalty, by proximal Newton (Lee, Sun and Saunders 2014): the
+#' quadratic model takes the Laplace fixed-effect information and differences of the exact gradient
+#' in the covariance parameters, coordinate descent solves it with the penalty, and an Armijo search
+#' accepts the step; at `lambda = 0` the fit is [reg()]'s Laplace fit, and the solutions meet the
+#' Karush-Kuhn-Tucker conditions of the penalized Laplace likelihood. `pql = TRUE` in [reg()] uses
+#' penalized quasi-likelihood instead (Breslow and Clayton 1993), as glmmLasso (Groll and Tutz 2014)
+#' and rPQL (Hui, Muller and Welsh 2017): the working linear mixed model, with residual variance 1,
+#' is solved exactly at each update of the working response.
+#'
+#' `ranef = TRUE` also selects random effects: the variances of independent random-effect components
+#' (terms `(1 | g)`, `(1 + x || g)` or `diag(1 + x | g)`) get the penalty
+#' \eqn{n\lambda\sum_k r_k\tau_k} on \eqn{\tau_k \ge 0} (relative variances for linear mixed models),
+#' with adaptive weights \eqn{r_k = f / \tilde\tau_k^{power}} from the unpenalized fit (`ranef.factor`
+#' = \eqn{f}, default 1). A variance is zero exactly when its one-sided score at zero is below its
+#' penalty, so the selection is a penalized boundary score test; the deviance is smooth in the variance
+#' on \eqn{\tau \ge 0}. With selection the penalty is chosen on relaxed fits (`relax`, default `TRUE`
+#' then): every pair of a fixed-effect support and a random-effect support met along the path is
+#' refitted without penalty and scored by its information criterion, so the shrinkage of the
+#' variances does not drive the choice and the two kinds of effects need not enter in step; the
+#' selected model is reported by its unpenalized fit (`$supports` lists the candidates). Unstructured
+#' terms (`(1 + x | g)`) are not selected: give them as `||` terms. The penalty level is chosen by BIC (the default
 #' for `tune = "auto"`), `"aic"`, or (linear mixed models) `"cv"`, which leaves out whole blocks and
 #' scores their marginal likelihood; information criteria use the exact (gaussian) or Laplace
 #' likelihood. The adaptive lasso takes its weights from the unpenalized mixed-model fit (ridge with
@@ -551,8 +570,14 @@ pen_cv_fitter <- function(x, resp, w, offv, sp, extra, fk, vnames, lpnames, pen,
 # ------------------------------------------------------------------------------------------------
 
 fit_penalized <- function(formula, data, family, pen, tune, weights, offset, contrasts, cl, env) {
-  if (inherits(formula, "formula") && length(find_bars(formula)))
+  if (inherits(formula, "formula") && length(find_bars(formula))) {
+    fam0 <- if (is.character(family)) get(family, mode = "function", envir = parent.frame()) else family
+    if (is.function(fam0)) fam0 <- fam0()
+    if (!identical(fam0$family, "gaussian") && !isTRUE(pen$pql))
+      return(fit_penalized_glmm_laplace(formula, data, fam0, pen, tune, weights, offset, contrasts, cl, env))
+    if (isTRUE(pen$ranef) && !identical(fam0$family, "gaussian")) stop("random-effect selection: the Laplace fit (pql = FALSE)")
     return(fit_penalized_mm(formula, data, family, pen, tune, weights, offset, contrasts, cl, env))
+  }
   is_cox <- (is.list(family) && identical(family$family, "cox")) || (is.function(family) && identical(family, cox)) || is_surv_lhs(formula)
   strata <- NULL
   f2 <- formula

@@ -38,3 +38,27 @@ test_that("multi-state data, transition hazards, Aalen-Johansen probabilities an
   expect_output(print(pe), "Aalen-Johansen"); expect_output(print(o1), "transitions"); expect_s3_class(plot(pe), "ggplot")
   expect_error(reg_probtrans(reg_msfit(reg(Surv(time, status) ~ strata(trans), as.data.frame(ms)), trans = tr)), "clock-forward")
 })
+
+test_that("simulated paths: Aalen-Johansen mean for a Markov model, mssample's law for a semi-Markov model", {
+  skip_if_not_installed("mstate"); skip_if_not_installed("survival")
+  ebmt3 <- get(utils::data("ebmt3", package = "mstate", envir = environment()))
+  tr <- reg_transmat(list(c(2, 3), 3, integer(0)), names = c("Tx", "PR", "RelDeath"))
+  ms <- reg_msprep(ebmt3, tr, time = c(NA, "prtime", "rfstime"), status = c(NA, "prstat", "rfsstat")); ms$dur <- ms$Tstop - ms$Tstart
+  o0 <- reg_msfit(reg(Surv(Tstart, Tstop, status) ~ strata(trans), data = as.data.frame(ms), family = cox(ties = "breslow")), trans = tr)
+  p0 <- reg_probtrans(o0)[[1]]; tv <- c(100, 365, 1000, 2000)
+  aj <- t(sapply(tv, function(t0) as.numeric(p0[max(which(p0$time <= t0)), paste0("pstate", 1:3)])))
+  s <- reg_mssample(o0, tvec = tv, M = 4e5, seed = 11)
+  expect_lt(max(abs(as.matrix(s$probabilities[, -1]) - aj) / pmax(as.matrix(s$se[, -1]), 1e-12)), 5)
+  expect_equal(reg_mssample(o0, tvec = tv, M = 1000, seed = 3)$probabilities, reg_mssample(o0, tvec = tv, M = 1000, seed = 3)$probabilities)
+  o1 <- reg_msfit(reg(Surv(dur, status) ~ strata(trans), data = as.data.frame(ms), family = cox(ties = "breslow")), trans = tr)
+  expect_identical(o1$clock, "reset")
+  s1 <- reg_mssample(o1, tvec = tv, M = 4e5, seed = 12)
+  m1 <- mstate::msfit(survival::coxph(Surv(dur, status) ~ strata(trans), data = as.data.frame(ms), ties = "breslow"), trans = tr)
+  set.seed(5); ss <- mstate::mssample(m1$Haz, tr, clock = "reset", tvec = tv, M = 2000)
+  se <- sqrt(as.matrix(s1$se[, -1])^2 + as.matrix(ss[, -1]) * (1 - as.matrix(ss[, -1])) / 2000)
+  expect_lt(max(abs(as.matrix(s1$probabilities[, -1]) - as.matrix(ss[, -1])) / se), 4.5)
+  pa <- reg_mssample(o1, tvec = 365, M = 2e4, output = "path", seed = 4)$paths
+  expect_equal(sum(pa$prob), 1, tolerance = 1e-12)
+  dd <- reg_mssample(o1, tvec = 365, M = 50, output = "data", seed = 4)$data
+  expect_true(all(dd$Tstop > dd$Tstart) && all(dd$trans %in% 1:3))
+})

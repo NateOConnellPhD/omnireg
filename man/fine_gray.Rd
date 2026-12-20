@@ -4,12 +4,21 @@
 \alias{fine_gray}
 \title{Fine-Gray competing-risks regression}
 \usage{
-fine_gray(cause, ties = c("efron", "breslow"))
+fine_gray(
+  cause,
+  ties = c("efron", "breslow"),
+  event = NULL,
+  vcov = c("profile", "none")
+)
 }
 \arguments{
 \item{cause}{the failure type of interest (a level of the status factor)}
 
 \item{ties}{"efron" (default) or "breslow" (cmprsk::crr's estimating equations)}
+
+\item{event}{interval-censored data: one-sided formula of the variable giving the cause of each observed event}
+
+\item{vcov}{interval-censored data: "profile" (profile-likelihood standard errors) or "none"}
 }
 \description{
 \code{reg(Surv(time, cause) ~ x, data, family = fine_gray("relapse"))} fits the proportional
@@ -25,4 +34,13 @@ all-cause product-limit survival, which is n G(t-) without truncation; the null 
 then the Aalen-Johansen estimate with delayed entry. The censoring and truncation distributions use the case
 weights. The expanded data have one row per subject plus, for each competing-cause subject, one row per run of
 event times with a common weight (built in C++).
+Interval-censored competing risks: \code{reg(Surv(left, right, type = "interval2") ~ x, data, family = fine_gray(cause, event = ~ type))}, with \code{type} the cause of each observed event (ignored for right-censored rows),
+fits proportional subdistribution hazards for every cause jointly, F_k(t | x) = 1 - exp(-Lambda_k(t) exp(x'beta_k)),
+by nonparametric maximum likelihood (Mao, Lin and Zeng 2017): an event of cause k in (left, right] contributes
+F_k(right) - F_k(left), a subject event-free at left 1 - sum_k F_k(left), an exact time (left = right) the jump of
+F_k there. Each Lambda_k is a step function with masses at the right ends of the cause's events; the masses and
+coefficients are found jointly by projected Newton, with the Hessian's mass blocks assembled from reverse
+cumulative sums over the time grid (C++). Standard errors come from the profile likelihood (Zeng, Mao and Lin
+2016). The result (class \code{"reg_icfg"}) reports the coefficients of every cause; \code{coef()} and \code{vcov()} give the
+cause of interest (\code{cause = "all"} for all), \code{predict(fit, newdata, times)} the cumulative incidence.
 }

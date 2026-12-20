@@ -28,6 +28,11 @@
 #' term, called as `f(x, t, riskset, weights)` with vectors over the expanded rows). The data are split at the
 #' event times of each stratum (one row per subject per event time it is at risk for), as coxph does.
 #'
+#' Nested gamma frailties: `frailty = "gamma"` with nested random intercepts `(1 | a/b)` fits the model of Rondeau,
+#' Filleul and Joly (2006), hazard Z_a W_ab lambda0(t) exp(x'beta) with independent gamma frailties of mean 1 and
+#' variances alpha (clusters) and eta (subgroups), a nonparametric baseline, the marginal likelihood maximized with the
+#' baseline profiled out and profile-likelihood standard errors (class `"reg_nestedfrailty"`).
+#'
 #' Shared gamma frailty (`frailty = "gamma"`, coxph's `frailty(g, distribution = "gamma")`): with one random
 #' intercept `(1 | g)`, the frailties exp(omega_g) are gamma with mean 1 and variance theta. For fixed theta the
 #' penalized partial likelihood PL(beta, omega) - (1 / theta) sum(exp(omega_g) - omega_g) is maximized by Newton
@@ -88,11 +93,15 @@ cox_gamma_fit <- function(ptr0, p, q, codes, status, w, theta = NULL) {
   else {
     r <- stats::uniroot(fenv, c(lo, hi), f.lower = flo, f.upper = fhi, tol = 1e-10)
     th <- exp(r$root); s <- inner(th, st); val <- ilik(th, s)
+    # the profile likelihood's curvature in log theta (for the variance of theta)
+    hh <- 1e-3; lp <- ilik(exp(r$root + hh), inner(exp(r$root + hh), s)); lm <- ilik(exp(r$root - hh), inner(exp(r$root - hh), s))
+    d2 <- (lp - 2 * val + lm) / hh^2; var_lt <- if (is.finite(d2) && d2 < 0) -1 / d2 else NA_real_
     # theta -> 0 (the model without frailty) when it is the larger
     s0 <- inner(exp(-30), list(beta = s$beta, omega = rep(0, q)))
     if (s0$loglik > val + 1e-10) { th <- 0; s <- s0; val <- s0$loglik }
   }
-  list(theta = th, beta = s$beta, omega = s$omega, ilik = val, converged = s$converged, fixed = FALSE)
+  list(theta = th, beta = s$beta, omega = s$omega, ilik = val, converged = s$converged, fixed = FALSE,
+       var_theta = if (th > 0 && exists("var_lt", inherits = FALSE)) th^2 * var_lt else NA_real_)
 }
 
 # expand the data for tt() terms: one row per subject per event time of its stratum in (start, stop], the
@@ -237,11 +246,23 @@ surv_parts <- function(yr) {
 #' then the Aalen-Johansen estimate with delayed entry. The censoring and truncation distributions use the case
 #' weights. The expanded data have one row per subject plus, for each competing-cause subject, one row per run of
 #' event times with a common weight (built in C++).
+#' Interval-censored competing risks: `reg(Surv(left, right, type = "interval2") ~ x, data, family =
+#' fine_gray(cause, event = ~ type))`, with `type` the cause of each observed event (ignored for right-censored rows),
+#' fits proportional subdistribution hazards for every cause jointly, F_k(t | x) = 1 - exp(-Lambda_k(t) exp(x'beta_k)),
+#' by nonparametric maximum likelihood (Mao, Lin and Zeng 2017): an event of cause k in (left, right] contributes
+#' F_k(right) - F_k(left), a subject event-free at left 1 - sum_k F_k(left), an exact time (left = right) the jump of
+#' F_k there. Each Lambda_k is a step function with masses at the right ends of the cause's events; the masses and
+#' coefficients are found jointly by projected Newton, with the Hessian's mass blocks assembled from reverse
+#' cumulative sums over the time grid (C++). Standard errors come from the profile likelihood (Zeng, Mao and Lin
+#' 2016). The result (class `"reg_icfg"`) reports the coefficients of every cause; `coef()` and `vcov()` give the
+#' cause of interest (`cause = "all"` for all), `predict(fit, newdata, times)` the cumulative incidence.
 #' @param cause the failure type of interest (a level of the status factor)
 #' @param ties "efron" (default) or "breslow" (cmprsk::crr's estimating equations)
+#' @param event interval-censored data: one-sided formula of the variable giving the cause of each observed event
+#' @param vcov interval-censored data: "profile" (profile-likelihood standard errors) or "none"
 #' @export
-fine_gray <- function(cause, ties = c("efron", "breslow")) {
-  structure(list(family = "cox", link = "log", ties = match.arg(ties), cause = cause), class = "family")
+fine_gray <- function(cause, ties = c("efron", "breslow"), event = NULL, vcov = c("profile", "none")) {
+  structure(list(family = "cox", link = "log", ties = match.arg(ties), cause = cause, event = event, vcov = match.arg(vcov)), class = "family")
 }
 
 # Fine and Gray (1999) as a weighted Cox model on expanded data (Geskus 2011); see fg_weights_cpp(): competing-cause
@@ -383,8 +404,21 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
   }
   psi <- numeric(0); Hpsi <- matrix(0, 0, 0); conv <- 0L; msg <- "converged"
   gamma_fr <- identical(family$frailty, "gamma")
+  if (gamma_fr && length(re) == 2 && all(vapply(re, function(r) ncol(r$Xt) == 1 && all(r$Xt == 1), NA))) {
+    # nested random intercepts, (1 | a/b): the finer grouping must sit within the coarser one
+    c1 <- as.integer(re[[1]]$codes); c2 <- as.integer(re[[2]]$codes)
+    nest12 <- all(tapply(c2, c1, function(v) length(unique(v))) == 1)   # each level of term 1 inside one level of term 2
+    nest21 <- all(tapply(c1, c2, function(v) length(unique(v))) == 1)
+    if (!(nest12 || nest21)) stop("cox(frailty = \"gamma\") with two random intercepts: one grouping must be nested in the other, (1 | a/b)")
+    if (length(unique(strat)) > 1) stop("nested gamma frailty: strata are not available")
+    if (!is.null(family$theta)) stop("nested gamma frailty: theta cannot be fixed")
+    if (any(w != 1)) stop("nested gamma frailty: case weights are not available")
+    io <- if (nest12) 2L else 1L; ii <- 3L - io
+    return(fit_nested_gamma(sv$start, sv$stop, sv$status, X, re[[io]]$codes, re[[ii]]$codes, off, cl = cl,
+                            names_re = c(re[[io]]$group, re[[ii]]$group)))
+  }
   if (gamma_fr) {
-    if (length(re) != 1 || ncol(re[[1]]$Xt) != 1 || any(re[[1]]$Xt != 1)) stop("cox(frailty = \"gamma\"): one random intercept (1 | g)")
+    if (length(re) != 1 || ncol(re[[1]]$Xt) != 1 || any(re[[1]]$Xt != 1)) stop("cox(frailty = \"gamma\"): one random intercept (1 | g), or nested intercepts (1 | a/b)")
     codes_g <- as.integer(re[[1]]$codes)
     ptr0 <- cox_new(sv$start, sv$stop, sv$status, as.integer(strat), w, off, X, list(), 0L, ties == "efron", fgarg)
     gf <- cox_gamma_fit(ptr0, p, q, codes_g, sv$status, w, family$theta)
@@ -467,7 +501,8 @@ fit_cox <- function(formula, data, family, weights, offset, cov, control, contra
   out <- list(call = cl, formula = formula, family = fam, type = "cox",
               beta = beta, vcov = if (vdefault == "robust") Vrob else Vb, sigma = 1,
               cox = list(ties = ties, V = list(model = Vb, robust = Vrob), vdefault = vdefault, clusters = G,
-                         frailty = if (gamma_fr) list(distribution = "gamma", theta = gf$theta, fixed = gf$fixed, group = re[[1]]$group) else NULL,
+                         frailty = if (gamma_fr) list(distribution = "gamma", theta = gf$theta, fixed = gf$fixed, group = re[[1]]$group,
+                                                      var_theta = if (isTRUE(gf$fixed)) 0 else gf$var_theta) else NULL,
                          loglik_null = ll0, loglik_ppl = m$ppl, loglik_fixed = m$loglik, nevent = sum(sv$status),
                          surv = sv, strata = strata_f, strat = strat, cluster = cluster_v, details = det,
                          tests = c(LRT = if (nore) 2 * (m$loglik - ll0) else 2 * (ll - ll0), Wald = wald, score = score_test, df = p),
@@ -694,9 +729,18 @@ cox_basehaz <- function(fit) {
 #' @param times optional times at which to report the curves (step function values)
 #' @param level confidence level
 #' @param re.form NULL (include random effects of known levels) or NA (population level, b = 0)
+#' @param marginal for Cox models with random intercepts or a gamma frailty: population-averaged survival, the
+#'   conditional survival integrated over the frailty distribution of a new cluster (gamma: (1 + theta H)^(-1/theta);
+#'   log-normal: by Gauss-Hermite, with the baseline weighted by the posterior means of the frailties), with
+#'   delta-method SEs that include the frailty variance's uncertainty. [reg_rmst()] with such a fit gives the
+#'   marginal restricted mean survival time
 #' @return a data frame: curve, stratum, time, surv, cumhaz, std.err (of the cumulative hazard), lower, upper
 #' @export
-reg_survfit <- function(fit, newdata, times = NULL, level = 0.95, re.form = NA) {
+reg_survfit <- function(fit, newdata, times = NULL, level = 0.95, re.form = NA, marginal = FALSE) {
+  if (isTRUE(marginal)) {
+    if (!identical(fit$type, "cox") || isTRUE(fit$nore)) stop("reg_survfit(marginal = TRUE): a Cox model with random intercepts or a gamma frailty")
+    return(frailty_marginal(fit, as.data.frame(newdata), times, level)$curves)
+  }
   if (identical(fit$type, "rp") || !is.null(fit$pwexp)) return(param_survfit(fit, newdata, times, level))
   if (identical(fit$type, "psurv")) return(psurv_survfit(fit, as.data.frame(newdata), times, level))
   if (isTRUE(grepl("^aft_", fit$family$family))) return(aft_survfit(fit, as.data.frame(newdata), times, level))

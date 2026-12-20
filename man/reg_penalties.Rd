@@ -103,7 +103,8 @@ unpenalized, \code{Inf} excludes it), \code{exclude}, \code{lower.limits}, \code
 threshold, default \code{1e-7}), \code{maxit}, \code{dfmax}, \code{pmax}, \code{nlambda} (default 100),
 \code{lambda.min.ratio}, \code{lambda} (a penalty level, which fixes the fit, or a grid),
 \code{type.gaussian} (\code{"covariance"} or \code{"naive"} updates for squared error) and \code{relax} (report the
-relaxed fit: the unpenalized refit on the selected support).
+relaxed fit: the unpenalized refit on the selected support); for mixed models also \code{ranef} and
+\code{ranef.factor} (random-effect selection, below).
 }
 \section{Mixed models}{
 
@@ -120,10 +121,28 @@ iteration in the covariance parameters on their profile, which is continuously d
 with gradient from the envelope theorem: on the pattern of active coefficients, signs and (MCP,
 SCAD) pieces the penalty is quadratic and the fixed effects and residual variance have closed
 forms. At the solution the Karush-Kuhn-Tucker conditions hold in the fixed effects and the
-covariance parameters are stationary. Generalized linear mixed models use penalized
-quasi-likelihood (Breslow and Clayton 1993), as glmmLasso (Groll and Tutz 2014) and rPQL (Hui,
-Muller and Welsh 2017): the working linear mixed model, with residual variance 1, is solved
-exactly at each update of the working response. The penalty level is chosen by BIC (the default
+covariance parameters are stationary. Generalized linear mixed models minimize the Laplace
+deviance of \code{\link[=reg]{reg()}}'s fit plus the penalty, by proximal Newton (Lee, Sun and Saunders 2014): the
+quadratic model takes the Laplace fixed-effect information and differences of the exact gradient
+in the covariance parameters, coordinate descent solves it with the penalty, and an Armijo search
+accepts the step; at \code{lambda = 0} the fit is \code{\link[=reg]{reg()}}'s Laplace fit, and the solutions meet the
+Karush-Kuhn-Tucker conditions of the penalized Laplace likelihood. \code{pql = TRUE} in \code{\link[=reg]{reg()}} uses
+penalized quasi-likelihood instead (Breslow and Clayton 1993), as glmmLasso (Groll and Tutz 2014)
+and rPQL (Hui, Muller and Welsh 2017): the working linear mixed model, with residual variance 1,
+is solved exactly at each update of the working response.
+
+\code{ranef = TRUE} also selects random effects: the variances of independent random-effect components
+(terms \code{(1 | g)}, \code{(1 + x || g)} or \code{diag(1 + x | g)}) get the penalty
+\eqn{n\lambda\sum_k r_k\tau_k} on \eqn{\tau_k \ge 0} (relative variances for linear mixed models),
+with adaptive weights \eqn{r_k = f / \tilde\tau_k^{power}} from the unpenalized fit (\code{ranef.factor}
+= \eqn{f}, default 1). A variance is zero exactly when its one-sided score at zero is below its
+penalty, so the selection is a penalized boundary score test; the deviance is smooth in the variance
+on \eqn{\tau \ge 0}. With selection the penalty is chosen on relaxed fits (\code{relax}, default \code{TRUE}
+then): every pair of a fixed-effect support and a random-effect support met along the path is
+refitted without penalty and scored by its information criterion, so the shrinkage of the
+variances does not drive the choice and the two kinds of effects need not enter in step; the
+selected model is reported by its unpenalized fit (\verb{$supports} lists the candidates). Unstructured
+terms (\code{(1 + x | g)}) are not selected: give them as \code{||} terms. The penalty level is chosen by BIC (the default
 for \code{tune = "auto"}), \code{"aic"}, or (linear mixed models) \code{"cv"}, which leaves out whole blocks and
 scores their marginal likelihood; information criteria use the exact (gaussian) or Laplace
 likelihood. The adaptive lasso takes its weights from the unpenalized mixed-model fit (ridge with

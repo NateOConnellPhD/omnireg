@@ -45,6 +45,11 @@ time t for every subject at risk then, with \code{tt} given here (one function, 
 term, called as \code{f(x, t, riskset, weights)} with vectors over the expanded rows). The data are split at the
 event times of each stratum (one row per subject per event time it is at risk for), as coxph does.
 
+Nested gamma frailties: \code{frailty = "gamma"} with nested random intercepts \code{(1 | a/b)} fits the model of Rondeau,
+Filleul and Joly (2006), hazard Z_a W_ab lambda0(t) exp(x'beta) with independent gamma frailties of mean 1 and
+variances alpha (clusters) and eta (subgroups), a nonparametric baseline, the marginal likelihood maximized with the
+baseline profiled out and profile-likelihood standard errors (class \code{"reg_nestedfrailty"}).
+
 Shared gamma frailty (\code{frailty = "gamma"}, coxph's \code{frailty(g, distribution = "gamma")}): with one random
 intercept \code{(1 | g)}, the frailties exp(omega_g) are gamma with mean 1 and variance theta. For fixed theta the
 penalized partial likelihood PL(beta, omega) - (1 / theta) sum(exp(omega_g) - omega_g) is maximized by Newton

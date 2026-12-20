@@ -11,7 +11,7 @@ VarCorr.regfit <- function(x, sigma = 1, ...) x$varcor
 #' @export
 vcov.regfit <- function(object, type = c("model", "CR0", "CR1", "CR2"), cluster = NULL, ...) {
   if (identical(object$type, "bayes")) return(object$vcov)    # posterior covariance of the fixed effects
-  if (identical(object$type, "gee")) return(object$gee$V[[gee_vtype(if (missing(type)) NULL else type)]])
+  if (identical(object$type, "gee")) return(object$gee$V[[gee_vtype(if (missing(type)) NULL else type, object$gee$vdefault)]])
   type <- match.arg(type)
   if (type == "model") return(object$vcov)
   vcov_robust(object, type = type, cluster = cluster)
@@ -58,8 +58,12 @@ model_title <- function(x) {
     lab <- model_title(y); lab <- sub(" fit by (REML|ML)$", "", lab); lab <- sub(", Laplace approximation$", "", lab)
     return(sub("^(Linear|Generalized|Ordinal|Zero-inflated|Hurdle)", "Bayesian \\L\\1", lab, perl = TRUE)) }
   fam <- x$family
-  if (identical(x$type, "gee")) return(sprintf("Generalized estimating equations (%s, %s link; %s working correlation)", fam$family, fam$link,
-                                               if (x$gee$corstr == "m-dependent") sprintf("%d-dependent", x$gee$Mv) else x$gee$corstr))
+  if (identical(x$type, "gee")) {
+    if (isTRUE(x$gee$ordinal)) return(sprintf("Ordinal generalized estimating equations (cumulative %s; %s working association)", fam$link,
+                                             switch(x$gee$corstr, independence = "independence", exchangeable = "exchangeable global odds ratio",
+                                                    unstructured = "wave-pair global odds ratio")))
+    return(sprintf("Generalized estimating equations (%s, %s link; %s working correlation)", fam$family, fam$link,
+                   if (x$gee$corstr == "m-dependent") sprintf("%d-dependent", x$gee$Mv) else x$gee$corstr)) }
   if (!is.null(x$nl)) return(if (is.null(x$nl$random)) "Nonlinear least squares" else
     sprintf("Nonlinear mixed-effects model (Lindstrom-Bates) fit by %s", if (isTRUE(x$REML)) "REML" else "ML"))
   if (identical(x$type, "categorical")) return(cat_title(x))
@@ -116,6 +120,7 @@ print.regfit <- function(x, digits = 4, ...) {
     cat("Formula:", paste(deparse(x$formula, width.cutoff = 500L), collapse = " "), "\n")
     gee_header(x, digits)
     cat("\nCoefficients:\n"); print(round(x$beta, digits))
+    if (!is.null(x$thresholds)) { cat("Thresholds:\n"); print(round(x$thresholds, digits)) }
     return(invisible(x))
   }
   cat(model_title(x), " [omnireg]\n", sep = "")
@@ -148,6 +153,14 @@ print.regfit <- function(x, digits = 4, ...) {
 
 gee_header <- function(x, digits = 4) {
   g <- x$gee; cs <- g$cluster_sizes
+  if (isTRUE(g$ordinal)) {
+    cat(sprintf("n = %d in %d clusters (size %d to %d, mean %.1f) | %s\n", x$nobs, g$clusters, as.integer(cs["min"]), as.integer(cs["max"]), cs["mean"],
+                if (identical(x$convergence, 0L)) sprintf("converged in %d iterations", g$iterations) else "NOT converged"))
+    if (g$corstr == "exchangeable") cat(sprintf("Global odds ratio between responses of a cluster: %.*f\n", digits, g$alpha))
+    if (g$corstr == "unstructured") cat("Global odds ratios by pair of waves:", paste(sprintf("%s %.*f", names(g$alpha), digits, g$alpha), collapse = ", "), "\n")
+    cat(sprintf("QIC %.2f | QICu %.2f\n", g$qic["QIC"], g$qic["QICu"]))
+    return(invisible())
+  }
   cat(sprintf("n = %d in %d clusters (size %d to %d, mean %.1f) | scale%s %.*g | %s\n", x$nobs, g$clusters, as.integer(cs["min"]), as.integer(cs["max"]),
               cs["mean"], if (g$scale.fix) " (fixed)" else "", digits, g$phi, if (identical(x$convergence, 0L)) sprintf("converged in %d iterations", g$iterations) else "NOT converged"))
   if (g$corstr %in% c("exchangeable", "ar1")) cat(sprintf("Working correlation (%s): alpha = %.*f\n", g$corstr, digits, g$alpha))

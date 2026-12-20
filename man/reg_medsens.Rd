@@ -13,7 +13,8 @@ reg_medsens(
 )
 }
 \arguments{
-\item{mediator, outcome}{fitted linear (Gaussian, identity link) mediator and outcome models (\code{\link[=reg]{reg()}})}
+\item{mediator, outcome}{fitted mediator and outcome models (\code{\link[=reg]{reg()}}) without random effects: linear (gaussian,
+identity link) or probit (binomial, probit link)}
 
 \item{treatment}{name of the binary treatment variable}
 
@@ -37,4 +38,18 @@ interaction, each arm uses its own slope. Sequential ignorability is \eqn{\rho =
 is zero, and the corresponding products of partial \eqn{R^2} (\eqn{R^2_M R^2_Y = \rho^2}, residual variance
 explained by the confounder) and of total \eqn{R^2} (\eqn{\rho^2 (1 - R^2_M)(1 - R^2_Y)}). Bands are delta-method
 intervals in \eqn{\beta_2}.
+}
+\details{
+With a binary mediator or outcome fitted by probit regression (Imai, Keele and Tingley 2010), the errors of the latent
+probit index and of the other model are bivariate normal with correlation \eqn{\rho}. The mediator model does not
+depend on \eqn{\rho}; the outcome's structural coefficients do. A linear mediator with a probit outcome: given M,
+the outcome error is \eqn{\rho \epsilon_2/\sigma_2} plus independent noise, so the fitted probit gives the structural
+index in closed form for each \eqn{\rho}. A probit mediator: the outcome is refitted at each \eqn{\rho} by maximum
+likelihood given M (the conditional density of the outcome error given the sign of the mediator's latent index; with
+a probit outcome the bivariate normal probability of both signs), by Newton's method with the exact Hessian. A probit
+mediator with a probit outcome (not in the mediation package) is included. Effects are the mean potential outcomes
+over the rows' covariates under the joint model, for both arms (control and treated), with the direct effects
+(\verb{$direct}); at \eqn{\rho = 0} they equal \code{\link[=reg_mediate]{reg_mediate()}}'s. Bands are delta-method intervals with the exact gradient
+and the two-step (Murphy-Topel) covariance of the outcome's parameters. The outcome may contain a treatment-mediator
+interaction; the \eqn{R^2} products use McKelvey and Zavoina's \eqn{R^2} for probit models.
 }

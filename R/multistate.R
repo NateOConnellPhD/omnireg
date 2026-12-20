@@ -247,3 +247,78 @@ reg_elos <- function(probtrans, tau) {
     colSums(as.matrix(d[k, 1 + seq_len(S), drop = FALSE]) * diff(tt)) }, numeric((ncol(probtrans[[1]]) - 1) / 2)))
   dimnames(out) <- list(from = names(probtrans), in_state = names(probtrans)); out
 }
+
+#' Simulation-based prediction for multi-state models (Markov and semi-Markov)
+#'
+#' Samples `M` paths through the multi-state model from the cumulative transition hazards of [reg_msfit()] (or an
+#' mstate `msfit` object), as mstate's `mssample()` (Fiocco, Putter and van Houwelingen 2008): from each state the
+#' next transition time follows the state's discrete hazard (product-limit), on calendar time for clock-forward models
+#' or on the time since entering the state for clock-reset (semi-Markov) models, where [reg_probtrans()]'s product
+#' integral does not apply; the transition is drawn in proportion to the transition hazards' increments. For a Markov
+#' model the simulated state occupation probabilities have the Aalen-Johansen estimates as their mean. `beta_state`
+#' (states x transitions) adds log-hazard effects of the times at which earlier states were entered (`tstate`). The
+#' simulation runs in C++ over threads, each path with its own generator, so `M` in the hundreds of thousands takes a
+#' fraction of a second; the Monte Carlo SE of each probability is returned.
+#' @param msfit cumulative hazards from [reg_msfit()] or `mstate::msfit()`
+#' @param trans transition matrix (default: the one in `msfit`)
+#' @param tvec times at which to give the state occupation (or path) probabilities
+#' @param history list of the starting `state` and `time` (scalars or vectors recycled over the paths) and `tstate`
+#'   (entry times of earlier states, for `beta_state`)
+#' @param M number of paths
+#' @param clock "forward" or "reset" (default: from `msfit`)
+#' @param beta_state optional states x transitions matrix of effects of earlier states' entry times
+#' @param output "state" (occupation probabilities), "path" (probabilities of each sequence of visited states) or
+#'   "data" (the sampled paths in long format, as mssample's "data")
+#' @param seed seed of the paths' generators (default: drawn from R's generator, so `set.seed()` applies)
+#' @return an object of class `"reg_mssample"`
+#' @export
+reg_mssample <- function(msfit, trans = NULL, tvec, history = list(state = 1, time = 0, tstate = NULL), M = 1e5,
+                         clock = NULL, beta_state = NULL, output = c("state", "path", "data"), seed = NULL) {
+  output <- match.arg(output)
+  if (is.null(trans)) trans <- msfit$trans
+  if (is.null(trans)) stop("reg_mssample(): give the transition matrix")
+  if (inherits(msfit, "reg_msfit")) { U <- msfit$increments$time; dA <- msfit$increments$dA; if (is.null(clock)) clock <- msfit$clock }
+  else { H <- msfit$Haz; if (is.null(H)) stop("reg_mssample(): msfit from reg_msfit() or mstate::msfit()")
+    K <- max(trans, na.rm = TRUE); U <- sort(unique(H$time)); dA <- matrix(0, length(U), K)
+    for (k in seq_len(K)) { h <- H[H$trans == k, ]; h <- h[order(h$time), ]; inc <- diff(c(0, h$Haz)); dA[match(h$time, U), k] <- dA[match(h$time, U), k] + inc }
+    if (is.null(clock)) clock <- "forward" }
+  clock <- match.arg(clock, c("forward", "reset"))
+  K <- ncol(dA); S <- nrow(trans); tr_idx <- which(!is.na(trans), arr.ind = TRUE)
+  ord <- order(trans[tr_idx]); from <- tr_idx[ord, 1]; to <- tr_idx[ord, 2]
+  if (length(from) != K) stop("reg_mssample(): the transition matrix has ", length(from), " transitions, the hazards ", K)
+  if (any(dA < 0)) stop("reg_mssample(): negative hazard increments")
+  st0 <- as.integer(history$state); tm0 <- as.numeric(if (is.null(history$time)) 0 else history$time)
+  if (!is.null(beta_state)) { beta_state <- as.matrix(beta_state); if (!identical(dim(beta_state), c(S, K))) stop("reg_mssample(): beta_state is states x transitions") }
+  ts0 <- if (!is.null(history$tstate)) as.numeric(history$tstate) else NULL
+  if (is.null(seed)) seed <- floor(stats::runif(1) * 2^31)
+  M <- as.integer(M)
+  sim <- ms_simulate_cpp(U, dA, as.integer(from), as.integer(to), S, st0, tm0, clock == "reset", sort(as.numeric(tvec)), M,
+                         beta_state, ts0, as.numeric(seed), output != "state", omni_threads())
+  tv <- sort(as.numeric(tvec)); snames <- if (!is.null(rownames(trans))) rownames(trans) else paste0("state", seq_len(S))
+  P <- sim$P; colnames(P) <- paste0("pstate", seq_len(S))
+  out <- list(probabilities = data.frame(time = tv, P), se = data.frame(time = tv, sqrt(P * (1 - P) / M)), M = M, clock = clock,
+              trans = trans, states = snames, seed = seed)
+  if (output != "state") {
+    pa <- sim$paths
+    if (output == "path") {
+      key <- tapply(seq_len(nrow(pa)), pa$id, function(ix) ix)
+      pp <- lapply(tv, function(t0) { lab <- vapply(key, function(ix) { s <- pa$state[ix][pa$time[ix] <= t0]; paste(s, collapse = "-") }, "")
+        tb <- table(lab[nzchar(lab)]) / M; data.frame(time = t0, path = names(tb), prob = as.numeric(tb)) })
+      out$paths <- do.call(rbind, pp)
+    } else {
+      nxt <- c(pa$id[-1] == pa$id[-nrow(pa)], FALSE)
+      i <- which(nxt)
+      out$data <- data.frame(id = pa$id[i], Tstart = pa$time[i], Tstop = pa$time[i + 1], duration = pa$time[i + 1] - pa$time[i],
+                             from = pa$state[i], to = pa$state[i + 1], status = 1L, trans = pa$trans[i + 1])
+    }
+  }
+  structure(out, class = "reg_mssample")
+}
+
+#' @export
+print.reg_mssample <- function(x, digits = 4, ...) {
+  cat(sprintf("State occupation probabilities from %d sampled paths (clock %s)\n\n", x$M, x$clock))
+  p <- x$probabilities; p[-1] <- lapply(p[-1], round, digits); print(p, row.names = FALSE)
+  cat(sprintf("\nLargest Monte Carlo SE: %.2g\n", max(as.matrix(x$se[-1]))))
+  invisible(x)
+}

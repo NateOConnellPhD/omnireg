@@ -82,7 +82,7 @@ not silently dropped; arguments at their default values and settings of the comp
 | Nonlinear mixed models | `reg(model, data, nonlinear = reg_nlspec(fixed, random, start))` (or `reg_nl()`): Lindstrom-Bates (nlme's algorithm) with `us` or `diag` random effects, ML or REML; without `random`, Gauss-Newton nonlinear least squares |
 | Random effects | lme4 syntax: `(1 \| g)`, `(1 + x \| g)`, `(x \|\| g)`, nested `(1 \| a/b)`, crossed terms, any number of terms |
 | Covariance structures | wrap a term: `us()` (default), `diag()`, `homdiag()`, `cs()`, `homcs()`, `ar1()`, `hetar1()`, `toep()`, `homtoep()`, `propto(term, K)`, reduced rank `rr(0 + trait \| id, d = 2)`, and spatial or continuous-time `exp()`, `gau()`, `mat()` (Matern, smoothness estimated) and `ou()` over a `numFactor()` of positions, e.g. `exp(0 + pos \| g)`; or a custom structure through `cov = list(g = reg_cov(fun, start, lower, upper))` |
-| Residual structures (gaussian) | nlme objects: `correlation = corAR1(form = ~ t \| id)`, `corCAR1()`, `corCompSymm()`, `corSymm()`, `corARMA()`, spatial `corExp()`, `corGaus()`, `corLin()`, `corRatio()`, `corSpher()` (with or without nugget); `weights = varIdent()`, `varPower()`, `varExp()`, `varConstPower()`, `varFixed()`, `varComb()`; or the MMRM structures above |
+| Residual structures (gaussian) | omnireg's own constructors, no nlme needed: `correlation = car1(t \| id)` (continuous-time AR(1)), `arma(t \| id, p, q)`, `symm(t \| id)`, spatial `sp_exp(x + y \| g, nugget = TRUE)`, `sp_gau()`, `sp_lin()`, `sp_ratio()`, `sp_sph()`, and the MMRM structures above; `weights = var_ident(g)`, `var_power(v)`, `var_exp(v)`, `var_constpower(v)`, `var_fixed(v)`, `var_comb(...)`. nlme's `corStruct`/`varFunc` objects are accepted too |
 | No random effects | linear models, GLS with the structures above, GLMs, ordinal and beta regression go through the same engine and methods |
 | Splines and smooths | `ns()`, `bs()`, `poly()`, `rcs()` (restricted cubic, Harrell's parameterization) as fixed terms; penalized smooths `s()`, `te()`, `ti()`, `t2()` with omnireg's own bases (thin plate, Duchon, cubic, cyclic, P-spline, B-spline, adaptive, Gaussian process, sphere, random effect, factor-smooth, Markov random field), in the mean, zero-inflation and dispersion models. See [Generalized additive models](#generalized-additive-models) |
 | Zero-inflation, hurdles and dispersion | `ziformula` (logit model for structural zeros with count families and `betabinomial()`; with a truncated family, `Gamma()` or `lognormal()` it is a hurdle model) and `dispformula` (log model for the family's dispersion, gaussian included). Both take fixed effects and random effects, e.g. `ziformula = ~ x + (1 \| site)`, as in glmmTMB |
@@ -180,6 +180,9 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
   and score tests.
 - **Random effects:** any lme4-style terms. The integrated partial likelihood comes from a Laplace step in the
   random effects (as coxme), maximized over the variance parameters with the fixed effects at the joint mode.
+- **Marginal survival from frailty models:** `reg_survfit(fit, newdata, marginal = TRUE)` and `reg_rmst(fit, ...)`
+  give population-averaged survival curves and RMST for random-intercept and gamma frailty Cox models, with SEs that
+  include the frailty variance's uncertainty.
 - **Gamma frailty:** `cox(frailty = "gamma")` with a random intercept is coxph's shared gamma frailty. The penalized
   partial likelihood is maximized by Newton steps that each take one pass over the data (the frailty block as its
   diagonal less one rank-one term per stratum, solved by the Schur complement and the Woodbury identity), and the
@@ -192,7 +195,15 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
 - **Competing risks:** `fine_gray(cause)` fits the subdistribution hazards model as a Cox model in which each
   competing-cause subject has one extra row whose weight the engine scales by the censoring distribution at each
   event time (no expansion over censoring times), with delayed entry (Geskus weights), strata, case weights and
-  random effects.
+  random effects. With interval-censored data, `fine_gray(cause, event = ~ type)` and a `Surv(left, right, type =
+  "interval2")` response fit proportional subdistribution hazards for all causes jointly by nonparametric maximum
+  likelihood (Mao, Lin and Zeng 2017), with profile-likelihood standard errors and `predict()` for cumulative
+  incidences; with one cause it is `ic_cox()`'s NPMLE.
+- **Joint and nested frailty:** `reg_joint_frailty(Surv(start, stop, event) ~ x, data, terminal = ~ z, id, death)`
+  fits the joint gamma frailty model for recurrent events and a terminal event (Rondeau et al. 2007), with
+  nonparametric baselines and the frailty's effect on the terminal hazard (gamma) estimated;
+  `cox(frailty = "gamma")` with `(1 | a/b)` fits nested gamma frailties. Both maximize the marginal likelihood with
+  the baselines profiled out (SQUAREM inside, Newton outside) and give profile-likelihood standard errors.
 - **Parametric models:** `aft()` and `tobit()` are families of the main engine, so random effects (Laplace or
   AGQ), dispersion models and every method work; right, left and interval censoring through `Surv()`, and left
   truncation (`Surv(start, stop, event)` or `aft(entry = )`).
@@ -222,13 +233,15 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
 - **Meta-analysis:** `reg(yi ~ mods, data, family = meta_reg(~ vi, method = "REML", test = "knha"))` with every
   tau^2 estimator of metafor's `rma()`, heterogeneity statistics and their Q-profile intervals, forest and funnel
   plots, Egger's test, trim and fill and leave-one-out analysis; `random = ~ 1 | study/estimate` or `V =` for
-  multilevel and multivariate models; `meta_mh()` pools 2 x 2 tables by Mantel-Haenszel or Peto.
+  multilevel and multivariate models, structured `~ inner | outer` terms (`struct =` CS, HCS, UN, ID, DIAG, AR, HAR,
+  CAR, spatial, GEN random slopes) and known correlation matrices (`R =`, phylogenetic); `meta_mh()` pools 2 x 2 tables by Mantel-Haenszel or Peto.
 - **Cure models:** `cure_reg(dist, type, cure = ~ z)` fits mixture or promotion-time cure models with an AFT latency,
   for any censoring type and left truncation.
 - **Multi-state models:** `reg_msprep()` builds counting-process data from one row per subject, `reg_expand_covs()`
   gives transition-specific covariates, a Cox model with `strata(trans)` fits the transition hazards, and
   `reg_msfit()` / `reg_probtrans()` / `reg_elos()` give cumulative hazards, Aalen-Johansen transition probabilities
-  with SEs, and expected length of stay.
+  with SEs, and expected length of stay; `reg_mssample()` predicts Markov and semi-Markov (clock-reset) models by
+  simulating paths in C++ (a million paths in 0.1 s).
 - **Joint models:** `reg_joint(long_fit, Surv(T, d) ~ w, surv_data, id, time)` links a Gaussian mixed model
   for a marker to the hazard through the marker's current value and/or slope (piecewise-constant or Weibull
   baseline), by maximum likelihood with an adaptive Gauss-Hermite rule and analytic gradients.
@@ -249,7 +262,9 @@ reg(cls ~ ., d, family = multinomial(), penalty = lasso())
 reg(cbind(y1, y2, y3) ~ ., d, penalty = lasso())                       # several gaussian responses, grouped
 reg_penalized(x, y, family = "binomial", penalty = lasso())           # matrix (or sparse dgCMatrix) interface
 reg(y ~ . - id + (1 + time | id), d, penalty = lasso())                 # fixed effects of a linear mixed model
-reg(yb ~ x1 + x2 + x3 + (1 | id), d, family = binomial, penalty = scad())  # GLMM by penalized quasi-likelihood
+reg(yb ~ x1 + x2 + x3 + (1 | id), d, family = binomial, penalty = scad())  # GLMM on the Laplace likelihood
+reg(y ~ x1 + x2 + x3 + (1 + x1 + x2 || id), d, family = poisson,          # fixed and random effects selected together
+    penalty = adaptive_lasso(ranef = TRUE))
 ```
 
 - **Penalties:** `lasso()`, `elastic_net(alpha)`, `ridge()`, `mcp(gamma)`, `scad(gamma)` (with an optional
@@ -259,9 +274,12 @@ reg(yb ~ x1 + x2 + x3 + (1 | id), d, family = binomial, penalty = scad())  # GLM
   relaxed fit (`coef(fit, which = "relaxed")`: the unpenalized refit on the selected support).
 - **Mixed models:** with random-effects terms, the lasso, ridge, elastic net, adaptive lasso, MCP and SCAD
   penalize the fixed effects of linear mixed models (the penalized marginal likelihood, solved exactly) and
-  binomial and Poisson mixed models (penalized quasi-likelihood). Coordinate descent runs on the Gram matrix
-  X'V^-1 X assembled block by block (nothing per observation in a sweep); the covariance parameters take Newton
-  steps on their profile, whose gradient is analytic. The penalty is chosen by BIC, AIC or block-wise
+  generalized linear mixed models (the penalized Laplace likelihood by proximal Newton; `pql = TRUE` for penalized
+  quasi-likelihood). For linear mixed models coordinate descent runs on the Gram matrix X'V^-1 X assembled block by
+  block (nothing per observation in a sweep) and the covariance parameters take Newton steps on their profile, whose
+  gradient is analytic. `ranef = TRUE` selects random effects too: an adaptive penalty on the variances of
+  independent components, zero exactly when the one-sided score is below the penalty, with the penalty chosen by
+  BIC on relaxed refits of paired fixed/random supports. The penalty is chosen by BIC, AIC or block-wise
   cross-validation. See `?reg_penalties`.
 - **Families:** gaussian, binomial (0/1, factor, two-column counts), Poisson and any GLM family object
   (probit, cloglog, Gamma, inverse Gaussian, negative binomial with fixed theta, ...); multinomial
@@ -341,8 +359,11 @@ reg_medsens(fit_m, fit_y, "a")                            # sensitivity to media
   along the mediators' order, controlled direct effects and the proportion mediated, on the difference, ratio
   or odds-ratio scale; several settings of moderators (moderated mediation, with differences) and several
   treatment contrasts (continuous treatments). Delta method (default), quasi-Bayesian draws (as mediation's
-  `mediate()`) or the bootstrap (percentile or BCa, by rows or clusters). `reg_medsens()` gives Imai, Keele and
-  Yamamoto's sensitivity analysis. With linear models the estimates are VanderWeele's closed forms and, with
+  `mediate()`) or the bootstrap (percentile or BCa, by rows or clusters). Interventional effects (`estimand = "interventional"`; VanderWeele, Vansteelandt and Robins 2014;
+  Vansteelandt and Daniel 2017) allow exposure-induced mediator-outcome confounders (`confounders =`) and split the
+  indirect effect through correlated mediators and their mutual dependence. `reg_medsens()` gives Imai, Keele and
+  Yamamoto's sensitivity analysis, for linear or probit mediators and outcomes (probit mediator with probit outcome
+  included). With linear models the estimates are VanderWeele's closed forms and, with
   one mediator and no interaction, the indirect effect's SE is Sobel's. Mediation runs through `reg()` with
   `mediation = reg_med(...)`.
 
@@ -356,6 +377,8 @@ Giving `reg()` an `id` fits GEE instead of a likelihood model (the formula then 
 - **Estimation:** Fisher scoring in C++ alternating with the Liang–Zeger moment estimators (the SAS PROC GENMOD conventions: scale on N − p; α on the number of pairs − p). `scale.fix` / `scale.value` fix the scale.
 - **Covariance:** `vcov = "robust"` (sandwich, default), `"model"` (naive), `"MD"` (Mancl–DeRouen), `"KC"` (Kauermann–Carroll), `"FG"` (Fay–Graubard, bound 0.75), `"MBN"` (Morel–Bokossa–Neerchal, d = 2, r = 1), `"CR1"`, in `summary()`, `anova()`, `effects()`, `confint()`, `plot()` and `reg_table()`. `ddf = "cluster"` gives t tests on clusters − p df.
 - **QIC:** `reg_qic(fit1, fit2, ...)` gives QIC, QICu and CIC (Pan 2001; unit scale for binomial and Poisson).
+- **Ordinal responses:** `family = cumulative(link)` fits the cumulative-link marginal model; the working association is a global odds ratio between the responses of a cluster (`"exchangeable"`) or one per pair of waves (`"unstructured"`), or `"independence"` (the ML estimates with a cluster-robust covariance). Thresholds get robust SEs too.
+- **Dropout:** `reg_ipw_gee(y ~ x, data, id, waves, dropout = ~ ylag + x)` weights the observed rows by the inverse probability of still being observed (a logistic model for remaining at each wave, monotone dropout, MAR); the default covariance accounts for the estimated weights. `stabilize =` and `truncate =` are available.
 - An α estimate outside the positive-definite range is truncated with a warning; a non-positive-definite unstructured estimate is projected (eigenvalues clipped) with a warning; a non-positive-definite m-dependent correlation stops with an explanation.
 
 ## Bayesian fits
@@ -581,6 +604,8 @@ simulation-based calibration, which was run separately.
 | GEE independence / exchangeable | `gee` package | coefficients, robust and naive SEs, scale, α 1e-13 |
 | GEE every working correlation, robust / MD / KC / FG | dense brute-force implementation | 1e-10 |
 | GEE gaussian exchangeable | geepack | coefficients 1e-5, robust SEs 1e-4 |
+| ordinal GEE (independence, exchangeable, unstructured global odds ratios) | ML fit; independent implementation of the estimating equations and sandwich | 1e-10 / 1e-7 |
+| IPW-GEE covariance (plain and stabilized weights) | brute-force stacked M-estimation sandwich | 1e-10 |
 | Bayesian log-posterior gradients (collapsed gaussian, sampled β, logistic, ordinal, NB2 + ZI, diag) | finite differences | relative 1e-7 |
 | Bayesian LMM and logistic GLMM | simulation-based calibration (LMM 400 replicates, GLMM 600) | rank histograms uniform for every parameter (chi-square p > 0.18) |
 | Bayesian normal linear model with flat priors | exact multivariate-t posterior | means 1e-2, SDs within 5% |
@@ -604,6 +629,8 @@ simulation-based calibration, which was run separately.
 | Fine-Gray: estimates, robust SEs, curves, Schoenfeld residuals, PH test | `coxph` on survival's `finegray` data; cmprsk `crr` | 1e-14; coefficients 3e-4, SEs 0.6% (crr's own convergence and tie handling) |
 | Fine-Gray with delayed entry (null model) | survival's Aalen-Johansen `survfit(Surv(entry, time, status))` | 1e-15 |
 | Fine-Gray with random effects | coxme on `finegray` data | 1e-6 (coxme's tolerance) |
+| Fine-Gray with interval censoring | `ic_cox()` (one cause); numerical derivatives of the likelihood; simulation | 7e-9 / 1e-7 / coverage 0.95-0.98 |
+| Joint frailty (recurrent + terminal), nested gamma frailty | gamma = 0: gamma-frailty AG + Cox; variance limits: shared gamma frailty; numerical profile derivatives; simulation | 1e-7 / 2e-6 / 1e-5 / coverage 0.93-0.98 |
 | Cox with a shared gamma frailty | coxph `frailty(distribution = "gamma")` | fixed variance: coefficients 1e-8, frailties 1e-7, SEs 1e-12 (against coxph's exact `sparse = FALSE` information); estimated variance: omnireg's integrated likelihood is equal or higher (coxph's outer iterations stop earlier) |
 | AFT: Weibull, exponential, lognormal, log-logistic; interval censoring | survival `survreg` | 1e-8; 1e-13 |
 | Tobit | AER `tobit` | 3e-12 |
@@ -666,6 +693,7 @@ simulation-based calibration, which was run separately.
 | Cox profile RMST | survival `survfit(coxph, newdata)` restricted mean; the bootstrap for its SE | 2e-11; within bootstrap error |
 | relative survival (excess hazard) Royston-Parmar and generalized gamma models | flexsurv `flexsurvspline` / `flexsurvreg` with `bhazard` | log-likelihood equal or higher (1e-7) |
 | multilevel meta-analysis (nested, crossed, known covariance V; REML and ML) | metafor `rma.mv` | its convergence tolerance (1e-8); log-likelihood equal or higher |
+| structured random effects (CS, HCS, UN, ID, DIAG, AR, HAR, CAR, SPEXP, SPGAU, SPLIN, SPRAT, SPSPH, GEN; known R) | metafor `rma.mv` | log-likelihood 1e-8 (equal or higher), coefficients 1e-6 |
 | trim and fill (L0, R0, Q0; counts, SEs, filled estimates) | metafor `trimfill` | equal counts; estimates 1e-8 |
 | Mantel-Haenszel (OR, RR, RD) and Peto pooling, Q, I^2, CMH and Tarone tests | metafor `rma.mh`, `rma.peto` | 1e-14 |
 | meta-analysis and meta-regression: tau^2 (REML, ML, DL, HE, SJ, EB, HS, FE), coefficients, SEs, Q, I^2, H^2, Knapp-Hartung, Q-profile CIs, Egger's test | metafor `rma`, `confint`, `regtest` | 1e-8 |
@@ -863,6 +891,7 @@ Newer models (this machine, seconds):
 | log-rank test, n = 2,000,000 | survival `survdiff` 6.1 | 2.3 |
 | Royston-Parmar, five fits | flexsurv `flexsurvspline` 0.57 | 0.051 |
 | joint model on `pbc2` (value association) | JMbayes2 `jm` (MCMC) 35 | 3.1 |
+| multivariate meta-analysis, 1,000 studies, 2,002 estimates, unstructured 3 x 3 (`struct = "UN"`) | metafor `rma.mv` 178 (45 with `sparse = TRUE`) | 0.5 |
 | multi-response LMM, 2 outcomes, 400 rows | glmmTMB (stacked) 0.28 | 0.03 |
 | multinomial GLMM, n = 2,000, 100 groups, 3 logits | 0.7.0 (numerical gradients) 8.0 | 1.45 |
 | binomial GLMM, n = 300,000, 1 / 2 threads | | 1.35 / 0.73 |
@@ -901,13 +930,14 @@ Newer models (this machine, seconds):
 - CR2 when random effects cross the clusters (smooth terms included); CR0/CR1 work there.
 - Kenward-Roger with residual structures or `map` beyond n = 4,000 (dense matrices); Satterthwaite covers these.
 - Marginal (bam-style) discretization of tensor products: they are binned jointly (200 values per axis).
-- Penalized mixed models (penalties with random effects); cross-validation over the relaxed lasso's blend
+- Group penalties in mixed models, and selection of correlated (unstructured) random effects; cross-validation over the relaxed lasso's blend
   parameter (the relaxed fit is the full refit); O'Connell's procedure for multinomial and Cox models (they use
   cross-validation).
 - Robust linear mixed models (no reference implementation to validate against here); survey designs for mixed
   models (`design =` takes linear models and GLMs).
-- Joint models with more than one marker or a non-Gaussian marker; mediation with several mediators or
-  exposure-induced mediator-outcome confounders (lavaan-style path models are out of scope).
+- Joint models with more than one marker or a non-Gaussian marker; natural (as opposed to interventional) effects
+  under exposure-induced mediator-outcome confounding, which are not identified (lavaan-style path models are out
+  of scope).
 - `nAGQ > 1` and analytic Laplace gradients for multinomial models with crossed random effects (they use the
   dense path).
 

@@ -61,6 +61,21 @@ set_col <- function(x, v, n) {
 #' confounding, and no mediator-outcome confounder affected by treatment) cannot be tested; [reg_medsens()] gives the
 #' sensitivity analysis of Imai, Keele and Yamamoto (2010).
 #'
+#' @section Interventional effects:
+#' `estimand = "interventional"` gives interventional (randomized-analogue) effects (VanderWeele, Vansteelandt and
+#' Robins 2014; Vansteelandt and Daniel 2017): the mediators are set to random draws from their distribution given
+#' treatment and covariates, so they stay identified when a mediator-outcome confounder is affected by treatment. Give
+#' each such confounder's fitted model in `confounders` (its draws follow the outcome's treatment, independently of the
+#' mediators'); the mediator models must not contain them (they are the mediators' distributions given treatment and
+#' covariates). Effects: the interventional indirect effect (joint, through all mediators) and direct effect, each in
+#' the treated and control versions, the overall effect (their sum) and the proportion mediated; with several
+#' mediators, the indirect effect through each mediator (the mediators drawn independently from their marginal
+#' distributions, those before it under `a`, those after it under `a_star`) and through the mediators' mutual
+#' dependence (the joint indirect effect minus their sum). The mediators may be correlated through a mediator model
+#' that contains earlier mediators; the marginal distributions then integrate over separate draws of those mediators.
+#' Integration is exact, as for natural effects, and all interval types apply. Without confounders and with one
+#' mediator the interventional effects are the natural effects.
+#'
 #' @param mediator fitted mediator model ([reg()]), or a list of them in causal order; each response is a plain variable
 #' @param outcome fitted outcome model ([reg()]) containing the mediators and the treatment
 #' @param treatment name of the treatment variable
@@ -84,6 +99,9 @@ set_col <- function(x, v, n) {
 #' @param time time at which survival probabilities are compared (Cox and AFT outcomes)
 #' @param outcome_level ordinal outcomes: the effects concern P(Y >= outcome_level) (default: the highest level)
 #' @param seed random seed for `sims` and `boot`
+#' @param estimand "natural" (default) or "interventional" (see the section)
+#' @param confounders for interventional effects: fitted models of mediator-outcome confounders affected by treatment
+#'   (one or a list, in causal order)
 #' @param population include the sampling variability of the covariate distribution the effects average over (as the
 #'   bootstrap does); FALSE gives intervals conditional on the observed covariates (as `mediation::mediate()`)
 #' @return an object of class `"reg_mediate"`: `effects` (table), `estimates`, `potential` (mean potential outcomes),
@@ -107,10 +125,18 @@ set_col <- function(x, v, n) {
 reg_mediate <- function(mediator, outcome, treatment, a = NULL, a_star = NULL, m_cde = NULL, at = NULL, compare = FALSE,
                         scale = c("difference", "ratio", "odds ratio"), ci = c("delta", "sims", "boot"), sims = 1000, B = 1000,
                         boot_type = c("percentile", "bca"), cluster = NULL, level = 0.95, weights = NULL, nodes = "auto",
-                        random = c("conditional", "marginal"), time = NULL, outcome_level = NULL, seed = NULL, population = TRUE) {
-  scale <- match.arg(scale); ci <- match.arg(ci); boot_type <- match.arg(boot_type); random <- match.arg(random)
+                        random = c("conditional", "marginal"), time = NULL, outcome_level = NULL, seed = NULL, population = TRUE,
+                        estimand = c("natural", "interventional"), confounders = NULL) {
+  scale <- match.arg(scale); ci <- match.arg(ci); boot_type <- match.arg(boot_type); random <- match.arg(random); estimand <- match.arg(estimand)
   fms <- if (inherits(mediator, "regfit") || !is.null(mediator$formula) && !is.null(mediator$beta)) list(mediator) else mediator
   fy <- outcome; K <- length(fms)
+  if (!is.null(confounders) && estimand != "interventional") stop("reg_mediate(): exposure-induced `confounders` need estimand = \"interventional\"")
+  if (estimand == "interventional") {
+    conf <- if (is.null(confounders)) list() else if (inherits(confounders, "regfit") || !is.null(confounders$beta)) list(confounders) else confounders
+    if (!is.null(m_cde)) stop("reg_mediate(): controlled direct effects are natural-effect quantities; leave m_cde out for interventional effects")
+    return(med_interventional(fms, fy, conf, treatment, a, a_star, at, compare, scale, ci, sims, B, boot_type, cluster, level, weights,
+                              nodes, random, time, outcome_level, seed, population))
+  }
   setup <- med_setup(fms, fy, treatment, a, a_star, at, weights, random, time, outcome_level, m_cde)
   est <- med_estimate(setup, nodes, scale, deriv = TRUE)
   res <- med_effects(setup, est, scale, compare)
@@ -413,7 +439,7 @@ med_estimate <- function(setup, nodes, scale, deriv = TRUE, phi = NULL) {
   if (deriv) { Rq <- sweep(Rows, 2, q) * (w / sw); Vx <- crossprod(Rq) * n / max(n - 1, 1)
     # rows with every covariate set by `at` carry no sampling of the covariate distribution
   }
-  list(q = q, G = G, Vx = Vx, gh = gh)
+  list(q = q, G = G, Vx = Vx, gh = gh, Rows = Rows)
 }
 
 # effects from the potential-outcome means; Jacobian by central differences
@@ -464,12 +490,13 @@ med_effects <- function(setup, est, scale, compare, jac = TRUE) {
 }
 
 # ---- bootstrap: refits of every model on resampled rows (or clusters); jackknife for the BCa acceleration
-med_boot <- function(fms, fy, setup, args, B, cluster, weights, bca) {
+med_boot <- function(fms, fy, setup, args, B, cluster, weights, bca, conf = NULL) {
   dat <- setup$nd0; n <- nrow(dat)
   cl <- if (is.null(cluster)) seq_len(n) else if (is.character(cluster) && length(cluster) == 1) dat[[cluster]] else cluster[as.integer(rownames(dat))]
   ucl <- unique(cl); idx <- split(seq_len(n), match(cl, ucl))
   one <- function(rows) tryCatch({ bd <- dat[rows, , drop = FALSE]; rownames(bd) <- NULL
     f1 <- lapply(fms, refit_on, data = bd); f2 <- refit_on(fy, bd)
+    if (length(conf)) args$confounders <- lapply(conf, refit_on, data = bd)
     do.call(reg_mediate, c(list(mediator = f1, outcome = f2), args))$estimates }, error = function(e) NULL)
   draw <- function(b) { s <- sample.int(length(idx), replace = TRUE); one(unlist(idx[s], use.names = FALSE)) }
   bs <- if (requireNamespace("future.apply", quietly = TRUE)) future.apply::future_lapply(seq_len(B), draw, future.seed = TRUE) else lapply(seq_len(B), draw)
@@ -503,7 +530,11 @@ refit_on <- function(fit, data) {
 print.reg_mediate <- function(x, digits = 4, ...) {
   sc <- switch(x$scale, difference = "differences", ratio = "ratios", `odds ratio` = "odds ratios")
   civ <- switch(x$ci, delta = "delta method", sims = sprintf("quasi-Bayesian, %d draws", nrow(x$draws)), boot = sprintf("bootstrap, %d samples", nrow(x$draws)))
-  cat(sprintf("Causal mediation: %s -> %s -> outcome; %s = %s vs %s\n", x$treatment, paste(x$mediator, collapse = " -> "), x$treatment,
+  if (identical(x$estimand, "interventional"))
+    cat(sprintf("Interventional (in)direct effects: %s -> %s -> outcome%s; %s = %s vs %s\n", x$treatment, paste(x$mediator, collapse = ", "),
+                if (length(x$confounders)) paste0(" (exposure-induced confounders: ", paste(x$confounders, collapse = ", "), ")") else "",
+                x$treatment, paste(format(x$a), collapse = ", "), format(x$a_star)))
+  else cat(sprintf("Causal mediation: %s -> %s -> outcome; %s = %s vs %s\n", x$treatment, paste(x$mediator, collapse = " -> "), x$treatment,
               paste(format(x$a), collapse = ", "), format(x$a_star)))
   cat(sprintf("%s mediator%s; outcome %s%s; %s; %d%% CI (%s); %d rows%s\n\n", paste(x$mediator_type, collapse = ", "),
               if (length(x$mediator) > 1) "s" else "", x$outcome_type, if (x$outcome_type == "mean") paste0(" (", x$outcome_link, " link)") else "",
@@ -531,7 +562,21 @@ print.reg_mediate <- function(x, digits = 4, ...) {
 #' is zero, and the corresponding products of partial \eqn{R^2} (\eqn{R^2_M R^2_Y = \rho^2}, residual variance
 #' explained by the confounder) and of total \eqn{R^2} (\eqn{\rho^2 (1 - R^2_M)(1 - R^2_Y)}). Bands are delta-method
 #' intervals in \eqn{\beta_2}.
-#' @param mediator,outcome fitted linear (Gaussian, identity link) mediator and outcome models ([reg()])
+#'
+#' With a binary mediator or outcome fitted by probit regression (Imai, Keele and Tingley 2010), the errors of the latent
+#' probit index and of the other model are bivariate normal with correlation \eqn{\rho}. The mediator model does not
+#' depend on \eqn{\rho}; the outcome's structural coefficients do. A linear mediator with a probit outcome: given M,
+#' the outcome error is \eqn{\rho \epsilon_2/\sigma_2} plus independent noise, so the fitted probit gives the structural
+#' index in closed form for each \eqn{\rho}. A probit mediator: the outcome is refitted at each \eqn{\rho} by maximum
+#' likelihood given M (the conditional density of the outcome error given the sign of the mediator's latent index; with
+#' a probit outcome the bivariate normal probability of both signs), by Newton's method with the exact Hessian. A probit
+#' mediator with a probit outcome (not in the mediation package) is included. Effects are the mean potential outcomes
+#' over the rows' covariates under the joint model, for both arms (control and treated), with the direct effects
+#' (`$direct`); at \eqn{\rho = 0} they equal [reg_mediate()]'s. Bands are delta-method intervals with the exact gradient
+#' and the two-step (Murphy-Topel) covariance of the outcome's parameters. The outcome may contain a treatment-mediator
+#' interaction; the \eqn{R^2} products use McKelvey and Zavoina's \eqn{R^2} for probit models.
+#' @param mediator,outcome fitted mediator and outcome models ([reg()]) without random effects: linear (gaussian,
+#'   identity link) or probit (binomial, probit link)
 #' @param treatment name of the binary treatment variable
 #' @param rho grid of error correlations
 #' @param level confidence level of the bands
@@ -539,11 +584,15 @@ print.reg_mediate <- function(x, digits = 4, ...) {
 #' @export
 reg_medsens <- function(mediator, outcome, treatment, rho = seq(-0.9, 0.9, by = 0.01), level = 0.95) {
   fm <- mediator; fy <- outcome
-  for (f in list(fm, fy)) if (!f$type %in% c("lm", "glm") || f$family$family != "gaussian" || f$family$link != "identity")
-    stop("reg_medsens(): linear (gaussian, identity link) mediator and outcome models without random effects")
+  for (f in list(fm, fy)) if (!f$type %in% c("lm", "glm") || !f$nore)
+    stop("reg_medsens(): mediator and outcome models without random effects (linear or probit)")
   med <- all.vars(fm$formula[[2]])
   if (!med %in% all.vars(fy$formula[[3]])) stop("reg_medsens(): the outcome model does not contain the mediator")
   rows <- intersect(fm$frame$rows, fy$frame$rows); d <- fy$frame$data_orig[rows, , drop = FALSE]
+  if (length(fm$frame$rows) != length(rows) || length(fy$frame$rows) != length(rows))
+    stop("reg_medsens(): fit the mediator and outcome models to the same rows")
+  lin <- function(f) f$family$family == "gaussian" && f$family$link == "identity"
+  if (!(lin(fm) && lin(fy))) return(medsens_probit(fm, fy, treatment, med, d, rho[abs(rho) < 1], level))
   tv <- d[[treatment]]; lv <- if (is.factor(tv)) levels(tv)[1:2] else c(0, 1)
   b2 <- fm$beta[[treatment]]; se2 <- sqrt(fm$vcov[treatment, treatment]); s2 <- fm$sigma; s3 <- fy$sigma
   # the outcome's slope in the mediator in each arm (constant over rows: no mediator-covariate interaction)
@@ -573,6 +622,15 @@ reg_medsens <- function(mediator, outcome, treatment, rho = seq(-0.9, 0.9, by = 
 
 #' @export
 print.reg_medsens <- function(x, digits = 4, ...) {
+  if (!is.null(x$models)) {
+    cat(sprintf("Sensitivity of the mediation effects (%s -> %s) to mediator-outcome error correlation rho\n%s mediator, %s outcome\n\n",
+                x$treatment, x$mediator, x$models[["mediator"]], x$models[["outcome"]]))
+    z <- x$zero; z[-1] <- lapply(z[-1], signif, digits)
+    names(z) <- c("ACME", "rho at zero", "R2_M* R2_Y* at zero", "R2_M~ R2_Y~ at zero"); print(z, row.names = FALSE)
+    c0 <- x$curve[abs(x$curve$rho) < 1e-12, ]
+    if (nrow(c0)) { cat("\nAt rho = 0:\n"); c0[-(1:2)] <- lapply(c0[-(1:2)], signif, digits); print(c0[, -2], row.names = FALSE) }
+    return(invisible(x))
+  }
   cat(sprintf("Sensitivity of the mediation effect (%s -> %s) to mediator-outcome error correlation rho\n", x$treatment, x$mediator))
   z <- x$zero; z[-1] <- lapply(z[-1], signif, digits)
   names(z) <- c("Effect", "rho at zero", "R2_M* R2_Y* at zero", "R2_M~ R2_Y~ at zero"); print(z, row.names = FALSE)

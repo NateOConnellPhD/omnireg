@@ -136,3 +136,61 @@ test_that("moderated mediation, several contrasts, controlled effects, bootstrap
   s2 <- reg_medsens(fm1, fy, "t"); expect_equal(nrow(s2$zero), 2L)
   expect_s3_class(plot(s), "ggplot")
 })
+
+test_that("probit mediator/outcome sensitivity: equals reg_mediate at rho = 0 and recovers the effect at the true rho", {
+  sim <- function(n, rho, km, ky, seed) { set.seed(seed); x <- rnorm(n); t <- rbinom(n, 1, 0.5)
+    e <- matrix(rnorm(2 * n), n) %*% chol(matrix(c(1, rho, rho, 1), 2))
+    m <- if (km == "probit") as.numeric(-0.2 + 0.8 * t + 0.4 * x + e[, 1] > 0) else 0.5 + 0.7 * t + 0.3 * x + e[, 1]
+    eta <- -0.3 + 0.4 * t + 0.7 * m + 0.2 * t * m + 0.2 * x
+    y <- if (ky == "probit") as.numeric(eta + e[, 2] > 0) else eta + e[, 2]
+    data.frame(x, t, m, y) }
+  truth <- function(km, ky, rho) { xx <- qnorm(ppoints(4000))
+    if (km == "probit") { mu1 <- 0.6 + 0.4 * xx; mu0 <- -0.2 + 0.4 * xx
+      if (ky == "linear") return(0.7 * mean(pnorm(mu1) - pnorm(mu0)))
+      P <- function(mu) mean(omnireg:::pbvn_cpp(mu, 0.4 + 0.2 * xx, rho) + omnireg:::pbvn_cpp(-mu, -0.3 + 0.2 * xx, -rho)); return(P(mu1) - P(mu0)) }
+    v <- sqrt(1 + 0.49 + 2 * rho * 0.7)
+    P <- function(tp) mean(pnorm((-0.3 + 0.7 * (0.5 + 0.7 * tp + 0.3 * xx) + 0.2 * xx) / v)); P(1) - P(0) }
+  for (cs in list(c("linear", "probit", 0.4), c("probit", "linear", 0.5), c("probit", "probit", -0.4))) {
+    km <- cs[1]; ky <- cs[2]; rho <- as.numeric(cs[3])
+    d <- sim(4000, rho, km, ky, 1)
+    fm <- reg(m ~ t + x, d, family = if (km == "probit") binomial("probit") else gaussian())
+    fy <- reg(y ~ t * m + x, d, family = if (ky == "probit") binomial("probit") else gaussian())
+    s <- reg_medsens(fm, fy, "t", rho = c(0, rho))
+    rm <- reg_mediate(fm, fy, "t")$effects
+    expect_equal(s$curve$acme[s$curve$rho == 0 & s$curve$arm == "control"], rm$estimate[grepl("pure NIE", rm$effect)], tolerance = 1e-8)
+    expect_equal(s$curve$acme[s$curve$rho == 0 & s$curve$arm == "treated"], rm$estimate[grepl("total NIE", rm$effect)], tolerance = 1e-8)
+    expect_equal(s$direct$ade[s$direct$rho == 0 & s$direct$arm == "control"], rm$estimate[grepl("pure NDE", rm$effect)], tolerance = 1e-8)
+    a <- s$curve[s$curve$rho == rho & s$curve$arm == "control", ]
+    expect_lt(abs(a$acme - truth(km, ky, rho)), 4 * (a$conf.high - a$acme) / 1.96)
+    if (km == "linear") expect_gt(abs(a$acme - s$curve$acme[s$curve$rho == 0 & s$curve$arm == "control"]), 0.01)
+  }
+})
+
+test_that("interventional effects: natural effects without confounders, closed forms with an exposure-induced confounder and two mediators", {
+  set.seed(4); n <- 600; c1 <- rnorm(n); a <- rbinom(n, 1, 0.5)
+  L <- 0.5 + 0.8 * a + 0.4 * c1 + rnorm(n)
+  M1 <- 0.2 + 0.6 * a + 0.3 * c1 + rnorm(n); M2 <- -0.1 + 0.4 * a + 0.5 * M1 + 0.4 * a * M1 + 0.2 * c1 + rnorm(n, sd = 0.8)
+  Y <- 1 + 0.5 * a + 0.7 * L + 0.6 * M1 + 0.8 * M2 + 0.5 * M1 * M2 + 0.2 * c1 + rnorm(n)
+  d <- data.frame(c1, a, L, M1, M2, Y)
+  f1 <- reg(M1 ~ a + c1, d); f2 <- reg(M2 ~ a * M1 + c1, d); fl <- reg(L ~ a + c1, d); fy <- reg(Y ~ a + L + M1 * M2 + c1, d)
+  # no exposure-induced confounder, one mediator: the natural effects
+  f0 <- reg(Y ~ a + M1 + c1, d)
+  nat <- reg_mediate(f1, f0, "a")$effects; iv <- reg_mediate(f1, f0, "a", estimand = "interventional")$effects
+  expect_equal(iv$estimate[1:5], nat$estimate[1:5], tolerance = 1e-12); expect_equal(iv$std.error[1:5], nat$std.error[1:5], tolerance = 1e-10)
+  # closed forms
+  r <- reg_mediate(list(f1, f2), fy, "a", estimand = "interventional", confounders = fl)$effects
+  b1 <- coef(f1); b2 <- coef(f2); bl <- coef(fl); by <- coef(fy); s1 <- f1$sigma^2
+  mu1 <- function(am) b1[[1]] + b1[["a"]] * am + b1[["c1"]] * c1
+  sl <- function(am) b2[["M1"]] + b2[["a:M1"]] * am
+  mu2 <- function(am) b2[[1]] + b2[["a"]] * am + sl(am) * mu1(am) + b2[["c1"]] * c1
+  base <- function(ay) by[[1]] + by[["a"]] * ay + by[["L"]] * (bl[[1]] + bl[["a"]] * ay + bl[["c1"]] * c1) + by[["c1"]] * c1
+  thJ <- function(ay, am) mean(base(ay) + by[["M1"]] * mu1(am) + by[["M2"]] * mu2(am) + by[["M1:M2"]] * (mu1(am) * mu2(am) + sl(am) * s1))
+  thM <- function(ay, a1, a2) mean(base(ay) + by[["M1"]] * mu1(a1) + by[["M2"]] * mu2(a2) + by[["M1:M2"]] * mu1(a1) * mu2(a2))
+  iie <- thJ(1, 1) - thJ(1, 0); v1 <- thM(1, 1, 0) - thM(1, 0, 0); v2 <- thM(1, 1, 1) - thM(1, 1, 0)
+  expect_equal(r$estimate[r$effect == "Interventional indirect effect (treated) (joint, through all mediators)"], iie, tolerance = 1e-8)
+  expect_equal(r$estimate[r$effect == "Interventional direct effect (control)"], thJ(1, 0) - thJ(0, 0), tolerance = 1e-8)
+  expect_equal(r$estimate[r$effect == "Interventional indirect effect through M1 (treated)"], v1, tolerance = 1e-8)
+  expect_equal(r$estimate[r$effect == "Interventional indirect effect through M2 (treated)"], v2, tolerance = 1e-8)
+  expect_equal(r$estimate[r$effect == "Interventional indirect effect through the mediators' mutual dependence (treated)"], iie - v1 - v2, tolerance = 1e-8)
+  expect_error(reg_mediate(reg(M1 ~ a + L + c1, d), fy, "a", estimand = "interventional", confounders = fl), "without the exposure-induced")
+})

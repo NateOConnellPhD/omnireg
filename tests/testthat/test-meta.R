@@ -81,3 +81,44 @@ test_that("multilevel meta-analysis equals metafor's rma.mv(); the Woodbury path
   expect_equal(a$ll, b$ll, tolerance = 1e-12); expect_equal(a$grad, b$grad, tolerance = 1e-10)
   expect_output(print(f), "Multilevel")
 })
+
+test_that("structured random effects in multilevel meta-analysis equal metafor's rma.mv", {
+  skip_if_not_installed("metafor"); skip_if_not_installed("metadat")
+  dat <- metadat::dat.berkey1998
+  V <- metafor::bldiag(lapply(split(dat[, c("v1i", "v2i")], dat$trial), as.matrix))
+  for (st in c("UN", "CS", "HCS", "DIAG")) {
+    m <- metafor::rma.mv(yi, V, mods = ~ outcome - 1, random = ~ outcome | trial, struct = st, data = dat)
+    f <- reg(yi ~ outcome - 1, dat, family = meta_reg(V = V, random = ~ outcome | trial, struct = st))
+    expect_equal(f$logLik, as.numeric(logLik(m)), tolerance = 1e-8); expect_equal(unname(f$beta), unname(coef(m)), tolerance = 1e-6)
+    expect_equal(unname(sqrt(diag(f$vcov))), unname(m$se), tolerance = 1e-5)
+  }
+  dl <- reshape(metadat::dat.ishak2007, direction = "long", idvar = "study", v.names = c("yi", "vi"), varying = list(c(2, 4, 6, 8), c(3, 5, 7, 9)))
+  dl <- dl[!is.na(dl$yi), ]
+  for (st in c("AR", "HAR", "CAR")) {
+    m <- metafor::rma.mv(yi, vi, mods = ~ factor(time), random = ~ time | study, struct = st, data = dl)
+    f <- reg(yi ~ factor(time), dl, family = meta_reg(~ vi, random = ~ time | study, struct = st))
+    expect_gte(f$logLik, as.numeric(logLik(m)) - 1e-8); expect_equal(f$logLik, as.numeric(logLik(m)), tolerance = 1e-8)
+    expect_equal(unname(f$beta), unname(coef(m)), tolerance = 1e-5)
+  }
+  # spatial, random slopes and a known correlation matrix
+  set.seed(1); k <- 60; dd <- data.frame(x = runif(k), y = runif(k), vi = runif(k, 0.01, 0.05), g = 1)
+  dd$yi <- 0.3 + drop(t(chol(0.1 * exp(-as.matrix(dist(dd[, 1:2])) / 0.3))) %*% rnorm(k)) + rnorm(k, 0, sqrt(dd$vi))
+  m <- metafor::rma.mv(yi, vi, random = ~ x + y | g, struct = "SPEXP", data = dd)
+  f <- reg(yi ~ 1, dd, family = meta_reg(~ vi, random = ~ x + y | g, struct = "SPEXP"))
+  expect_equal(f$logLik, as.numeric(logLik(m)), tolerance = 1e-8)
+  set.seed(3); d <- do.call(rbind, lapply(1:30, function(s) { nd <- sample(2:5, 1); x <- sort(runif(nd, 0, 4))
+    data.frame(study = s, dose = x, vi = runif(nd, 0.01, 0.06), yi = 0.2 + rnorm(1, 0, 0.3) + (0.15 + rnorm(1, 0, 0.15)) * x + rnorm(nd, 0, 0.1)) }))
+  m <- metafor::rma.mv(yi, vi, mods = ~ dose, random = ~ dose | study, struct = "GEN", data = d)
+  f <- reg(yi ~ dose, d, family = meta_reg(~ vi, random = ~ dose | study, struct = "GEN"))
+  expect_equal(f$logLik, as.numeric(logLik(m)), tolerance = 1e-8)
+  set.seed(2); ns <- 20; sp <- paste0("s", 1:ns); A <- matrix(runif(ns^2, 0, 0.3), ns); Rm <- cov2cor(crossprod(A) + diag(ns)); dimnames(Rm) <- list(sp, sp)
+  dr <- data.frame(species = rep(sp, each = 3), vi = runif(3 * ns, 0.01, 0.1)); dr$id <- seq_len(nrow(dr)); dr$yi <- 0.2 + rnorm(nrow(dr), 0, 0.3)
+  m <- metafor::rma.mv(yi, vi, random = list(~ 1 | species, ~ 1 | id), R = list(species = Rm), data = dr)
+  f <- reg(yi ~ 1, dr, family = meta_reg(~ vi, random = list(~ 1 | species, ~ 1 | id), R = list(species = Rm)))
+  expect_equal(f$logLik, as.numeric(logLik(m)), tolerance = 1e-8)
+  # a fixed correlation of zero in CS is the ID structure
+  dat <- metadat::dat.konstantopoulos2011
+  f1 <- reg(yi ~ 1, dat, family = meta_reg(~ vi, random = ~ school | district, struct = "CS", fix = list(c(NA, 0))))
+  f2 <- reg(yi ~ 1, dat, family = meta_reg(~ vi, random = ~ school | district, struct = "ID"))
+  expect_equal(f1$logLik, f2$logLik, tolerance = 1e-10)
+})

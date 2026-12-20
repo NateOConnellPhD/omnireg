@@ -26,10 +26,11 @@
 #'   and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in
 #'   the Laplace approximation (flat prior), as glmmTMB's REML = TRUE.
 #' @param weights prior weights (precision weights for gaussian; for binomial with a proportion
-#'   response, the number of trials), or an nlme variance function (varIdent, varPower, varExp)
+#'   response, the number of trials), or a residual variance function ([var_ident()], [var_power()], ...; nlme's are accepted)
 #' @param offset offset added to the linear predictor
 #' @param correlation residual correlation within clusters for linear mixed models: an nlme
-#'   corStruct (corAR1, corCAR1, corCompSymm), e.g. corAR1(form = ~ time | id)
+#'   correlation ([car1()], [arma()], [symm()], spatial [sp_exp()], ..., the visit structures [us()], [ar1()], [cs()], [toep()];
+#'   nlme's corStruct objects are accepted), e.g. car1(time | id)
 #' @param cov named list of custom covariance structures (reg_cov()) for random-effects terms, by
 #'   grouping-factor name
 #' @param ziformula one-sided formula for the zero-inflation probability (logit link; fixed effects),
@@ -73,7 +74,11 @@
 #' @param id cluster variable: giving it fits generalized estimating equations (GEE) instead of a
 #'   likelihood model. The formula then has no random-effects terms.
 #' @param corstr GEE working correlation: "independence" (default), "exchangeable", "ar1",
-#'   "m-dependent", "unstructured" or "fixed"
+#'   "m-dependent", "unstructured" or "fixed". With `family = cumulative()` (ordinal GEE: a cumulative-link marginal
+#'   model, Lipsitz, Kim and Zhao 1994) the working association between two responses of a cluster is a global odds
+#'   ratio: "independence" (the estimates are the cumulative-link ML estimates, with cluster-robust covariance),
+#'   "exchangeable" (one odds ratio for all pairs) or "unstructured" (one per pair of waves), estimated by moment
+#'   equations; the robust, CR1 and model-based covariances are available
 #' @param waves GEE: position of each observation within its cluster (time); default the data order
 #' @param Mv GEE: number of lags for "m-dependent"
 #' @param R GEE: the working correlation matrix for corstr = "fixed" (one row per wave)
@@ -81,7 +86,9 @@
 #' @param pql fit binomial and poisson models by penalized quasi-likelihood (performance iteration, as
 #'   \code{mgcv::bam}): each step fits the weighted gaussian working model by REML (or ML), with the scale held at 1.
 #'   Much faster than the Laplace fit for large data; the estimates are PQL's, which can be biased for binary data
-#'   with large variance components. Every method then works on the fit as usual.
+#'   with large variance components. Every method then works on the fit as usual. With a `penalty` and random effects,
+#'   `pql = TRUE` fits the penalized GLMM by penalized quasi-likelihood (as glmmLasso) instead of the penalized Laplace
+#'   likelihood.
 #' @param design a complex survey design from svy_design(): design-weighted estimates with linearization standard errors
 #' @param mediation causal mediation: [reg_med()] with the mediator models; `formula` is then the outcome model, each
 #'   mediator model is fitted with the same data, weights and other arguments, and the result is that of
@@ -133,7 +140,8 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   if (inherits(penalty, "reg_penalty")) {
     if (method == "bayes") stop("penalized fits are not sampled; for shrinkage priors use method = \"bayes\" with reg_prior()")
     if (!is.null(id_val)) stop("penalized fits do not combine with GEE")
-    only(c("penalty", "tune", "weights", "offset", "contrasts", "method"), "penalized fits")
+    only(c("penalty", "tune", "weights", "offset", "contrasts", "method", "pql"), "penalized fits")
+    if (isTRUE(pql)) penalty$pql <- TRUE
     return(fit_penalized(formula, data, family, penalty, tune, w_val, o_val, contrasts, cl, parent.frame()))
   }
   fam_cox <- (is.list(family) && identical(family$family, "cox")) || (is.function(family) && identical(family, cox)) ||
@@ -238,7 +246,11 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
     if (!is.null(map)) stop("map is not available for Cox models yet")
     only(c("weights", "offset", "cov", "contrasts", "method"), "Cox models")
     yv <- tryCatch(eval(formula[[2]], data, environment(formula)), error = function(e) NULL)
-    if (inherits(yv, "Surv") && attr(yv, "type") %in% c("interval", "left")) {
+    if (inherits(yv, "Surv") && (attr(yv, "type") %in% c("interval", "left") || (!is.null(family$event) && !is.null(family$cause)))) {
+      if (!is.null(family$cause)) {
+        only(c("weights", "contrasts", "method"), "interval-censored Fine-Gray models")
+        return(fit_icfg(formula, data, family, w_val, contrasts, control, cl, parent.frame()))
+      }
       # interval or left censoring: the semiparametric model with an NPMLE baseline
       if (method == "bayes") stop("method = 'bayes' is not available for interval-censored Cox models")
       if (!is.null(cov)) stop("cov is not available for interval-censored Cox models")
@@ -289,7 +301,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   if (inherits(weights, "varFunc")) { varfun <- weights; weights <- NULL }
   if ((!is.null(correlation) || !is.null(varfun)) && fam$code != 0) stop("residual correlation / variance structures are for gaussian models")
   xv <- c(if (inherits(correlation, "reg_resid")) c(all.vars(correlation$visit), all.vars(correlation$group))
-          else if (!is.null(correlation)) all.vars(stats::formula(correlation)), if (!is.null(varfun)) all.vars(stats::formula(varfun)),
+          else if (!is.null(correlation)) all.vars(stats::formula(correlation)), if (!is.null(varfun)) res_vf_vars(varfun),
           all.vars(ziformula), all.vars(dispformula), if (is.list(family) && !is.null(family$entry)) all.vars(family$entry))
   # frame: the model frame of an earlier fit to the same data (refits with a new response skip building it)
   mf <- if (!is.null(frame)) frame else
@@ -749,6 +761,14 @@ fit_lmm <- function(obj, ctrl, start) {
                 convergence = o$convergence, message = o$message, n_dev = o$n_dev, n_grad = o$n_grad))
   }
   np <- if (obj$nore) 0 else map$npsi; nr <- if (is.null(rs)) 0 else length(rs$start)
+  # a residual structure with no free parameters (fixed variance weights): whiten once, a constant log-determinant
+  ld0 <- 0
+  if (!is.null(rs) && !nr) {
+    if (!isTRUE(rs_apply(rs, ptr, numeric(0)))) stop("residual structure: the fixed variances are not usable")
+    ld0 <- rs_logdet(rs, numeric(0))
+    if (obj$nore) return(list(ptr = ptr, psi = numeric(0), epar = 0, rs_par = NULL, deviance = engine_dev(ptr, 0) + ld0 + obj$wconst,
+                              convergence = 0L, message = "closed form (no random effects)", n_dev = 1, n_grad = 0))
+  }
   thf <- function(psi) if (obj$nore) 0 else map$theta(psi)
   gmemo <- new.env(parent = emptyenv())
   cur_r <- NULL; cur_ok <- TRUE
@@ -758,7 +778,7 @@ fit_lmm <- function(obj, ctrl, start) {
     psi <- par[seq_len(np)]
     if (nr) { set_r(par[np + seq_len(nr)]); if (!cur_ok) return(1e100) }
     d <- engine_dev(ptr, thf(psi))
-    if (nr) d <- d + rs_logdet(rs, par[np + seq_len(nr)])
+    d <- d + if (nr) rs_logdet(rs, par[np + seq_len(nr)]) else ld0
     if (!is.finite(d)) 1e100 else d
   }
   gr <- function(par) {
@@ -833,7 +853,7 @@ fit_lmm <- function(obj, ctrl, start) {
   psi <- o$par[seq_len(np)]; rpar <- if (nr) o$par[np + seq_len(nr)] else NULL
   if (nr) { set_r(rpar); rs$soft_fail <- NULL }
   ep <- thf(psi)
-  d <- engine_dev(ptr, ep) + (if (nr) rs_logdet(rs, rpar) else 0)
+  d <- engine_dev(ptr, ep) + (if (nr) rs_logdet(rs, rpar) else ld0)
   list(ptr = ptr, psi = psi, epar = ep, rs_par = rpar, deviance = d + obj$wconst, convergence = o$convergence,
        message = o$message, n_dev = o$n_dev, n_grad = o$n_grad)
 }

@@ -27,7 +27,7 @@ fit_penalized_mm <- function(formula, data, family, pen, tune, weights, offset, 
   if (!fname %in% c("gaussian", "binomial", "poisson")) stop("penalized mixed models: gaussian, binomial and poisson families")
   if (!pen$type %in% c("enet", "mcp", "scad")) stop("penalized mixed models: lasso, ridge, elastic net, adaptive lasso, MCP and SCAD penalties")
   glmm <- fname != "gaussian"
-  for (a in c("exclude", "lower.limits", "upper.limits", "relax"))
+  for (a in c("exclude", "lower.limits", "upper.limits"))
     if (!is.null(pen[[a]])) stop("penalized mixed models: '", a, "' is not available")
   fi <- family_info(family)
   mf <- build_frame(formula, data, fi, weights = weights, offset = offset, contrasts = contrasts, env = environment(formula))
@@ -54,6 +54,20 @@ fit_penalized_mm <- function(formula, data, family, pen, tune, weights, offset, 
   # random effects: covariance structures, blocks
   structs <- lapply(re, function(r) cov_struct(r$structure, ncol(r$Xt), colnames(r$Xt), r$args, env = mf$env, lhs_info = r$lhs_info))
   map <- make_map(structs)
+  # random-effect selection (linear mixed models): the relative variances theta_k^2 of independent components get the
+  # linear penalty n lambda r_k theta_k^2 on theta_k^2 >= 0; those coordinates enter the Newton iteration as variances
+  selc <- integer(0); rpen <- numeric(map$npsi)
+  if (isTRUE(pen$ranef)) {
+    if (glmm) stop("random-effect selection for GLMMs uses the Laplace fit (pql = FALSE)")
+    strs <- vapply(re, `[[`, "", "structure")
+    bad <- which(!(strs == "diag" | (strs == "us" & vapply(re, function(r) ncol(r$Xt), 0L) == 1L)))
+    if (length(bad)) stop("random-effect selection: terms with independent components only ((1 | g), (x || g), diag(x | g)); not available for ",
+                          paste(vapply(re[bad], `[[`, "", "group"), collapse = ", "), " (", paste(strs[bad], collapse = ", "), ")")
+    selc <- which(map$sdpar)
+  }
+  q_of <- function(psi) { q <- psi; q[selc] <- psi[selc]^2; q }
+  psi_of <- function(q) { ps <- q; ps[selc] <- sqrt(q[selc] + 1e-14); ps }
+  lowq <- map$lower; lowq[selc] <- 0
   codes <- lapply(re, function(r) as.integer(r$codes)); Xt <- lapply(re, function(r) unname(as.matrix(r$Xt)))
   nlev <- vapply(re, function(r) length(r$levels), 0L); kk <- vapply(Xt, ncol, 0L); offs <- c(0L, cumsum(nlev * kk))
   bl <- pmm_blocks(codes, nlev, n); nb <- attr(bl, "nblock")
@@ -133,15 +147,18 @@ fit_penalized_mm <- function(formula, data, family, pen, tune, weights, offset, 
     }
     memo <- new.env(parent = emptyenv())
     ev <- function(q) { if (!identical(memo$q, q)) { memo$q <- q; memo$r <- ev_at(q) }; memo$r }
-    fn <- function(q) ev(q)$F
-    gr <- function(q) { g <- ev(q)$grad; if (map$identity) g else drop(crossprod(map$jac(q), g)) }
-    o <- newton_box(fn, gr, psi, map$lower, map$upper, Hcar$H, maxit = maxit, probe = maxit > 2L)
+    rl <- n * lam * rpen
+    fn <- function(qq) { ps <- psi_of(qq); ev(ps)$F + sum(rl[selc] * qq[selc]) }
+    gr <- function(qq) { ps <- psi_of(qq); g <- ev(ps)$grad; g <- if (map$identity) g else drop(crossprod(map$jac(ps), g))
+      if (length(selc)) g[selc] <- g[selc] / (2 * ps[selc]) + rl[selc]; g }
+    o <- newton_box(fn, gr, q_of(psi), lowq, map$upper, Hcar$H, maxit = maxit, probe = maxit > 2L)
     if (all(is.finite(o$H))) Hcar$H <- o$H
     if (isTRUE(getOption("omnireg.pmm.trace"))) cat(sprintf("  newton: evals %d iterations %d fd %d\n", o$evals, o$iterations, o$fd))
-    r <- ev(o$par)
+    ps <- psi_of(o$par); ps[selc][o$par[selc] <= 0] <- 0
+    r <- ev(psi_of(o$par))
     # leave the engine's factors at the solution (the BLUPs read them)
-    pmm_set_theta(pm, Tlist(map$theta(o$par)))
-    list(beta = r$beta, psi = o$par, s = r$s, grad = r$cd$grad, rounds = o$evals, pattern = r$pattern, exact = maxit > 2L)
+    pmm_set_theta(pm, Tlist(map$theta(ps)))
+    list(beta = r$beta, psi = ps, s = r$s, grad = r$cd$grad, rounds = o$evals, pattern = r$pattern, exact = maxit > 2L)
   }
   # one penalty: PQL updates of the working response around the exact working-model solution (one pass for gaussian)
   solve_at <- function(lam, st) {
@@ -194,8 +211,14 @@ fit_penalized_mm <- function(formula, data, family, pen, tune, weights, offset, 
     if (!is.null(pen$penalty.factor)) pf[pen_cols] <- pf[pen_cols] * pen$penalty.factor
     pfs <- scale_pf(pf)
   }
+  if (length(selc)) {
+    keep <- list(pfs, alpha, pcode); pfs <- pf * 0
+    s_un <- solve_at(0, st0); pfs <- keep[[1]]; alpha <- keep[[2]]; pcode <- keep[[3]]
+    rpen[selc] <- (pen$ranef.factor %||% 1) / pmax(s_un$psi[selc]^2, 1e-10)^(pen$adaptive$power %||% 1)
+  }
   # start: the unpenalized columns only; the largest penalty is where every penalized coefficient stays at zero
-  st <- solve_at(1e10, st0)
+  rsave <- rpen; rpen <- rpen * 0
+  st <- solve_at(1e10, st0); rpen <- rsave
   ok <- pfs > 0
   lam_max <- max(abs(st$grad[ok]) / pfs[ok]) / max(alpha, 1e-3) / st$s
   nl <- pen$nlambda %||% 50
@@ -206,9 +229,40 @@ fit_penalized_mm <- function(formula, data, family, pen, tune, weights, offset, 
   B <- vapply(sols, function(s) s$beta / sdx, numeric(p)); if (!is.matrix(B)) B <- matrix(B, nrow = p)
   dimnames(B) <- list(cn, paste0("s", seq_along(lam) - 1L))
   df <- colSums(abs(B[pen_cols, , drop = FALSE]) > 0) + length(ic)
-  npsi <- length(map$start) + (!glmm)
+  nz_re <- vapply(sols, function(s) sum(s$psi[selc] > 0), 0)
+  npsi <- length(map$start) - length(selc) + nz_re + (!glmm)
   dev <- vapply(sols, `[[`, 0, "deviance")
   tab <- data.frame(lambda = lam, df = df, deviance = dev, aic = dev + 2 * (df + npsi), bic = dev + log(n) * (df + npsi))
+  if (length(selc)) tab$ranef <- nz_re
+  # relaxed fits (the unpenalized fit on each support of the path); with random-effect selection the information
+  # criteria use them and the selected support is reported by its relaxed fit
+  relax <- if (is.null(pen$relax)) length(selc) > 0 else isTRUE(pen$relax)
+  if (relax && glmm) stop("relaxed fits: not available with PQL; use the Laplace fit (pql = FALSE)")
+  if (relax) {
+    # candidates: every pair of a fixed-effect support and a random-effect support met on the path
+    fkey <- vapply(sols, function(s) paste(which(s$beta != 0), collapse = ","), "")
+    rkey <- vapply(sols, function(s) paste(which(s$psi[selc] > 0), collapse = ","), "")
+    cand <- if (length(selc)) expand.grid(f = unique(fkey), r = unique(rkey), stringsAsFactors = FALSE)
+            else unique(data.frame(f = fkey, r = rkey, stringsAsFactors = FALSE))
+    ints <- function(k) if (nzchar(k)) as.integer(strsplit(k, ",")[[1]]) else integer(0)
+    psi_un <- if (length(selc)) s_un$psi else NULL
+    rfit <- vector("list", nrow(cand)); keep <- list(pfs, rpen, alpha, pcode); Hkeep <- Hcar$H
+    for (i in seq_len(nrow(cand))) {
+      fa <- ints(cand$f[i]); ra <- selc[ints(cand$r[i])]; s0 <- sols[[which(fkey == cand$f[i])[1]]]
+      pfs <- ifelse(seq_len(p) %in% fa | keep[[1]] == 0, 0, 1e30); rpen <- numeric(length(keep[[2]])); rpen[setdiff(selc, ra)] <- 1e30
+      alpha <- 1; pcode <- 0L; ps0 <- s0$psi; ps0[setdiff(selc, ra)] <- 0
+      if (length(ra)) ps0[ra] <- ifelse(ps0[ra] > 0, ps0[ra], pmax(psi_un[ra], 1e-2))
+      b0 <- s0$beta; b0[setdiff(seq_len(p), fa)] <- 0
+      Hcar$H <- NULL
+      rfit[[i]] <- finish(solve_at(1, list(beta = b0, psi = ps0, s = s0$sigma^2, Zb = numeric(n))))
+      cand$df[i] <- length(fa) + length(map$start) - length(selc) + length(ra) + (!glmm)
+    }
+    pfs <- keep[[1]]; rpen <- keep[[2]]; alpha <- keep[[3]]; pcode <- keep[[4]]; Hcar$H <- Hkeep
+    cand$deviance <- vapply(rfit, `[[`, 0, "deviance")
+    cand$aic <- cand$deviance + 2 * cand$df; cand$bic <- cand$deviance + log(n) * cand$df
+    ci <- match(paste(fkey, rkey), paste(cand$f, cand$r))
+    tab$deviance_relaxed <- cand$deviance[ci]; tab$aic <- cand$aic[ci]; tab$bic <- cand$bic[ci]
+  }
   tune <- as_reg_tune(tune)
   method <- if (tune$method %in% c("auto", "oconnell")) "bic" else tune$method
   if (method == "cv") {
@@ -232,23 +286,30 @@ fit_penalized_mm <- function(formula, data, family, pen, tune, weights, offset, 
     tab$cv <- rowSums(cvl) / n
     sel <- if (identical(tune$rule, "1se")) { se <- apply(cvl, 1, stats::sd) / sqrt(ncol(cvl)) * ncol(cvl) / n; m <- which.min(tab$cv); which(tab$cv <= tab$cv[m] + se[m])[1] } else which.min(tab$cv)
   } else if (method == "none") sel <- if (length(lam) == 1) 1L else NA_integer_
-  else sel <- which.min(tab[[method]])
+  else if (relax && method %in% c("aic", "bic")) {
+    best <- which.min(cand[[method]]); cand$selected <- seq_len(nrow(cand)) == best
+    sel <- which(fkey == cand$f[best] & rkey == cand$r[best])[1]; if (is.na(sel)) sel <- which(fkey == cand$f[best])[1]
+  } else sel <- which.min(tab[[method]])
   out <- list(call = cl, formula = formula, family = fname, link = family$link, penalty = pen, tune = method, path = tab, path_coef = B,
               solutions = sols, selected = sel, nobs = n, nblock = nb, map = map, groups = vapply(re, `[[`, "", "group"),
               re_names = lapply(re, function(r) colnames(r$Xt)), levels = lapply(re, `[[`, "levels"), kk = kk, offs = offs,
               re_spec = lapply(re, function(r) list(group_expr = r$group_expr, lhs = r$lhs, lhs_info = r$lhs_info)),
               y = y, offset = off, prior_weights = pw,
+              weights_used = list(fixed = stats::setNames(pfs / sdx * sdx, cn), ranef = if (length(selc)) stats::setNames(rpen[selc], map$names[selc]) else NULL,
+                                  sdx = sdx, sel = selc),
               frame = list(terms = mf$terms, xlevels = mf$xlevels, contrasts = mf$contrasts, fixed_formula = mf$fixed_formula, env = mf$env))
+  out$relaxed <- relax; if (relax) out$supports <- cand
   if (!is.na(sel)) {
-    s <- sols[[sel]]
-    out$beta <- B[, sel]; out$lambda <- lam[sel]; out$sigma <- s$sigma
+    s <- if (relax) rfit[[if (method %in% c("aic", "bic")) best else ci[sel]]] else sols[[sel]]
+    out$beta <- if (relax) stats::setNames(s$beta / sdx, cn) else B[, sel]; out$lambda <- lam[sel]; out$sigma <- s$sigma
+    if (relax) out$relaxed_solution <- s
     out$varcor <- lapply(seq_along(re), function(t) { S <- s$sigma^2 * tcrossprod(s$T[[t]]); dimnames(S) <- list(colnames(re[[t]]$Xt), colnames(re[[t]]$Xt)); S })
     names(out$varcor) <- out$groups
     out$ranef <- lapply(seq_along(re), function(t) matrix(s$b[offs[t] + seq_len(kk[t] * nlev[t])], ncol = kk[t], byrow = TRUE,
                                                           dimnames = list(re[[t]]$levels, colnames(re[[t]]$Xt))))
     names(out$ranef) <- out$groups
-    out$logLik <- -tab$deviance[sel] / 2
-    out$df <- tab$df[sel] + npsi
+    out$logLik <- -s$deviance / 2
+    out$df <- tab$df[sel] + npsi[sel]
     out$fixed.predictors <- drop(X %*% out$beta) + off
     out$linear.predictors <- out$fixed.predictors + pmm_blup_sum(out, re)
   }
@@ -341,9 +402,11 @@ newton_box <- function(fn, gr, x, lower, upper, H0 = NULL, maxit = 100L, probe =
 
 #' @export
 print.reg_penmm <- function(x, digits = 4, ...) {
-  cat(sprintf("Penalized %s mixed model (%s penalty%s)\n", if (x$family == "gaussian") "linear" else paste0("generalized linear (", x$family, ", PQL)"),
-              trimws(pen_label(x$penalty)), if (is.na(x$selected)) "" else sprintf(", %s-selected lambda = %s", toupper(x$tune), format(signif(x$lambda, digits)))))
-  cat(sprintf("%d observations in %d independent blocks; random effects by %s\n", x$nobs, x$nblock, paste(unique(x$groups), collapse = ", ")))
+  cat(sprintf("Penalized %s mixed model (%s penalty%s%s)\n", if (x$family == "gaussian") "linear" else paste0("generalized linear (", x$family, if (identical(x$method, "laplace")) ", Laplace" else ", PQL", ")"),
+              trimws(pen_label(x$penalty)), if (!is.null(x$weights_used$ranef)) " with random-effect selection" else "",
+              if (is.na(x$selected)) "" else sprintf(", %s-selected lambda = %s", toupper(x$tune), format(signif(x$lambda, digits)))))
+  cat(sprintf("%d observations%s; random effects by %s\n", x$nobs, if (is.na(x$nblock)) "" else sprintf(" in %d independent blocks", x$nblock), paste(unique(x$groups), collapse = ", ")))
+  if (isTRUE(x$relaxed) && !is.na(x$selected)) cat("Estimates: the unpenalized refit on the selected support (relaxed)\n")
   if (is.na(x$selected)) { cat("Path of", nrow(x$path), "penalties (no penalty selected)\n"); return(invisible(x)) }
   b <- x$beta; nz <- b != 0
   cat("\nFixed effects (", sum(nz), " of ", length(b), " nonzero):\n", sep = "")
@@ -394,6 +457,7 @@ predict.reg_penmm <- function(object, newdata = NULL, type = c("link", "response
   k <- if (is.null(lambda)) object$selected else which.min(abs(object$path$lambda - lambda))
   if (is.na(k)) stop("no penalty selected: give lambda")
   b <- object$path_coef[, k]; sol <- object$solutions[[k]]
+  if (is.null(lambda) && isTRUE(object$relaxed)) { b <- object$beta; sol <- object$relaxed_solution }
   pop <- !is.null(re.form) && (identical(re.form, NA) || (inherits(re.form, "formula") && identical(deparse(re.form[[length(re.form)]]), "0")))
   if (is.null(newdata)) {
     if (k != object$selected) stop("for another lambda give newdata")

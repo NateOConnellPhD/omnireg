@@ -26,7 +26,9 @@ reg_mediate(
   time = NULL,
   outcome_level = NULL,
   seed = NULL,
-  population = TRUE
+  population = TRUE,
+  estimand = c("natural", "interventional"),
+  confounders = NULL
 )
 }
 \arguments{
@@ -74,6 +76,11 @@ agree with a rule of twice as many to 1e-10}
 
 \item{population}{include the sampling variability of the covariate distribution the effects average over (as the
 bootstrap does); FALSE gives intervals conditional on the observed covariates (as \code{mediation::mediate()})}
+
+\item{estimand}{"natural" (default) or "interventional" (see the section)}
+
+\item{confounders}{for interventional effects: fitted models of mediator-outcome confounders affected by treatment
+(one or a list, in causal order)}
 }
 \value{
 an object of class \code{"reg_mediate"}: \code{effects} (table), \code{estimates}, \code{potential} (mean potential outcomes),
@@ -127,6 +134,23 @@ blocks), resampling whole clusters with \code{cluster}.
 The identification assumptions (no unmeasured treatment-outcome, mediator-outcome or treatment-mediator
 confounding, and no mediator-outcome confounder affected by treatment) cannot be tested; \code{\link[=reg_medsens]{reg_medsens()}} gives the
 sensitivity analysis of Imai, Keele and Yamamoto (2010).
+}
+
+\section{Interventional effects}{
+
+\code{estimand = "interventional"} gives interventional (randomized-analogue) effects (VanderWeele, Vansteelandt and
+Robins 2014; Vansteelandt and Daniel 2017): the mediators are set to random draws from their distribution given
+treatment and covariates, so they stay identified when a mediator-outcome confounder is affected by treatment. Give
+each such confounder's fitted model in \code{confounders} (its draws follow the outcome's treatment, independently of the
+mediators'); the mediator models must not contain them (they are the mediators' distributions given treatment and
+covariates). Effects: the interventional indirect effect (joint, through all mediators) and direct effect, each in
+the treated and control versions, the overall effect (their sum) and the proportion mediated; with several
+mediators, the indirect effect through each mediator (the mediators drawn independently from their marginal
+distributions, those before it under \code{a}, those after it under \code{a_star}) and through the mediators' mutual
+dependence (the joint indirect effect minus their sum). The mediators may be correlated through a mediator model
+that contains earlier mediators; the marginal distributions then integrate over separate draws of those mediators.
+Integration is exact, as for natural effects, and all interval types apply. Without confounders and with one
+mediator the interventional effects are the natural effects.
 }
 
 \examples{

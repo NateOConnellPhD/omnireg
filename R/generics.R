@@ -38,5 +38,3 @@ form_groups <- function(fo) { r <- fo[[length(fo)]]
 form_covariates <- function(fo) { r <- fo[[length(fo)]]
   if (is.call(r) && identical(r[[1]], as.name("|"))) r <- r[[2]]
   stats::as.formula(call("~", r), env = environment(fo)) }
-# a varIdent specification (heterogeneous residual variances by group) without nlme's constructor
-var_ident <- function(form) structure(list(), formula = form, class = c("varIdent", "varFunc"))

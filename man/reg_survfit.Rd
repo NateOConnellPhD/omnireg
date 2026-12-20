@@ -4,7 +4,14 @@
 \alias{reg_survfit}
 \title{Survival curves from a survival model}
 \usage{
-reg_survfit(fit, newdata, times = NULL, level = 0.95, re.form = NA)
+reg_survfit(
+  fit,
+  newdata,
+  times = NULL,
+  level = 0.95,
+  re.form = NA,
+  marginal = FALSE
+)
 }
 \arguments{
 \item{fit}{a Cox or parametric survival fit}
@@ -16,6 +23,12 @@ reg_survfit(fit, newdata, times = NULL, level = 0.95, re.form = NA)
 \item{level}{confidence level}
 
 \item{re.form}{NULL (include random effects of known levels) or NA (population level, b = 0)}
+
+\item{marginal}{for Cox models with random intercepts or a gamma frailty: population-averaged survival, the
+conditional survival integrated over the frailty distribution of a new cluster (gamma: (1 + theta H)^(-1/theta);
+log-normal: by Gauss-Hermite, with the baseline weighted by the posterior means of the frailties), with
+delta-method SEs that include the frailty variance's uncertainty. \code{\link[=reg_rmst]{reg_rmst()}} with such a fit gives the
+marginal restricted mean survival time}
 }
 \value{
 a data frame: curve, stratum, time, surv, cumhaz, std.err (of the cumulative hazard), lower, upper

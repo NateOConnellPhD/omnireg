@@ -27,7 +27,8 @@ coef_table <- function(fit, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.9
                     row.names = NULL, check.names = FALSE)
   attr(tab, "ddf") <- ddf; attr(tab, "vcov") <- vcov; attr(tab, "level") <- level; attr(tab, "clusters") <- G
   if (!is.null(fit$thresholds)) {
-    Vt <- fit$vcov_thresholds; st <- sqrt(diag(Vt)); z <- stats::qnorm(1 - (1 - level) / 2)
+    Vt <- if (identical(fit$type, "gee") && !is.null(fit$gee$Vth)) fit$gee$Vth[[gee_vtype(vcov, fit$gee$vdefault)]] else fit$vcov_thresholds
+    st <- sqrt(diag(Vt)); z <- stats::qnorm(1 - (1 - level) / 2)
     attr(tab, "thresholds") <- data.frame(term = names(fit$thresholds), estimate = unname(fit$thresholds), std.error = st,
                                           statistic = fit$thresholds / st, p.value = 2 * stats::pnorm(-abs(fit$thresholds / st)),
                                           conf.low = fit$thresholds - z * st, conf.high = fit$thresholds + z * st, row.names = NULL)
@@ -179,12 +180,15 @@ print.summary.regfit <- function(x, digits = 4, ...) {
     gee_header(fit, digits)
     fx <- x$fixed; vt <- attr(fx, "vcov")
     vlab <- switch(vt, robust = "robust (sandwich) SE", model = "model-based (naive) SE", MD = "Mancl-DeRouen bias-corrected robust SE",
-                   KC = "Kauermann-Carroll bias-corrected robust SE", FG = "Fay-Graubard bias-corrected robust SE", MBN = "Morel-Bokossa-Neerchal small-sample robust SE", CR1 = "robust SE x G/(G-1)")
+                   KC = "Kauermann-Carroll bias-corrected robust SE", FG = "Fay-Graubard bias-corrected robust SE", MBN = "Morel-Bokossa-Neerchal small-sample robust SE", ipw = "robust SE with the dropout weights' estimation (IPW)", CR1 = "robust SE x G/(G-1)")
     cat(sprintf("\nCoefficients (%s; %s; %g%% CI)\n", vlab, if (attr(fx, "ddf") == "cluster") sprintf("t tests, %d df", fit$gee$clusters - length(fit$beta)) else "z tests", 100 * x$level))
     tab <- data.frame(Estimate = signif(fx$estimate, digits), SE = signif(fx$std.error, digits), stat = sprintf("%.3f", fx$statistic), p = fmt_p(fx$p.value),
                       Lower = signif(fx$conf.low, digits), Upper = signif(fx$conf.high, digits), row.names = fx$term, check.names = FALSE)
     names(tab)[3] <- if (attr(fx, "ddf") == "cluster") "t" else "z"
     print(tab)
+    th <- attr(fx, "thresholds")
+    if (!is.null(th)) { cat("\nThresholds\n"); print(data.frame(Estimate = signif(th$estimate, digits), SE = signif(th$std.error, digits),
+                                                                Lower = signif(th$conf.low, digits), Upper = signif(th$conf.high, digits), row.names = th$term, check.names = FALSE)) }
     if (length(fit$frame$dropped)) cat("Dropped (aliased) columns:", paste(fit$frame$dropped, collapse = ", "), "\n")
     return(invisible(x))
   }

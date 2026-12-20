@@ -30,6 +30,9 @@ gee_corstr <- function(corstr) {
 
 fit_gee <- function(formula, data, family, weights, offset, id, waves, corstr, Mv, Rfixed, scale.fix, scale.value,
                     control, contrasts, cl, env) {
+  if (is.function(family) && identical(tryCatch(family()$family, error = function(e) ""), "cumulative")) family <- family()
+  if (is.list(family) && identical(family$family, "cumulative"))
+    return(fit_ordgee(formula, data, family, weights, offset, id, waves, corstr, control, contrasts, cl, env))
   t0 <- as.numeric(Sys.time())
   fam <- gee_family(family)
   cs <- gee_corstr(corstr)
@@ -134,17 +137,17 @@ gee_mbn <- function(Om, Vr, N, m, r = 1, d = 2) {
 }
 
 # covariance choice for GEE fits
-gee_vtype <- function(vcov) {
-  if (is.null(vcov)) return("robust")
+gee_vtype <- function(vcov, default = NULL) {
+  if (is.null(vcov)) return(if (is.null(default)) "robust" else default)
   v <- switch(tolower(vcov), robust = , sandwich = , cr0 = , hc0 = "robust", model = , naive = "model", md = , `mancl-derouen` = "MD",
-              kc = , `kauermann-carroll` = "KC", fg = , `fay-graubard` = "FG", cr1 = "CR1", mbn = , `morel-bokossa-neerchal` = "MBN",
+              kc = , `kauermann-carroll` = "KC", fg = , `fay-graubard` = "FG", cr1 = "CR1", mbn = , `morel-bokossa-neerchal` = "MBN", ipw = "ipw",
               stop("GEE covariance: 'robust' (sandwich), 'model' (naive), 'MD', 'KC', 'FG', 'MBN' or 'CR1'"))
   v
 }
 
 # default covariance for a fit: robust for GEE, model-based otherwise
 vtype_resolve <- function(fit, vcov) {
-  if (identical(fit$type, "gee")) return(gee_vtype(vcov))
+  if (identical(fit$type, "gee")) return(gee_vtype(vcov, fit$gee$vdefault))
   if (identical(fit$type, "cox")) return(if (is.null(vcov)) fit$cox$vdefault else match.arg(tolower(vcov), c("model", "robust")))
   if (identical(fit$type, "rq")) return(if (is.null(vcov)) "nid" else match.arg(tolower(vcov), c("nid", "iid", "ker", "boot", "model")))
   if (identical(fit$type, "lqmm")) return(if (is.null(vcov)) "sandwich" else match.arg(tolower(vcov), c("sandwich", "robust", "model", "boot")))

@@ -66,12 +66,13 @@ and FALSE otherwise; TRUE for other families integrates the fixed effects out wi
 the Laplace approximation (flat prior), as glmmTMB's REML = TRUE.}
 
 \item{weights}{prior weights (precision weights for gaussian; for binomial with a proportion
-response, the number of trials), or an nlme variance function (varIdent, varPower, varExp)}
+response, the number of trials), or a residual variance function (\code{\link[=var_ident]{var_ident()}}, \code{\link[=var_power]{var_power()}}, ...; nlme's are accepted)}
 
 \item{offset}{offset added to the linear predictor}
 
 \item{correlation}{residual correlation within clusters for linear mixed models: an nlme
-corStruct (corAR1, corCAR1, corCompSymm), e.g. corAR1(form = ~ time | id)}
+correlation (\code{\link[=car1]{car1()}}, \code{\link[=arma]{arma()}}, \code{\link[=symm]{symm()}}, spatial \code{\link[=sp_exp]{sp_exp()}}, ..., the visit structures \code{\link[=us]{us()}}, \code{\link[=ar1]{ar1()}}, \code{\link[=cs]{cs()}}, \code{\link[=toep]{toep()}};
+nlme's corStruct objects are accepted), e.g. car1(time | id)}
 
 \item{cov}{named list of custom covariance structures (reg_cov()) for random-effects terms, by
 grouping-factor name}
@@ -109,7 +110,11 @@ by NUTS; see prior, chains, iter). Gaussian models integrate the random effects 
 likelihood model. The formula then has no random-effects terms.}
 
 \item{corstr}{GEE working correlation: "independence" (default), "exchangeable", "ar1",
-"m-dependent", "unstructured" or "fixed"}
+"m-dependent", "unstructured" or "fixed". With \code{family = cumulative()} (ordinal GEE: a cumulative-link marginal
+model, Lipsitz, Kim and Zhao 1994) the working association between two responses of a cluster is a global odds
+ratio: "independence" (the estimates are the cumulative-link ML estimates, with cluster-robust covariance),
+"exchangeable" (one odds ratio for all pairs) or "unstructured" (one per pair of waves), estimated by moment
+equations; the robust, CR1 and model-based covariances are available}
 
 \item{waves}{GEE: position of each observation within its cluster (time); default the data order}
 
@@ -149,7 +154,9 @@ is the model for the rounded covariates.}
 \item{pql}{fit binomial and poisson models by penalized quasi-likelihood (performance iteration, as
 \code{mgcv::bam}): each step fits the weighted gaussian working model by REML (or ML), with the scale held at 1.
 Much faster than the Laplace fit for large data; the estimates are PQL's, which can be biased for binary data
-with large variance components. Every method then works on the fit as usual.}
+with large variance components. Every method then works on the fit as usual. With a \code{penalty} and random effects,
+\code{pql = TRUE} fits the penalized GLMM by penalized quasi-likelihood (as glmmLasso) instead of the penalized Laplace
+likelihood.}
 
 \item{design}{a complex survey design from svy_design(): design-weighted estimates with linearization standard errors}
 

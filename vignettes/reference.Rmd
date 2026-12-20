@@ -40,7 +40,7 @@ another kind of model, so nothing needs a second fitting function:
 | Ordinal (cumulative, continuation ratio, adjacent category) | `reg(o ~ x, d, family = cumulative("logit"))` |
 | Multinomial | `reg(cls ~ x, d, family = multinomial())` |
 | Residual correlation within clusters (gls/lme) | `reg(y ~ x + (1 \| g), d, correlation = corAR1(form = ~ t \| g))` |
-| GEE | `reg(y ~ x, d, family = binomial, id = g, corstr = "exchangeable")` |
+| GEE (also ordinal; IPW for dropout) | `reg(y ~ x, d, family = binomial, id = g, corstr = "exchangeable")`, `reg_ipw_gee()` |
 | Survey-weighted models | `reg(y ~ x, design = svy_design(...))` |
 | Robust and quantile regression | `reg(y ~ x, d, family = robust())`, `reg(y ~ x + (1 \| g), d, family = quantile_reg(0.5))` |
 | Cox, Fine-Gray, frailty, interval-censored Cox | `reg(Surv(t, d) ~ x + strata(s) + (1 \| g), d)`, `family = fine_gray("cause")`, `ic_cox()` |
@@ -125,7 +125,8 @@ they combine with every other part of a model. Fixed-term splines: `ns()`, `bs()
 `adaptive_lasso()`, with shared arguments (`penalty.factor`, `lambda`, `nlambda`, `standardize`, limits, `relax`).
 `reg_tune()` chooses the penalty: O'Connell's certified repeated K-fold procedure (default for the lasso and elastic
 net), cross-validation, or BIC/AIC for mixed models. With random-effects terms the penalties act on the fixed effects
-of linear and generalized linear mixed models (see `?reg_penalties`, section "Mixed models").
+of linear and generalized linear mixed models (penalized Laplace likelihood for GLMMs), and `ranef = TRUE` selects
+random effects too (see `?reg_penalties`, section "Mixed models").
 
 ## 6. Bayesian fits and priors
 
@@ -144,10 +145,14 @@ of linear and generalized linear mixed models (see `?reg_penalties`, section "Mi
 
 `Surv()` (omnireg's own) takes right, left, interval, `interval2`, counting-process and competing-risk
 (`Surv(time, cause)`) data. Cox models: Efron, Breslow or exact ties, strata, `tt()`, delayed entry, log-normal
-frailties and random slopes (any lme4-style term, integrated partial likelihood as coxme) or a shared gamma frailty
-(`cox(frailty = "gamma")`, as coxph). Fine-Gray models (`fine_gray()`, delayed entry included), cure models
+frailties and random slopes (any lme4-style term, integrated partial likelihood as coxme), a shared gamma frailty
+(`cox(frailty = "gamma")`, as coxph) or nested gamma frailties (`(1 | a/b)`), and marginal survival and RMST from
+frailty fits (`reg_survfit(marginal = TRUE)`). Joint frailty models for recurrent and terminal events
+(`reg_joint_frailty()`). Fine-Gray models (`fine_gray()`, delayed entry included; interval-censored competing risks
+with `event =`), cure models
 (`cure_reg()`), relative survival (`bhazard =` in `flexsurv_rp()` and `psurv()`), Markov multi-state models
-(`reg_msprep()`, `reg_msfit()`, `reg_probtrans()`, `reg_elos()`). `ic_cox()`: semiparametric Cox for any censoring, by the constrained Newton method. Parametric models: AFT
+(`reg_msprep()`, `reg_msfit()`, `reg_probtrans()`, `reg_elos()`; semi-Markov prediction by simulation,
+`reg_mssample()`). `ic_cox()`: semiparametric Cox for any censoring, by the constrained Newton method. Parametric models: AFT
 families with left truncation, `psurv()` (generalized gamma, generalized F, Gompertz), `flexsurv_rp()` (Royston-Parmar),
 `pw_exp()`. Restricted means: `reg_rmst()`, `rmst_reg()`; pseudo-observations of survival, RMST, cumulative incidence
 and time lost (`pseudo_reg()`); additive hazards (`addhaz()`); log-rank tests (`reg_logrank()`); curves
@@ -158,7 +163,8 @@ and time lost (`pseudo_reg()`); additive hazards (`addhaz()`); log-rank tests (`
 `reg_ipw()`, `reg_aipw()` (or `reg(causal = reg_causalspec(...))`), `reg_evalue()`. `reg_mediate()`: natural,
 path-specific and controlled effects for one or several ordered mediators (Gaussian, binary, count, ordinal), any GLM,
 ordinal, Cox or AFT outcome, mixed models (conditional or marginal), moderated mediation, delta/quasi-Bayesian/bootstrap
-(BCa, cluster) intervals; `reg_medsens()` for sensitivity to unmeasured mediator-outcome confounding.
+(BCa, cluster) intervals; interventional effects (`estimand = "interventional"`) with exposure-induced confounders;
+`reg_medsens()` for sensitivity to unmeasured mediator-outcome confounding (linear and probit models).
 
 ## 9. After the fit
 

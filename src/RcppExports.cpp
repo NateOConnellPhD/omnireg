@@ -11,6 +11,19 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// pbvn_cpp
+NumericVector pbvn_cpp(NumericVector h, NumericVector k, NumericVector r);
+RcppExport SEXP _omnireg_pbvn_cpp(SEXP hSEXP, SEXP kSEXP, SEXP rSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type h(hSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type k(kSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type r(rSEXP);
+    rcpp_result_gen = Rcpp::wrap(pbvn_cpp(h, k, r));
+    return rcpp_result_gen;
+END_RCPP
+}
 // cox_new
 SEXP cox_new(NumericVector start, NumericVector stop, IntegerVector event, IntegerVector strata, NumericVector weights, NumericVector offset, NumericMatrix X, List zterms, int q, bool efron, SEXP fg);
 RcppExport SEXP _omnireg_cox_new(SEXP startSEXP, SEXP stopSEXP, SEXP eventSEXP, SEXP strataSEXP, SEXP weightsSEXP, SEXP offsetSEXP, SEXP XSEXP, SEXP ztermsSEXP, SEXP qSEXP, SEXP efronSEXP, SEXP fgSEXP) {
@@ -209,6 +222,43 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// joint_estep
+Rcpp::List joint_estep(const Eigen::VectorXd& m, const Eigen::VectorXd& HR, const Eigen::VectorXd& delta, const Eigen::VectorXd& HD, const Eigen::VectorXd& wt, double theta, double gamma, const Eigen::VectorXd& z, const Eigen::VectorXd& w, bool gamma_fixed);
+RcppExport SEXP _omnireg_joint_estep(SEXP mSEXP, SEXP HRSEXP, SEXP deltaSEXP, SEXP HDSEXP, SEXP wtSEXP, SEXP thetaSEXP, SEXP gammaSEXP, SEXP zSEXP, SEXP wSEXP, SEXP gamma_fixedSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type m(mSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type HR(HRSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type delta(deltaSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type HD(HDSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type wt(wtSEXP);
+    Rcpp::traits::input_parameter< double >::type theta(thetaSEXP);
+    Rcpp::traits::input_parameter< double >::type gamma(gammaSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type z(zSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type w(wSEXP);
+    Rcpp::traits::input_parameter< bool >::type gamma_fixed(gamma_fixedSEXP);
+    rcpp_result_gen = Rcpp::wrap(joint_estep(m, HR, delta, HD, wt, theta, gamma, z, w, gamma_fixed));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nested_estep
+Rcpp::List nested_estep(const Eigen::VectorXi& cstart, const Eigen::VectorXd& d, const Eigen::VectorXd& H, double alpha, double eta, const Eigen::VectorXd& z, const Eigen::VectorXd& w);
+RcppExport SEXP _omnireg_nested_estep(SEXP cstartSEXP, SEXP dSEXP, SEXP HSEXP, SEXP alphaSEXP, SEXP etaSEXP, SEXP zSEXP, SEXP wSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type cstart(cstartSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type d(dSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type H(HSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< double >::type eta(etaSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type z(zSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type w(wSEXP);
+    rcpp_result_gen = Rcpp::wrap(nested_estep(cstart, d, H, alpha, eta, z, w));
+    return rcpp_result_gen;
+END_RCPP
+}
 // gee_core
 Rcpp::List gee_core(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::VectorXd> y, const Eigen::Map<Eigen::VectorXd> off, const Eigen::Map<Eigen::VectorXd> w, Rcpp::IntegerVector start, Rcpp::IntegerVector wave, int fam, int link, int corstr, int Mv, int T, const Eigen::Map<Eigen::MatrixXd> Rfix, Eigen::VectorXd beta0, bool scaleFix, double scaleValue, int maxit, double tol, double fgb);
 RcppExport SEXP _omnireg_gee_core(SEXP XSEXP, SEXP ySEXP, SEXP offSEXP, SEXP wSEXP, SEXP startSEXP, SEXP waveSEXP, SEXP famSEXP, SEXP linkSEXP, SEXP corstrSEXP, SEXP MvSEXP, SEXP TSEXP, SEXP RfixSEXP, SEXP beta0SEXP, SEXP scaleFixSEXP, SEXP scaleValueSEXP, SEXP maxitSEXP, SEXP tolSEXP, SEXP fgbSEXP) {
@@ -306,6 +356,24 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type R(RSEXP);
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type Es(EsSEXP);
     rcpp_result_gen = Rcpp::wrap(iccox_index_cpp(Ls, R, Es));
+    return rcpp_result_gen;
+END_RCPP
+}
+// icfg_eval
+Rcpp::List icfg_eval(const Eigen::VectorXd& par, const Eigen::MatrixXd& X, const Eigen::VectorXi& type, const Eigen::MatrixXi& LI, const Eigen::VectorXi& RI, const Eigen::VectorXi& m, const Eigen::VectorXd& w, bool hess);
+RcppExport SEXP _omnireg_icfg_eval(SEXP parSEXP, SEXP XSEXP, SEXP typeSEXP, SEXP LISEXP, SEXP RISEXP, SEXP mSEXP, SEXP wSEXP, SEXP hessSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< const Eigen::MatrixXd& >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type type(typeSEXP);
+    Rcpp::traits::input_parameter< const Eigen::MatrixXi& >::type LI(LISEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type RI(RISEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type m(mSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type w(wSEXP);
+    Rcpp::traits::input_parameter< bool >::type hess(hessSEXP);
+    rcpp_result_gen = Rcpp::wrap(icfg_eval(par, X, type, LI, RI, m, w, hess));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1143,6 +1211,23 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// meta_struct_eval
+List meta_struct_eval(NumericVector y, NumericMatrix X, List blocks, List Vblocks, List comps, int npar, bool grad);
+RcppExport SEXP _omnireg_meta_struct_eval(SEXP ySEXP, SEXP XSEXP, SEXP blocksSEXP, SEXP VblocksSEXP, SEXP compsSEXP, SEXP nparSEXP, SEXP gradSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type X(XSEXP);
+    Rcpp::traits::input_parameter< List >::type blocks(blocksSEXP);
+    Rcpp::traits::input_parameter< List >::type Vblocks(VblocksSEXP);
+    Rcpp::traits::input_parameter< List >::type comps(compsSEXP);
+    Rcpp::traits::input_parameter< int >::type npar(nparSEXP);
+    Rcpp::traits::input_parameter< bool >::type grad(gradSEXP);
+    rcpp_result_gen = Rcpp::wrap(meta_struct_eval(y, X, blocks, Vblocks, comps, npar, grad));
+    return rcpp_result_gen;
+END_RCPP
+}
 // mnl_new
 SEXP mnl_new(SEXP A, List zrows, int q, NumericMatrix Y, NumericVector offset, NumericVector weights);
 RcppExport SEXP _omnireg_mnl_new(SEXP ASEXP, SEXP zrowsSEXP, SEXP qSEXP, SEXP YSEXP, SEXP offsetSEXP, SEXP weightsSEXP) {
@@ -1248,6 +1333,31 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// ms_simulate_cpp
+List ms_simulate_cpp(NumericVector U, NumericMatrix dA, IntegerVector from, IntegerVector to, int nstates, IntegerVector state0, NumericVector time0, bool reset, NumericVector tvec, int M, Nullable<NumericMatrix> beta_state, Nullable<NumericVector> tstate0, double seed, bool keep_paths, int nthreads);
+RcppExport SEXP _omnireg_ms_simulate_cpp(SEXP USEXP, SEXP dASEXP, SEXP fromSEXP, SEXP toSEXP, SEXP nstatesSEXP, SEXP state0SEXP, SEXP time0SEXP, SEXP resetSEXP, SEXP tvecSEXP, SEXP MSEXP, SEXP beta_stateSEXP, SEXP tstate0SEXP, SEXP seedSEXP, SEXP keep_pathsSEXP, SEXP nthreadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type U(USEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type dA(dASEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type from(fromSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type to(toSEXP);
+    Rcpp::traits::input_parameter< int >::type nstates(nstatesSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type state0(state0SEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type time0(time0SEXP);
+    Rcpp::traits::input_parameter< bool >::type reset(resetSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type tvec(tvecSEXP);
+    Rcpp::traits::input_parameter< int >::type M(MSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericMatrix> >::type beta_state(beta_stateSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type tstate0(tstate0SEXP);
+    Rcpp::traits::input_parameter< double >::type seed(seedSEXP);
+    Rcpp::traits::input_parameter< bool >::type keep_paths(keep_pathsSEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(ms_simulate_cpp(U, dA, from, to, nstates, state0, time0, reset, tvec, M, beta_state, tstate0, seed, keep_paths, nthreads));
+    return rcpp_result_gen;
+END_RCPP
+}
 // aj_probtrans_cpp
 List aj_probtrans_cpp(int S, IntegerVector from, IntegerVector to, NumericMatrix dA, NumericMatrix dV, NumericMatrix Dq, NumericMatrix V, bool cov, int method, NumericMatrix dC);
 RcppExport SEXP _omnireg_aj_probtrans_cpp(SEXP SSEXP, SEXP fromSEXP, SEXP toSEXP, SEXP dASEXP, SEXP dVSEXP, SEXP DqSEXP, SEXP VSEXP, SEXP covSEXP, SEXP methodSEXP, SEXP dCSEXP) {
@@ -1299,6 +1409,30 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< bool >::type dense(denseSEXP);
     Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericMatrix> >::type Minv0(Minv0SEXP);
     rcpp_result_gen = Rcpp::wrap(nuts_r_chain(logp, x0, warmup, iter, adaptDelta, maxDepth, dense, Minv0));
+    return rcpp_result_gen;
+END_RCPP
+}
+// ordgee_core
+Rcpp::List ordgee_core(const Eigen::MatrixXd& X, const Eigen::VectorXi& y, const Eigen::VectorXd& w, const Eigen::VectorXi& start, const Eigen::VectorXi& wave, int K, int link, int assoc, int Tm, Eigen::VectorXd gam, Eigen::VectorXd lpsi, int maxit, double tol, int nthreads);
+RcppExport SEXP _omnireg_ordgee_core(SEXP XSEXP, SEXP ySEXP, SEXP wSEXP, SEXP startSEXP, SEXP waveSEXP, SEXP KSEXP, SEXP linkSEXP, SEXP assocSEXP, SEXP TmSEXP, SEXP gamSEXP, SEXP lpsiSEXP, SEXP maxitSEXP, SEXP tolSEXP, SEXP nthreadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::MatrixXd& >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type w(wSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type start(startSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type wave(waveSEXP);
+    Rcpp::traits::input_parameter< int >::type K(KSEXP);
+    Rcpp::traits::input_parameter< int >::type link(linkSEXP);
+    Rcpp::traits::input_parameter< int >::type assoc(assocSEXP);
+    Rcpp::traits::input_parameter< int >::type Tm(TmSEXP);
+    Rcpp::traits::input_parameter< Eigen::VectorXd >::type gam(gamSEXP);
+    Rcpp::traits::input_parameter< Eigen::VectorXd >::type lpsi(lpsiSEXP);
+    Rcpp::traits::input_parameter< int >::type maxit(maxitSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(ordgee_core(X, y, w, start, wave, K, link, assoc, Tm, gam, lpsi, maxit, tol, nthreads));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1433,6 +1567,30 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type ties(tiesSEXP);
     Rcpp::traits::input_parameter< NumericMatrix >::type eta(etaSEXP);
     rcpp_result_gen = Rcpp::wrap(pen_cox_loglik_cpp(time, status, start, strata, w, ties, eta));
+    return rcpp_result_gen;
+END_RCPP
+}
+// pglmm_sub
+Rcpp::List pglmm_sub(const Eigen::MatrixXd& H, const Eigen::VectorXd& g, const Eigen::VectorXd& x, const Eigen::VectorXi& kind, const Eigen::VectorXd& lower, const Eigen::VectorXd& upper, const Eigen::VectorXd& l1, const Eigen::VectorXd& l2, const Eigen::VectorXd& rpen, double n, int pcode, double gam, double tol, int maxit);
+RcppExport SEXP _omnireg_pglmm_sub(SEXP HSEXP, SEXP gSEXP, SEXP xSEXP, SEXP kindSEXP, SEXP lowerSEXP, SEXP upperSEXP, SEXP l1SEXP, SEXP l2SEXP, SEXP rpenSEXP, SEXP nSEXP, SEXP pcodeSEXP, SEXP gamSEXP, SEXP tolSEXP, SEXP maxitSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::MatrixXd& >::type H(HSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type g(gSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type x(xSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXi& >::type kind(kindSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type lower(lowerSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type upper(upperSEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type l1(l1SEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type l2(l2SEXP);
+    Rcpp::traits::input_parameter< const Eigen::VectorXd& >::type rpen(rpenSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    Rcpp::traits::input_parameter< int >::type pcode(pcodeSEXP);
+    Rcpp::traits::input_parameter< double >::type gam(gamSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< int >::type maxit(maxitSEXP);
+    rcpp_result_gen = Rcpp::wrap(pglmm_sub(H, g, x, kind, lower, upper, l1, l2, rpen, n, pcode, gam, tol, maxit));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -2227,6 +2385,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_omnireg_pbvn_cpp", (DL_FUNC) &_omnireg_pbvn_cpp, 3},
     {"_omnireg_cox_new", (DL_FUNC) &_omnireg_cox_new, 11},
     {"_omnireg_cox_eval", (DL_FUNC) &_omnireg_cox_eval, 4},
     {"_omnireg_cox_mode", (DL_FUNC) &_omnireg_cox_mode, 7},
@@ -2239,10 +2398,13 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_cure_ll_cpp", (DL_FUNC) &_omnireg_cure_ll_cpp, 15},
     {"_omnireg_cure_surv_cpp", (DL_FUNC) &_omnireg_cure_surv_cpp, 6},
     {"_omnireg_fg_weights_cpp", (DL_FUNC) &_omnireg_fg_weights_cpp, 5},
+    {"_omnireg_joint_estep", (DL_FUNC) &_omnireg_joint_estep, 10},
+    {"_omnireg_nested_estep", (DL_FUNC) &_omnireg_nested_estep, 7},
     {"_omnireg_gee_core", (DL_FUNC) &_omnireg_gee_core, 18},
     {"_omnireg_ic_ll_cpp", (DL_FUNC) &_omnireg_ic_ll_cpp, 17},
     {"_omnireg_ic_fit_cpp", (DL_FUNC) &_omnireg_ic_fit_cpp, 22},
     {"_omnireg_iccox_index_cpp", (DL_FUNC) &_omnireg_iccox_index_cpp, 3},
+    {"_omnireg_icfg_eval", (DL_FUNC) &_omnireg_icfg_eval, 8},
     {"_omnireg_cr2_core", (DL_FUNC) &_omnireg_cr2_core, 9},
     {"_omnireg_cr2_traces", (DL_FUNC) &_omnireg_cr2_traces, 4},
     {"_omnireg_cr2_df_core", (DL_FUNC) &_omnireg_cr2_df_core, 4},
@@ -2302,6 +2464,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_lqmm_exact_cpp", (DL_FUNC) &_omnireg_lqmm_exact_cpp, 6},
     {"_omnireg_lqmm_mix_cpp", (DL_FUNC) &_omnireg_lqmm_mix_cpp, 14},
     {"_omnireg_med_kernel_cpp", (DL_FUNC) &_omnireg_med_kernel_cpp, 7},
+    {"_omnireg_meta_struct_eval", (DL_FUNC) &_omnireg_meta_struct_eval, 7},
     {"_omnireg_mnl_new", (DL_FUNC) &_omnireg_mnl_new, 6},
     {"_omnireg_mnl_eval_r", (DL_FUNC) &_omnireg_mnl_eval_r, 4},
     {"_omnireg_mnl_mode", (DL_FUNC) &_omnireg_mnl_mode, 7},
@@ -2309,9 +2472,11 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_mnl_lap_grad", (DL_FUNC) &_omnireg_mnl_lap_grad, 5},
     {"_omnireg_mnl_lap_grad_blocks", (DL_FUNC) &_omnireg_mnl_lap_grad_blocks, 7},
     {"_omnireg_mnl_lg", (DL_FUNC) &_omnireg_mnl_lg, 3},
+    {"_omnireg_ms_simulate_cpp", (DL_FUNC) &_omnireg_ms_simulate_cpp, 15},
     {"_omnireg_aj_probtrans_cpp", (DL_FUNC) &_omnireg_aj_probtrans_cpp, 10},
     {"_omnireg_pmvt_cpp", (DL_FUNC) &_omnireg_pmvt_cpp, 6},
     {"_omnireg_nuts_r_chain", (DL_FUNC) &_omnireg_nuts_r_chain, 8},
+    {"_omnireg_ordgee_core", (DL_FUNC) &_omnireg_ordgee_core, 14},
     {"_omnireg_pen_fit_cpp", (DL_FUNC) &_omnireg_pen_fit_cpp, 13},
     {"_omnireg_pen_folds_cpp", (DL_FUNC) &_omnireg_pen_folds_cpp, 4},
     {"_omnireg_pen_block_cache_new", (DL_FUNC) &_omnireg_pen_block_cache_new, 0},
@@ -2320,6 +2485,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_pen_cv_default_cpp", (DL_FUNC) &_omnireg_pen_cv_default_cpp, 9},
     {"_omnireg_pen_knots_cpp", (DL_FUNC) &_omnireg_pen_knots_cpp, 9},
     {"_omnireg_pen_cox_loglik_cpp", (DL_FUNC) &_omnireg_pen_cox_loglik_cpp, 7},
+    {"_omnireg_pglmm_sub", (DL_FUNC) &_omnireg_pglmm_sub, 14},
     {"_omnireg_pmm_whiten", (DL_FUNC) &_omnireg_pmm_whiten, 9},
     {"_omnireg_pmm_blocks", (DL_FUNC) &_omnireg_pmm_blocks, 3},
     {"_omnireg_pmm_new", (DL_FUNC) &_omnireg_pmm_new, 7},

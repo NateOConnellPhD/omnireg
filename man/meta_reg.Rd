@@ -11,7 +11,11 @@ meta_reg(
   sei = NULL,
   slab = NULL,
   random = NULL,
-  V = NULL
+  V = NULL,
+  struct = "CS",
+  R = NULL,
+  Rscale = c("cor", "none", "cor0", "cov0"),
+  fix = NULL
 )
 }
 \arguments{
@@ -30,6 +34,21 @@ such terms (crossed), each level with its own variance (REML or ML, as metafor's
 row each join the diagonal of the sampling covariance and the others enter through the Woodbury identity}
 
 \item{V}{a known sampling covariance matrix (multivariate meta-analysis), instead of \code{vi}}
+
+\item{struct}{for \code{~ inner | outer} terms in \code{random} (in order; recycled): "CS" (compound symmetry, default), "HCS",
+"UN", "ID", "DIAG", "AR", "HAR", "CAR" (continuous-time AR; \code{time | outer}), "SPEXP", "SPGAU", "SPLIN", "SPRAT",
+"SPSPH" (spatial; \code{x + y | outer}), or "GEN" (random intercepts and slopes \code{x | outer}, unstructured), as metafor's
+\code{rma.mv()}. The marginal covariance is block diagonal over the clusters the terms define; blocks are factored in
+C++ and the REML or ML likelihood is maximized with its exact gradient}
+
+\item{R}{named list of known correlation matrices for \code{~ 1 | id} terms (phylogenetic or genetic correlation), with
+row and column names matching the levels of \code{id}}
+
+\item{Rscale}{scaling of \code{R}: "cor" (cov2cor), "none", "cor0" or "cov0" (as metafor)}
+
+\item{fix}{list with one entry per random-effects component (in the order the terms expand), each \code{NULL} or a vector
+of that component's parameters with \code{NA} for those to estimate and values for those held fixed (variances; for
+the heteroscedastic structures, SDs; correlations; CAR/spatial: tau^2 and rho)}
 }
 \description{
 \code{reg(yi ~ mods, data, family = meta_reg(~ vi))} fits the random-effects (or fixed-effect) meta-analysis model

@@ -54,7 +54,7 @@ reg_multi <- function(formulas, data, random, residual = c("us", "diag"), REML =
   ff <- stats::as.formula(paste(fx, "+ (0 +", paste(zc, collapse = " + "), "| .group)"))
   environment(ff) <- environment()
   fit <- if (residual == "us") reg(ff, st, REML = REML, correlation = us(.outcome | .row), ...)
-         else reg(ff, st, REML = REML, weights = var_ident(~ 1 | .outcome), ...)
+         else reg(ff, st, REML = REML, weights = var_ident(.outcome), ...)
   # covariances across outcomes
   G <- as.matrix(fit$varcor[[1]]); dimnames(G) <- list(znames, znames)
   Se <- if (residual == "us") { S <- visit_sigma(fit$rs, c(log(fit$sigma), fit$rs_par)); dimnames(S) <- list(ys, ys); S }

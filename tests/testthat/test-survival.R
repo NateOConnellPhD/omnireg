@@ -176,3 +176,101 @@ test_that("shared gamma frailty Cox models match coxph's frailty(distribution = 
   b <- reg(Surv(time, status) ~ x + strata(x2) + (1 | g), d, family = cox(frailty = "gamma", theta = 0.4))
   expect_equal(unname(b$beta), unname(coef(a))[1], tolerance = 1e-6)
 })
+
+test_that("marginal survival and RMST from frailty Cox fits: closed forms and the truth in large samples", {
+  set.seed(1); G <- 600; g <- rep(1:G, each = 5); x <- rbinom(G * 5, 1, 0.5)
+  z <- rgamma(G, 1 / 0.7, 1 / 0.7)[g]; t <- rexp(G * 5, 0.1 * z * exp(0.6 * x)); cc <- runif(G * 5, 0, 25)
+  d <- data.frame(time = pmin(t, cc), status = as.numeric(t <= cc), x, g); nd <- data.frame(x = c(0, 1)); tt <- c(2, 5, 10, 20)
+  f <- reg(Surv(time, status) ~ x + (1 | g), d, family = cox(frailty = "gamma"))
+  m <- reg_survfit(f, nd, times = tt, marginal = TRUE); cnd <- reg_survfit(f, nd, times = tt)
+  th <- f$cox$frailty$theta
+  expect_equal(m$surv, (1 + th * cnd$cumhaz)^(-1 / th), tolerance = 1e-12)
+  truth <- function(t, x) (1 + 0.07 * t * exp(0.6 * x))^(-1 / 0.7)
+  expect_true(all(abs(m$surv - c(truth(tt, 0), truth(tt, 1))) < 4 * m$surv * m$std.err))
+  r <- reg_rmst(f, nd, tau = 20); full <- reg_survfit(f, nd, marginal = TRUE)
+  rr <- vapply(1:2, function(i) { s <- full[full$curve == i, ]; k <- s$time < 20; s$time[k][1] + sum(s$surv[k] * diff(c(s$time[k], 20))) }, 0)
+  expect_equal(r$rmst, rr, tolerance = 1e-12)
+  expect_true(all(abs(r$rmst - vapply(0:1, function(x) integrate(function(t) truth(t, x), 0, 20)$value, 0)) < 4 * r$std.error))
+  # log-normal frailty
+  set.seed(2); b <- rnorm(G, 0, 0.8)[g]; t <- rexp(G * 5, 0.1 * exp(b + 0.6 * x)); d2 <- data.frame(time = pmin(t, cc), status = as.numeric(t <= cc), x, g)
+  f2 <- reg(Surv(time, status) ~ x + (1 | g), d2)
+  m2 <- reg_survfit(f2, nd, times = tt, marginal = TRUE)
+  tr2 <- c(sapply(0:1, function(xx) sapply(tt, function(t0) integrate(function(u) exp(-0.1 * t0 * exp(0.6 * xx + 0.8 * u)) * dnorm(u), -Inf, Inf)$value)))
+  expect_true(all(abs(m2$surv - tr2) < 4 * m2$surv * m2$std.err))
+  expect_error(reg_survfit(reg(Surv(time, status) ~ x + (x | g), d2), nd, marginal = TRUE), "random intercepts")
+})
+
+test_that("interval-censored Fine-Gray: one cause is the interval-censored Cox NPMLE; derivatives exact; predictions", {
+  sim_icfg <- function(n, seed) {
+    set.seed(seed); x1 <- rbinom(n, 1, 0.5); x2 <- runif(n, -1, 1); e1 <- exp(0.5 * x1 - 0.5 * x2); e2 <- exp(-0.3 * x1 + 0.4 * x2)
+    F1 <- 1 - exp(-0.35 * e1); F2 <- 1 - exp(-0.25 * e2); u <- runif(n); cause <- ifelse(u < F1, 1, ifelse(u < F1 + F2, 2, NA))
+    t <- rep(Inf, n); i1 <- which(cause %in% 1); i2 <- which(cause %in% 2)
+    t[i1] <- -log(1 + log(1 - u[i1]) / (0.35 * e1[i1])); t[i2] <- -log(1 + log(1 - (u[i2] - F1[i2])) / (0.25 * e2[i2]))
+    cens <- runif(n, 1, 4); L <- R <- numeric(n)
+    for (i in 1:n) { v <- cumsum(runif(30, 0.15, 0.35)); v <- v[v <= cens[i]]
+      if (!length(v) || t[i] > max(v)) { L[i] <- if (length(v)) max(v) else 0; R[i] <- Inf; cause[i] <- NA }
+      else { k <- which(v >= t[i])[1]; L[i] <- if (k > 1) v[k - 1] else 0; R[i] <- v[k] } }
+    data.frame(L, R, cause = factor(cause), x1, x2)
+  }
+  d <- sim_icfg(300, 3); d1 <- d; d1$cause[d1$cause %in% "2"] <- NA; d1$R[is.na(d1$cause)] <- Inf
+  d1$R2 <- ifelse(is.finite(d1$R), d1$R, NA)
+  fi <- reg(survival::Surv(L, R2, type = "interval2") ~ x1 + x2, d1, family = ic_cox())
+  ff <- reg(survival::Surv(L, R, type = "interval2") ~ x1 + x2, d1, family = fine_gray(1, event = ~ cause))
+  expect_equal(unname(ff$beta), unname(fi$beta), tolerance = 1e-6)
+  expect_equal(ff$loglik, fi$logLik, tolerance = 1e-9)
+  expect_equal(unname(sqrt(diag(vcov(ff)))), unname(sqrt(diag(vcov(fi)))), tolerance = 0.05)
+  # analytic gradient and Hessian of the two-cause likelihood
+  ns <- asNamespace("omnireg"); set.seed(1); n <- 40; K <- 2L; p <- 2L; X <- matrix(rnorm(n * p), n); mk <- c(4L, 3L)
+  type <- sample(0:2, n, TRUE); RI <- ifelse(type == 1, sample(0:3, n, TRUE), ifelse(type == 2, sample(0:2, n, TRUE), -1L))
+  LI <- cbind(sample(-1:3, n, TRUE), sample(-1:2, n, TRUE)); LI[type == 1, 1] <- pmin(LI[type == 1, 1], RI[type == 1] - 1L)
+  LI[type == 2, 2] <- pmin(LI[type == 2, 2], RI[type == 2] - 1L); storage.mode(LI) <- "integer"
+  par <- c(runif(sum(mk), 0.01, 0.05), rnorm(K * p, 0, 0.3)); w <- runif(n, 0.5, 1.5)
+  f <- function(z) ns$icfg_eval(z, X, as.integer(type), LI, as.integer(RI), mk, w, FALSE)$loglik
+  e <- ns$icfg_eval(par, X, as.integer(type), LI, as.integer(RI), mk, w, TRUE)
+  expect_equal(e$grad, numDeriv::grad(f, par), tolerance = 1e-7)
+  expect_equal(e$H, numDeriv::hessian(f, par), tolerance = 1e-6)
+  f2 <- reg(survival::Surv(L, R, type = "interval2") ~ x1 + x2, d, family = fine_gray(1, event = ~ cause))
+  expect_equal(dim(coef(f2, "all")), c(2L, 2L)); expect_equal(dim(vcov(f2, "all")), c(4L, 4L))
+  pr <- predict(f2, data.frame(x1 = c(0, 1), x2 = 0), times = c(0.5, 1, 2))
+  expect_true(all(pr >= 0 & pr <= 1) && all(apply(pr, 1, diff) >= 0))
+  expect_output(print(f2), "interval-censored competing risks")
+  expect_error(reg(survival::Surv(L, R, type = "interval2") ~ x1, d, family = fine_gray(1)), "event =")
+})
+
+test_that("joint frailty: gamma = 0 splits into a gamma-frailty Andersen-Gill model and a Cox model; profile score exact", {
+  simj <- function(n, seed) {
+    set.seed(seed); u <- rgamma(n, 2, 2); x <- rbinom(n, 1, 0.5); z <- rnorm(n); rows <- vector("list", n)
+    for (i in 1:n) { C <- runif(1, 2, 6); D <- rexp(1, 0.15 * u[i]^0.8 * exp(0.6 * z[i])); Te <- min(C, D); dth <- as.integer(D <= C)
+      t <- 0; ev <- c(); repeat { t <- t + rexp(1, 0.6 * u[i] * exp(0.5 * x[i])); if (t >= Te) break; ev <- c(ev, t) }
+      rows[[i]] <- data.frame(id = i, start = c(0, ev), stop = c(ev, Te), event = c(rep(1, length(ev)), 0), death = c(rep(0, length(ev)), dth), x = x[i], z = z[i]) }
+    do.call(rbind, rows)
+  }
+  d <- simj(150, 1)
+  f0 <- reg_joint_frailty(survival::Surv(start, stop, event) ~ x, d, terminal = ~ z, id = "id", death = "death", gamma = 0)
+  fr <- reg(survival::Surv(start, stop, event) ~ x + (1 | id), d, family = cox(frailty = "gamma", ties = "breslow"))
+  dt <- d[!duplicated(d$id, fromLast = TRUE), ]
+  fd <- reg(survival::Surv(stop, death) ~ z, dt, family = cox(ties = "breslow"))
+  expect_equal(unname(f0$beta), unname(fr$beta), tolerance = 1e-6)
+  expect_equal(f0$theta, fr$cox$frailty$theta, tolerance = 1e-5)
+  expect_equal(unname(f0$alpha), unname(fd$beta), tolerance = 1e-7)
+  pl <- function(psi) reg_joint_frailty(survival::Surv(start, stop, event) ~ x, d, terminal = ~ z, id = "id", death = "death", control = list(profile_at = psi))
+  psi <- c(0.3, 0.4, log(0.6), 1.4); a <- pl(psi)
+  ng <- vapply(1:4, function(j) { e <- replace(numeric(4), j, 1e-5); (pl(psi + e)$loglik - pl(psi - e)$loglik) / 2e-5 }, 0)
+  expect_equal(unname(a$grad), ng, tolerance = 1e-4)
+  f <- reg_joint_frailty(survival::Surv(start, stop, event) ~ x, d, terminal = ~ z, id = "id", death = "death")
+  expect_output(print(f), "Joint gamma frailty"); expect_equal(length(coef(f)), 2L); expect_true(f$converged)
+})
+
+test_that("nested gamma frailty: each single-level limit is the shared gamma frailty model", {
+  set.seed(3); G <- 20; J <- 3; m <- 8; Z <- rgamma(G, 2, 2); W <- rgamma(G * J, 3, 3)
+  hosp <- rep(1:G, each = J * m); ward <- rep(1:(G * J), each = m); n <- G * J * m; x <- rnorm(n)
+  t <- rexp(n, 0.1 * Z[hosp] * W[ward] * exp(0.5 * x)); cns <- runif(n, 2, 15)
+  d <- data.frame(time = pmin(t, cns), status = as.integer(t <= cns), x, hosp, ward = rep(rep(1:J, each = m), G))
+  f <- reg(survival::Surv(time, status) ~ x + (1 | hosp/ward), d, family = cox(frailty = "gamma"))
+  expect_s3_class(f, "reg_nestedfrailty"); expect_output(print(f), "nested gamma frailties")
+  ns <- asNamespace("omnireg")
+  fe <- ns$fit_nested_gamma(rep(-Inf, n), d$time, d$status, cbind(x = d$x), d$hosp, d$ward, rep(0, n), control = list(eta_fixed = 1e-6))
+  fs <- reg(survival::Surv(time, status) ~ x + (1 | hosp), d, family = cox(frailty = "gamma", ties = "breslow"))
+  expect_equal(unname(fe$coefficients), unname(fs$beta), tolerance = 1e-5)
+  expect_equal(fe$alpha, fs$cox$frailty$theta, tolerance = 1e-4)
+})

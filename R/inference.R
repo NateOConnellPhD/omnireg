@@ -495,7 +495,9 @@ norm_ddf <- function(fit, ddf) {
 
 # covariance of beta under the requested ddf / vcov type
 beta_vcov <- function(fit, ddf, vcov_type = "model", cluster = NULL) {
-  if (identical(fit$type, "gee")) { V <- fit$gee$V[[gee_vtype(vcov_type)]]; attr(V, "clusters") <- fit$gee$clusters; return(V) }
+  if (identical(fit$type, "gee")) { vt <- gee_vtype(vcov_type, fit$gee$vdefault); V <- fit$gee$V[[vt]]
+    if (is.null(V)) stop(sprintf("the '%s' covariance is not available for this GEE fit (available: %s)", vt, paste(names(fit$gee$V), collapse = ", ")))
+    attr(V, "clusters") <- fit$gee$clusters; return(V) }
   if (identical(fit$type, "rq")) { V <- rq_V(fit, vcov_type, cluster); attr(V, "clusters") <- NULL; return(V) }
   if (identical(fit$type, "lqmm")) { V <- lqmm_V(fit, vcov_type); attr(V, "clusters") <- NULL; return(V) }
   if (fit$type %in% c("categorical", "clm")) { if (vcov_type != "model") stop("categorical models: model-based covariance only"); return(fit$vcov) }
