@@ -1741,7 +1741,7 @@ family).
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-families-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_families.html">nbinom2</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span></span>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_families.html">nbinom2</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span>, theta <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/reg_families.html">nbinom1</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span></span>
 <span></span>
@@ -1780,7 +1780,8 @@ Usage
 Arguments
 <a class="anchor" aria-label="anchor" href="#reg-families-3"></a>
 </h5>
-<table role="presentation" class="table"><tr>
+<table role="presentation" class="table">
+<tr>
 <td>
 <code id="link">link</code>
 </td>
@@ -1789,7 +1790,19 @@ Arguments
 link function name
 </p>
 </td>
-</tr></table>
+</tr>
+<tr>
+<td>
+<code id="theta">theta</code>
+</td>
+<td>
+<p>
+<code><a href="../reference/reg_families.html">nbinom2()</a></code> only: a fixed dispersion k (a positive number);
+<code>NULL</code> (default) estimates it
+</p>
+</td>
+</tr>
+</table>
 <h5 id="reg-families-4">
 Details
 <a class="anchor" aria-label="anchor" href="#reg-families-4"></a>
@@ -1798,7 +1811,9 @@ Details
 <li>
 <p>
 <code><a href="../reference/reg_families.html">nbinom2()</a></code>: negative binomial, Var = mu + mu^2 / k
-(dispersion k).
+(dispersion k). <code>nbinom2(theta = k)</code> holds k at the given
+value instead of estimating it (penalized negative binomial fits need it
+fixed).
 </p>
 </li>
 <li>

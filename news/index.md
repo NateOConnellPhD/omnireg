@@ -20,8 +20,12 @@
   [`lm()`](https://rdrr.io/r/stats/lm.html). Before, a linear mixed
   model with zero weights gave a residual SD different from the fit
   without those rows.
-- `MASS::negative.binomial(theta)` now holds theta at the given value.
-  Before, the value was ignored and theta was estimated.
+- `nbinom2(theta = )`: a negative binomial with its dispersion held at a
+  given value, native to omnireg (variance, unit deviance, links and AIC
+  written here). Penalized negative binomial fits take it, and agree
+  with glmnet on the same family to 5e-8. A negative binomial family
+  object from another package is read the same way, so its theta is held
+  fixed. Before, such a theta was ignored and theta was estimated.
 - Random effects that the data cannot identify now stop the fit with a
   reason, where before they returned an arbitrary estimate: a grouping
   factor with one level per observation in a Gaussian model, or a term

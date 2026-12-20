@@ -562,7 +562,7 @@ with `ziformula` (zeros from the hurdle, positives from the family).
 ##### Usage
 
 ``` R
-nbinom2(link = "log")
+nbinom2(link = "log", theta = NULL)
 
 nbinom1(link = "log")
 
@@ -601,14 +601,17 @@ tweedie(link = "log")
 
 ##### Arguments
 
-|        |                    |
-|--------|--------------------|
+|  |  |
+|----|----|
 | `link` | link function name |
+| `theta` | [`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) only: a fixed dispersion k (a positive number); `NULL` (default) estimates it |
 
 ##### Details
 
 - [`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md):
   negative binomial, Var = mu + mu^2 / k (dispersion k).
+  `nbinom2(theta = k)` holds k at the given value instead of estimating
+  it (penalized negative binomial fits need it fixed).
 
 - [`nbinom1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md):
   negative binomial, Var = mu (1 + phi).

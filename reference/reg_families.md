@@ -16,7 +16,7 @@ family parameter estimated with it. A truncated family combined with
 ## Usage
 
 ``` r
-nbinom2(link = "log")
+nbinom2(link = "log", theta = NULL)
 
 nbinom1(link = "log")
 
@@ -59,9 +59,16 @@ tweedie(link = "log")
 
   link function name
 
+- theta:
+
+  `nbinom2()` only: a fixed dispersion k (a positive number); `NULL`
+  (default) estimates it
+
 ## Details
 
 - `nbinom2()`: negative binomial, Var = mu + mu^2 / k (dispersion k).
+  `nbinom2(theta = k)` holds k at the given value instead of estimating
+  it (penalized negative binomial fits need it fixed).
 
 - `nbinom1()`: negative binomial, Var = mu (1 + phi).
 
