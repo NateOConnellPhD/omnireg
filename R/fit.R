@@ -296,9 +296,10 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
                    factorization, start, cl, env, devFunOnly = FALSE, ziformula = ~0, dispformula = ~1, pmap = NULL, select = FALSE,
                    discrete = FALSE, pql = FALSE, frame = NULL, y_new = NULL) {
   omni_set_threads(omni_threads()); omni_set_la(la_mode())
-  # MASS::negative.binomial(theta): the engine's negative binomial with its dispersion held at the given theta
+  # nbinom2(theta = ): the engine's negative binomial with its dispersion held at the given theta
   th_fix <- nb_fixed_theta(family)
   if (!is.null(th_fix)) {
+    if (!identical(deparse(dispformula), "~1")) stop("nbinom2(theta = ) holds the dispersion fixed; leave out dispformula", call. = FALSE)
     family <- nbinom2()
     pmap <- utils::modifyList(if (is.null(pmap)) list() else pmap, list(disp = NA))
     start <- utils::modifyList(if (is.null(start)) list() else start, list(extra = log(th_fix)))
@@ -1360,7 +1361,8 @@ arg_is_default <- function(expr, def, data, env) {
   is.atomic(def) && is.atomic(v) && length(v) == length(def) && isTRUE(all.equal(as.vector(v), as.vector(def), check.attributes = FALSE))
 }
 
-# the fixed theta of a MASS::negative.binomial(theta) family object (NULL for anything else)
+# the fixed theta of nbinom2(theta = ) (NULL for anything else). A family object of another package's with the same
+# name pattern ("Negative Binomial(theta)") is read the same way, so its theta is not silently re-estimated
 # rows left out of the fit (missing values, zero weights), classed for naresid() / napredict(): "omit" leaves the
 # residuals, fitted values and predictions at the rows used; "exclude" pads them with NA to one value per data row
 na_info <- function(na.action, rows, n0, rn) {
@@ -1425,6 +1427,7 @@ re_identifiable <- function(re, X, gauss_free_sigma) {
 }
 
 nb_fixed_theta <- function(family) {
+  if (is.list(family) && identical(family$family, "nbinom2")) return(family$theta)
   if (!is.list(family) || is.null(family$family) || !grepl("^Negative Binomial\\(", family$family)) return(NULL)
   th <- tryCatch(get(".Theta", envir = environment(family$variance)), error = function(e) NULL)
   if (is.null(th)) th <- suppressWarnings(as.numeric(sub("^Negative Binomial\\((.*)\\)$", "\\1", family$family)))

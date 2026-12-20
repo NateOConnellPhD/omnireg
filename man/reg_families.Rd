@@ -22,7 +22,7 @@
 \alias{tweedie}
 \title{Count, continuous and bounded families beyond those in stats}
 \usage{
-nbinom2(link = "log")
+nbinom2(link = "log", theta = NULL)
 
 nbinom1(link = "log")
 
@@ -60,6 +60,8 @@ tweedie(link = "log")
 }
 \arguments{
 \item{link}{link function name}
+
+\item{theta}{\code{nbinom2()} only: a fixed dispersion k (a positive number); \code{NULL} (default) estimates it}
 }
 \description{
 Constructors for the families that \code{reg()} fits in addition to \code{gaussian()}, \code{binomial()},
@@ -70,7 +72,8 @@ so is \code{Gamma()} or \code{lognormal()} with \code{ziformula} (zeros from the
 }
 \details{
 \itemize{
-\item \code{nbinom2()}: negative binomial, Var = mu + mu^2 / k (dispersion k).
+\item \code{nbinom2()}: negative binomial, Var = mu + mu^2 / k (dispersion k). \code{nbinom2(theta = k)} holds k at the given
+value instead of estimating it (penalized negative binomial fits need it fixed).
 \item \code{nbinom1()}: negative binomial, Var = mu (1 + phi).
 \item \code{nbinom12()}: Var = mu (1 + phi + mu / psi); psi is the family parameter.
 \item \code{genpois()}: generalized Poisson (Consul), Var = mu phi; phi < 1 is underdispersion.

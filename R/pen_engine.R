@@ -21,7 +21,9 @@ pen_family_codes <- function(family) {
   lk <- links[family$link]
   if (is.na(lk)) stop("link '", family$link, "' is not available for penalized fits")
   theta <- 1
-  vname <- if (grepl("^Negative Binomial", fname)) {
+  vname <- if (identical(fname, "nbinom2") && !is.null(family$theta)) {
+    theta <- family$theta; "nb"
+  } else if (grepl("^Negative Binomial", fname)) {
     theta <- as.numeric(sub(".*\\((.*)\\).*", "\\1", fname)); "nb"
   } else switch(sub("^quasi", "", fname), gaussian = "const", binomial = "binom", poisson = "mu", Gamma = "mu2",
                 inverse.gaussian = "mu3", NA)

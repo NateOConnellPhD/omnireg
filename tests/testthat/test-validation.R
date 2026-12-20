@@ -12,14 +12,28 @@ test_that("zero weights equal dropped rows; frequency weights equal duplicated r
   expect_equal(a$beta, b$beta, tolerance = 1e-10); expect_equal(as.numeric(logLik(a)), as.numeric(logLik(b)), tolerance = 1e-10)
 })
 
-test_that("MASS::negative.binomial(theta) keeps theta fixed; theta -> Inf gives the Poisson fit", {
-  skip_if_not_installed("MASS")
+test_that("nbinom2(theta = ) holds theta fixed: equal to glm with the same family object; theta -> Inf gives Poisson", {
   set.seed(2); d <- data.frame(x = rnorm(200)); d$y <- rnbinom(200, mu = exp(1 + 0.5 * d$x), size = 2)
   for (th in c(0.5, 2, 10)) {
-    a <- reg(y ~ x, d, family = MASS::negative.binomial(th)); b <- glm(y ~ x, MASS::negative.binomial(th), d, control = glm.control(epsilon = 1e-12))
+    a <- reg(y ~ x, d, family = nbinom2(theta = th)); b <- glm(y ~ x, nbinom2(theta = th), d, control = glm.control(epsilon = 1e-12))
     expect_equal(unname(a$beta), unname(coef(b)), tolerance = 1e-7)
+    expect_equal(as.numeric(logLik(a)), sum(dnbinom(d$y, size = th, mu = fitted(b), log = TRUE)), tolerance = 1e-9)
+    expect_equal(deviance(b), sum(nbinom2(theta = th)$dev.resids(d$y, fitted(b), 1)), tolerance = 1e-12)
   }
-  expect_equal(reg(y ~ x, d, family = MASS::negative.binomial(1e8))$beta, reg(y ~ x, d, family = poisson())$beta, tolerance = 1e-6)
+  expect_equal(reg(y ~ x, d, family = nbinom2(theta = 1e8))$beta, reg(y ~ x, d, family = poisson())$beta, tolerance = 1e-6)
+  expect_error(nbinom2(theta = -1), "positive")
+  expect_error(reg(y ~ x, d, family = nbinom2(theta = 2), dispformula = ~ x), "dispformula")
+})
+
+test_that("penalized negative binomial fits take nbinom2(theta = ) and agree with glmnet on the same family", {
+  skip_if_not_installed("glmnet")
+  set.seed(14); n <- 300; p <- 8; x <- matrix(rnorm(n * p), n); y <- rnbinom(n, mu = exp(0.3 + drop(x[, 1:3] %*% c(0.5, -0.4, 0.3))), size = 2)
+  fam <- nbinom2(theta = 2)
+  g <- glmnet::glmnet(x, y, family = fam, control = list(thresh = 1e-16, maxit = 1e8, epsnr = 1e-14, mxitnr = 1000))   # glmnet's IRLS tightened
+  r <- omnireg:::pen_run(x, y, rep(1, n), rep(0, n), omnireg:::pen_settings(p, omnireg:::pen_family_codes(fam), thresh = 1e-16, maxit = 1e8), lambda = g$lambda)
+  B <- matrix(0, p, length(r$lambda)); if (length(r$beta_x)) B[cbind(r$beta_i + 1, rep(seq_along(r$lambda), diff(r$beta_p)))] <- r$beta_x
+  G <- as.matrix(rbind(g$a0, g$beta)); expect_lt(max(abs(rbind(r$a0, B) - G)) / max(abs(G)), 1e-6)
+  expect_error(reg(y ~ ., data.frame(y, x), family = nbinom2(), penalty = lasso()), "nbinom2\\(theta")
 })
 
 test_that("separated data warn; Firth matches the inverse-information convention", {

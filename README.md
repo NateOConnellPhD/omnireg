@@ -282,7 +282,7 @@ reg(y ~ x1 + x2 + x3 + (1 + x1 + x2 || id), d, family = poisson,          # fixe
   BIC on relaxed refits of paired fixed/random supports. The penalty is chosen by BIC, AIC or block-wise
   cross-validation. See `?reg_penalties`.
 - **Families:** gaussian, binomial (0/1, factor, two-column counts), Poisson and any GLM family object
-  (probit, cloglog, Gamma, inverse Gaussian, negative binomial with fixed theta, ...); multinomial
+  (probit, cloglog, Gamma, inverse Gaussian, negative binomial with fixed theta by `nbinom2(theta = )`, ...); multinomial
   (symmetric, ungrouped or grouped across classes); several gaussian responses (group penalty across
   responses); Cox (Breslow or Efron ties, strata, counting-process data).
 - **Engine:** coordinate descent on standardized predictors (Friedman, Hastie and Tibshirani 2010) with

@@ -290,7 +290,8 @@ pen_family <- function(family, y) {
   fname <- if (is.character(family)) family else family$family
   if (identical(fname, "cox") || inherits(y, "Surv")) return(list(kind = "cox", ties = if (is.list(family)) family$ties %||% "efron" else "efron"))
   if (identical(fname, "multinomial")) return(list(kind = "multinomial"))
-  if (fname %in% c("nbinom2")) stop("negative binomial penalized fits need a fixed size: use MASS::negative.binomial(theta)")
+  if (identical(fname, "nbinom2") && (!is.list(family) || is.null(family$theta)))
+    stop("negative binomial penalized fits need a fixed dispersion: nbinom2(theta = )")
   if (fname %in% c("gaussian", "mgaussian") && is.matrix(y) && ncol(y) > 1) return(list(kind = "mgaussian"))
   codes <- pen_family_codes(if (is.character(family)) family else family)
   list(kind = c("gaussian", "binomial", "poisson", "glm")[codes$code + 1L], codes = codes,

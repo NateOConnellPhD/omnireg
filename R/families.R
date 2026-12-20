@@ -18,7 +18,8 @@ new_family <- function(family, link) structure(list(family = family, link = link
 #' family parameter estimated with it. A truncated family combined with `ziformula` is a hurdle model;
 #' so is `Gamma()` or `lognormal()` with `ziformula` (zeros from the hurdle, positives from the family).
 #'
-#' * `nbinom2()`: negative binomial, Var = mu + mu^2 / k (dispersion k).
+#' * `nbinom2()`: negative binomial, Var = mu + mu^2 / k (dispersion k). `nbinom2(theta = k)` holds k at the given
+#'   value instead of estimating it (penalized negative binomial fits need it fixed).
 #' * `nbinom1()`: negative binomial, Var = mu (1 + phi).
 #' * `nbinom12()`: Var = mu (1 + phi + mu / psi); psi is the family parameter.
 #' * `genpois()`: generalized Poisson (Consul), Var = mu phi; phi < 1 is underdispersion.
@@ -40,11 +41,34 @@ new_family <- function(family, link) structure(list(family = family, link = link
 #' "identity" or "inverse"; `gaussian()` also "log" and "inverse"; `Gamma()` "log", "inverse" and
 #' "identity"; `poisson()` "log", "identity" and "sqrt"; `binomial()` "logit", "probit", "cloglog" and "log".
 #' @param link link function name
+#' @param theta `nbinom2()` only: a fixed dispersion k (a positive number); `NULL` (default) estimates it
 #' @name reg_families
 NULL
 #' @rdname reg_families
 #' @export
-nbinom2 <- function(link = "log") new_family("nbinom2", link)
+nbinom2 <- function(link = "log", theta = NULL) {
+  if (is.null(theta)) return(new_family("nbinom2", link))
+  if (!is.numeric(theta) || length(theta) != 1 || !is.finite(theta) || theta <= 0) stop("nbinom2(): theta must be one positive number")
+  nb2_fixed_family(theta, link)
+}
+
+# NB2 with its size held at theta, as a complete family object (link functions, variance, unit deviance, AIC) for the
+# code that works with a family's R functions (penalized fits). Var = mu + mu^2 / theta; the unit deviance is
+# 2 [y log(y / mu) - (y + theta) log((y + theta) / (mu + theta))] (the y log y term is 0 at y = 0).
+nb2_fixed_family <- function(theta, link = "log") {
+  lk <- stats::make.link(link)
+  dev <- function(y, mu, wt) 2 * wt * (ifelse(y > 0, y * log(y / mu), 0) - (y + theta) * log((y + theta) / (mu + theta)))
+  ll <- function(y, mu) lgamma(theta + y) - lgamma(theta) - lgamma(y + 1) + theta * log(theta / (theta + mu)) + ifelse(y > 0, y * log(mu / (theta + mu)), 0)
+  structure(list(family = "nbinom2", link = link, theta = theta, linkfun = lk$linkfun, linkinv = lk$linkinv,
+                 mu.eta = lk$mu.eta, valideta = lk$valideta, variance = function(mu) mu + mu^2 / theta,
+                 validmu = function(mu) all(is.finite(mu)) && all(mu > 0), dev.resids = dev,
+                 aic = function(y, n, mu, wt, dev) -2 * sum(wt * ll(y, mu)) + 2,
+                 initialize = expression({
+                   if (any(y < 0)) stop("negative values are not allowed for the negative binomial family")
+                   n <- rep(1, nobs); mustart <- y + (y == 0) / 6
+                 })),
+            class = c("reg_family", "family"))
+}
 #' @rdname reg_families
 #' @export
 nbinom1 <- function(link = "log") new_family("nbinom1", link)

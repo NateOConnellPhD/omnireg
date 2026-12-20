@@ -275,7 +275,8 @@ print.summary.regfit <- function(x, digits = 4, ...) {
     aux_smooth_tab("disp") }
   if (!is.null(fit$dispersion)) {
     z <- stats::qnorm(1 - (1 - x$level) / 2); d <- fit$dispersion
-    cat(sprintf("\n%s: %.4g  (%g%% CI %.4g to %.4g)\n", fit$family$disp_name, d[1], 100 * x$level, d[1] * exp(-z * d[2]), d[1] * exp(z * d[2])))
+    if (!is.finite(d[2]) || d[2] == 0) cat(sprintf("\n%s: %.4g  (fixed)\n", fit$family$disp_name, d[1]))
+    else cat(sprintf("\n%s: %.4g  (%g%% CI %.4g to %.4g)\n", fit$family$disp_name, d[1], 100 * x$level, d[1] * exp(-z * d[2]), d[1] * exp(z * d[2])))
   }
   if (!is.null(fp <- fit$family_params)) {          # intervals on the unconstrained scale, mapped back
     z <- stats::qnorm(1 - (1 - x$level) / 2); se <- sqrt(pmax(diag(fp$vcov_raw), 0)); tr <- fit$family$params$tr
