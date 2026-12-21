@@ -1904,6 +1904,44 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// rlmm_das_cpp
+Rcpp::List rlmm_das_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::VectorXd> y, Rcpp::IntegerVector rj, Rcpp::IntegerVector rc, Rcpp::NumericVector rz, int K, int q, Rcpp::IntegerVector compj, Eigen::VectorXd theta, double sigma, Eigen::VectorXd beta, Eigen::VectorXd bstar, double ke, double kb, double ks, Rcpp::NumericVector kbs, double lam_e, double lam_b, double Epe2, double Epb2, double kap_e, Rcpp::NumericVector kap_b, int maxit, double tol, int ne, int nr, Rcpp::IntegerVector grp_, int nthreads);
+RcppExport SEXP _omnireg_rlmm_das_cpp(SEXP XSEXP, SEXP ySEXP, SEXP rjSEXP, SEXP rcSEXP, SEXP rzSEXP, SEXP KSEXP, SEXP qSEXP, SEXP compjSEXP, SEXP thetaSEXP, SEXP sigmaSEXP, SEXP betaSEXP, SEXP bstarSEXP, SEXP keSEXP, SEXP kbSEXP, SEXP ksSEXP, SEXP kbsSEXP, SEXP lam_eSEXP, SEXP lam_bSEXP, SEXP Epe2SEXP, SEXP Epb2SEXP, SEXP kap_eSEXP, SEXP kap_bSEXP, SEXP maxitSEXP, SEXP tolSEXP, SEXP neSEXP, SEXP nrSEXP, SEXP grp_SEXP, SEXP nthreadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type rj(rjSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type rc(rcSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type rz(rzSEXP);
+    Rcpp::traits::input_parameter< int >::type K(KSEXP);
+    Rcpp::traits::input_parameter< int >::type q(qSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type compj(compjSEXP);
+    Rcpp::traits::input_parameter< Eigen::VectorXd >::type theta(thetaSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< Eigen::VectorXd >::type beta(betaSEXP);
+    Rcpp::traits::input_parameter< Eigen::VectorXd >::type bstar(bstarSEXP);
+    Rcpp::traits::input_parameter< double >::type ke(keSEXP);
+    Rcpp::traits::input_parameter< double >::type kb(kbSEXP);
+    Rcpp::traits::input_parameter< double >::type ks(ksSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type kbs(kbsSEXP);
+    Rcpp::traits::input_parameter< double >::type lam_e(lam_eSEXP);
+    Rcpp::traits::input_parameter< double >::type lam_b(lam_bSEXP);
+    Rcpp::traits::input_parameter< double >::type Epe2(Epe2SEXP);
+    Rcpp::traits::input_parameter< double >::type Epb2(Epb2SEXP);
+    Rcpp::traits::input_parameter< double >::type kap_e(kap_eSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type kap_b(kap_bSEXP);
+    Rcpp::traits::input_parameter< int >::type maxit(maxitSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< int >::type ne(neSEXP);
+    Rcpp::traits::input_parameter< int >::type nr(nrSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type grp_(grp_SEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(rlmm_das_cpp(X, y, rj, rc, rz, K, q, compj, theta, sigma, beta, bstar, ke, kb, ks, kbs, lam_e, lam_b, Epe2, Epb2, kap_e, kap_b, maxit, tol, ne, nr, grp_, nthreads));
+    return rcpp_result_gen;
+END_RCPP
+}
 // rob_fast_s
 List rob_fast_s(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::VectorXd> y, double c, double b, int nres, int kfast, int bestr, int kmax, double tol, int maxit_scale, int nsub);
 RcppExport SEXP _omnireg_rob_fast_s(SEXP XSEXP, SEXP ySEXP, SEXP cSEXP, SEXP bSEXP, SEXP nresSEXP, SEXP kfastSEXP, SEXP bestrSEXP, SEXP kmaxSEXP, SEXP tolSEXP, SEXP maxit_scaleSEXP, SEXP nsubSEXP) {
@@ -2582,6 +2620,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_psurv_std_cpp", (DL_FUNC) &_omnireg_psurv_std_cpp, 7},
     {"_omnireg_rs_block_whiten", (DL_FUNC) &_omnireg_rs_block_whiten, 12},
     {"_omnireg_visit_gls", (DL_FUNC) &_omnireg_visit_gls, 8},
+    {"_omnireg_rlmm_das_cpp", (DL_FUNC) &_omnireg_rlmm_das_cpp, 28},
     {"_omnireg_rob_fast_s", (DL_FUNC) &_omnireg_rob_fast_s, 11},
     {"_omnireg_rob_mstep_bs", (DL_FUNC) &_omnireg_rob_mstep_bs, 7},
     {"_omnireg_rob_m_irls", (DL_FUNC) &_omnireg_rob_m_irls, 7},

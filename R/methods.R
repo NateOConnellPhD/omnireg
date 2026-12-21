@@ -150,6 +150,7 @@ print.regfit <- function(x, digits = 4, ...) {
   if (identical(x$type, "categorical")) return(invisible(print_categorical(x, NULL, digits)))
   if (identical(x$type, "clm")) return(invisible(print_clm(x, FALSE, digits)))
   if (identical(x$type, "lqmm")) return(invisible(print_lqmm(x, NULL, digits)))
+  if (identical(x$type, "rlmm")) return(invisible(print_rlmm(x, NULL, digits)))
   if (identical(x$type, "rq")) { cat(sprintf("Quantile regression, tau = %g [omnireg]\nFormula: %s\n\nCoefficients:\n", x$rq$tau, paste(deparse(x$formula, width.cutoff = 500L), collapse = " ")))
     print(round(x$beta, digits)); return(invisible(x)) }
   if (identical(x$type, "gee")) {

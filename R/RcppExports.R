@@ -485,6 +485,10 @@ visit_gls <- function(Sigma, X, y, vis, ord, cstart, reml, grad = TRUE) {
     .Call(`_omnireg_visit_gls`, Sigma, X, y, vis, ord, cstart, reml, grad)
 }
 
+rlmm_das_cpp <- function(X, y, rj, rc, rz, K, q, compj, theta, sigma, beta, bstar, ke, kb, ks, kbs, lam_e, lam_b, Epe2, Epb2, kap_e, kap_b, maxit, tol, ne, nr, grp_, nthreads) {
+    .Call(`_omnireg_rlmm_das_cpp`, X, y, rj, rc, rz, K, q, compj, theta, sigma, beta, bstar, ke, kb, ks, kbs, lam_e, lam_b, Epe2, Epb2, kap_e, kap_b, maxit, tol, ne, nr, grp_, nthreads)
+}
+
 rob_fast_s <- function(X, y, c, b, nres, kfast, bestr, kmax, tol, maxit_scale, nsub) {
     .Call(`_omnireg_rob_fast_s`, X, y, c, b, nres, kfast, bestr, kmax, tol, maxit_scale, nsub)
 }

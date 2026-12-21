@@ -139,7 +139,7 @@ summary.regfit <- function(object, ddf = NULL, vcov = NULL, cluster = NULL, leve
   fx <- coef_table(object, ddf, vcov, cluster, level)
   if (identical(object$type, "gee")) return(structure(list(fit = object, fixed = fx, random = NULL, level = level, fitstats = object$gee$qic), class = "summary.regfit"))
   if (identical(object$type, "clm")) return(structure(list(fit = object, fixed = fx, level = level), class = "summary.regfit"))
-  if (object$type %in% c("rq", "lqmm")) return(structure(list(fit = object, fixed = fx, level = level), class = "summary.regfit"))
+  if (object$type %in% c("rq", "lqmm", "rlmm")) return(structure(list(fit = object, fixed = fx, level = level), class = "summary.regfit"))
   if (identical(object$type, "categorical")) return(structure(list(fit = object, fixed = fx, level = level,
                                                             random = if (length(object$varcor)) tryCatch(re_table(object, level), error = function(e) NULL) else NULL),
                                                        class = "summary.regfit"))
@@ -164,6 +164,7 @@ print.summary.regfit <- function(x, digits = 4, ...) {
   if (identical(fit$type, "categorical")) return(invisible(print_categorical(fit, x, digits, x$level)))
   if (identical(fit$type, "clm")) return(invisible(print_clm(fit, TRUE, digits, x$level)))
   if (identical(fit$type, "lqmm")) return(invisible(print_lqmm(fit, x, digits)))
+  if (identical(fit$type, "rlmm")) return(invisible(print_rlmm(fit, x, digits)))
   if (identical(fit$type, "rq")) {
     cat(sprintf("Quantile regression, tau = %g [omnireg]\n", fit$rq$tau))
     cat("Formula: ", paste(deparse(fit$formula, width.cutoff = 500L), collapse = " "), "\n", sep = "")

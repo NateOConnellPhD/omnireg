@@ -664,7 +664,7 @@ vcov_cr3 <- function(fit, cluster = NULL) {
 # ---- one function for df of single-df contrasts --------------------------------------------------
 contrast_df <- function(fit, L, ddf, vtype = "model", G = NULL) {
   L <- rbind(L)
-  if (fit$type %in% c("cox", "categorical", "clm", "rq", "lqmm")) return(rep(Inf, nrow(L)))
+  if (fit$type %in% c("cox", "categorical", "clm", "rq", "lqmm", "rlmm")) return(rep(Inf, nrow(L)))
   if (identical(fit$type, "gee")) return(rep(if (ddf == "cluster") fit$gee$clusters - length(fit$beta) else Inf, nrow(L)))
   if (identical(vtype, "design")) return(rep(fit$svy$df, nrow(L)))
   if (vtype == "CR2") return(cr2_df(fit$cache$cr2_last, L))
@@ -683,7 +683,7 @@ contrast_df <- function(fit, L, ddf, vtype = "model", G = NULL) {
 }
 
 norm_ddf <- function(fit, ddf) {
-  if (fit$type %in% c("bayes", "cox", "categorical", "clm", "rq", "lqmm")) return("asymptotic")
+  if (fit$type %in% c("bayes", "cox", "categorical", "clm", "rq", "lqmm", "rlmm")) return("asymptotic")
   if (identical(fit$type, "gee")) {
     if (is.null(ddf)) return("asymptotic")
     d <- tolower(ddf); if (d %in% c("cluster", "clusters", "between")) return("cluster")
@@ -710,6 +710,7 @@ beta_vcov <- function(fit, ddf, vcov_type = "model", cluster = NULL) {
   if (identical(fit$type, "rq")) { V <- rq_V(fit, vcov_type, cluster); attr(V, "clusters") <- NULL; return(V) }
   if (identical(fit$type, "lqmm")) { V <- lqmm_V(fit, vcov_type); attr(V, "clusters") <- NULL; return(V) }
   if (fit$type %in% c("categorical", "clm")) { if (vcov_type != "model") stop("categorical models: model-based covariance only"); return(fit$vcov) }
+  if (identical(fit$type, "rlmm")) { if (vcov_type != "model") stop("robust mixed models: the sandwich of the estimating equations only (vcov = 'model')"); return(fit$vcov) }
   if (identical(fit$type, "cox")) {
     if (!vcov_type %in% c("model", "robust")) stop("Cox models: vcov is 'model' or 'robust' (cluster() in the formula gives the clusters)")
     V <- fit$cox$V[[vcov_type]]

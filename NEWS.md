@@ -38,6 +38,21 @@
   1e-10 for Gaussian markers, and the score is zero at the estimates. The C++ evaluation now works on all nodes at
   once and factorizes the hazard's exponentials over the tensor grid: a two-marker model with four random effects
   on 300 subjects fits in 6 s (46 s with the earlier loop).
+* Robust linear mixed models: `reg(y ~ x + (1 | g), data, family = robust())` fits Koller's (2016) DAS-tau
+  estimating equations. A smoothed Huber psi (k = 1.345) is applied to the residuals and to the spherical random
+  effects in the Henderson equations. The residual SD and each variance component come from design-adaptive scale
+  equations with Proposal II weights (`scale_tuning = 2.28` gives them 95% efficiency). Terms may be scalar, `diag()`
+  or `homdiag()`, on crossed or nested factors; correlated random effects stop with an error. The fixed effects get
+  the sandwich covariance of the linearized equations, with Wald z tests; there is no likelihood. The paper leaves
+  the linear approximation behind its scale equations (the tau_i) to Koller (2013); here it is derived from the
+  paper's eq. 5 and integrated by Gauss-Legendre rules split at the kinks of psi.
+  - With psi the identity, the equations reproduce REML to 1e-8 (lme4 converged tightly).
+  - On the paper's contaminated Penicillin data, the robustness weights match the printed ones to 0.002 and the
+    intercept to 1e-4. The variance components are 0.3-0.5% below robustlmm's, which only Koller's 2013 formulas
+    would settle.
+  - The outer iteration is accelerated by SQUAREM. tau is interpolated on a Chebyshev grid in (h, sqrt(v)) checked
+    to 1e-10. One grouping factor uses a Schur complement on the fixed effects; other designs a sparse Cholesky. A
+    20,000-observation fit with 4,000 random effects takes 2.3 s.
 * Profile-likelihood intervals for a random-intercept SD: over 400 simulated data sets (30 groups of 5), the
   endpoints of `reg_profile()` equal lme4's `confint(method = "profile")` to 2.4e-6, and both cover the true value
   93.8% of the time. The under-coverage with 30 groups belongs to the likelihood-ratio interval, not to omnireg.
