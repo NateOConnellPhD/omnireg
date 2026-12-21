@@ -28,7 +28,12 @@ clustered by subject, computed by the same one-sweep engine as \code{\link[=aale
 }
 \examples{
 set.seed(1)
-d <- do.call(rbind, lapply(1:60, function(i) { g <- i \%\% 2; tt <- cumsum(rexp(6, 0.5 + 0.5 * g)); tt <- tt[tt < 5]
-  s <- c(0, tt); data.frame(id = i, g = g, start = s, stop = c(tt, 5), event = c(rep(1, length(tt)), 0)) }))
+one <- function(i) {
+  g <- i \%\% 2
+  tt <- cumsum(rexp(6, 0.5 + 0.5 * g)); tt <- tt[tt < 5]
+  data.frame(id = i, g = g, start = c(0, tt), stop = c(tt, 5),
+             event = c(rep(1, length(tt)), 0))
+}
+d <- do.call(rbind, lapply(1:60, one))
 reg_mcf(Surv(start, stop, event) ~ g, d, id = "id")
 }

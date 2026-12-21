@@ -14,11 +14,20 @@
 #' @param nest relabel PSU ids within strata
 #' @param lonely_psu "fail", "adjust", "average", "remove" or "certainty"
 #' @param subset optional logical expression (evaluated in the data): a domain; the variance keeps every PSU
+#' @param scale models with random effects: how the unit weights are scaled within each cluster before they enter the
+#'   cluster's likelihood: "size" (to sum to the cluster's sample size, the default), "effective" (to its effective
+#'   sample size, (sum w)^2 / sum w^2) or "none"
+#' @details With random effects in the formula (two-level designs: every term on one grouping factor), `weights` takes
+#'   two variables, `~ cluster_weight + unit_weight`: the clusters' sampling weights and the units' weights given their
+#'   cluster. The model is fitted by multilevel pseudo-likelihood (Pfeffermann et al. 1998; Rabe-Hesketh and Skrondal
+#'   2006) for gaussian, binomial and Poisson families (closed form for gaussian, Laplace or `nAGQ` adaptive quadrature
+#'   otherwise), with design-based standard errors; the PSUs default to the clusters.
 #' @export
 svy_design <- function(ids = ~1, strata = NULL, weights = NULL, fpc = NULL, nest = FALSE,
-                       lonely_psu = c("fail", "adjust", "average", "remove", "certainty"), subset = NULL) {
+                       lonely_psu = c("fail", "adjust", "average", "remove", "certainty"), subset = NULL,
+                       scale = c("size", "effective", "none")) {
   structure(list(ids = ids, strata = strata, weights = weights, fpc = fpc, nest = nest, lonely = match.arg(lonely_psu),
-                 subset = substitute(subset)), class = "svy_spec")
+                 subset = substitute(subset), scale = match.arg(scale)), class = "svy_spec")
 }
 
 # design pieces for the rows of data: cluster and strata matrices (one column per stage), nPSU and population sizes

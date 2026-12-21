@@ -62,7 +62,7 @@ refit_y <- function(fit, ynew, ctrl = list(factr = 1e5, pgtol = 0, maxit = 1000L
   reml_lap <- isTRUE(fit$laplace_reml)
   obj <- list(fam = fam, map = fit$map, p = ncol(eng$X), nx = eng$nx, nore = fit$nore, wconst = fit$wconst, rs = rs, eng = eng,
               ptr = ptr, penalty = fit$penalty, nAGQ = fit$nAGQ, skip_hessian = TRUE, reml_lap = reml_lap, pmap = fit$pmap,
-              agq_d = if (is.null(fit$agq)) 1L else fit$agq$d, agq_gen = isTRUE(fit$agq$gen))
+              agq_d = if (is.null(fit$agq)) 1L else fit$agq$d, agq_gen = isTRUE(fit$agq$gen), agq_nested = fit$agq$nested)
   st <- if (start || !is.null(fit$pmap)) list(psi = if (fit$nore) NULL else unlist(fit$psi, use.names = FALSE)) else NULL
   if (!is.null(fit$pmap) && !fit$nore) st$psi <- fit$opt_par[seq_len(fit$map$npsi)]
   full_beta <- function(b) { if (is.null(fit$Ab)) return(stats::setNames(b, names(fit$beta)))

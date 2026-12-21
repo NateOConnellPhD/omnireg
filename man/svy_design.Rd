@@ -11,7 +11,8 @@ svy_design(
   fpc = NULL,
   nest = FALSE,
   lonely_psu = c("fail", "adjust", "average", "remove", "certainty"),
-  subset = NULL
+  subset = NULL,
+  scale = c("size", "effective", "none")
 )
 }
 \arguments{
@@ -22,10 +23,21 @@ svy_design(
 \item{lonely_psu}{"fail", "adjust", "average", "remove" or "certainty"}
 
 \item{subset}{optional logical expression (evaluated in the data): a domain; the variance keeps every PSU}
+
+\item{scale}{models with random effects: how the unit weights are scaled within each cluster before they enter the
+cluster's likelihood: "size" (to sum to the cluster's sample size, the default), "effective" (to its effective
+sample size, (sum w)^2 / sum w^2) or "none"}
 }
 \description{
 Passed to \code{reg(..., design = svy_design(...))}. Sampling units by stage (\code{ids = ~ psu} or \code{~ psu + ssu}, \code{~ 1}
 for none), strata (\code{~ stratum}, one per stage at most), sampling weights, and finite population corrections
 (population sizes or sampling fractions, one per stage). \code{nest = TRUE} relabels PSUs within strata.
 \code{lonely_psu} sets what a stratum with one PSU contributes (as options(survey.lonely.psu)).
+}
+\details{
+With random effects in the formula (two-level designs: every term on one grouping factor), \code{weights} takes
+two variables, \code{~ cluster_weight + unit_weight}: the clusters' sampling weights and the units' weights given their
+cluster. The model is fitted by multilevel pseudo-likelihood (Pfeffermann et al. 1998; Rabe-Hesketh and Skrondal
+2006) for gaussian, binomial and Poisson families (closed form for gaussian, Laplace or \code{nAGQ} adaptive quadrature
+otherwise), with design-based standard errors; the PSUs default to the clusters.
 }

@@ -26,6 +26,7 @@
 #endif
 #include <R_ext/Applic.h>
 #include <algorithm>
+#include <functional>
 #include <thread>
 #include <atomic>
 #include <chrono>
@@ -2451,6 +2452,101 @@ public:
     if (multi) { linPreds(u, eta, zeta, ldisp); }
     return dev - 2.0 * llConst;
   }
+  // ---- adaptive Gauss-Hermite quadrature over nested grouping factors (levels 0 = outermost .. D-1), after Pinheiro
+  // and Chao (2006): the integrand factorizes over the outermost groups; within one, the joint Laplace quadratic at the
+  // conditional modes is eliminated from the innermost level up (block Gaussian elimination over the tree), which gives
+  // each group's conditional precision C_g given its ancestors and the shift of its centre when they move,
+  // u_g | ancestors ~ u^_g - C_g^{-1} B_g (u_anc - u^_anc). The quadrature then runs from the outermost level down, each
+  // group's nodes placed at its conditional centre and scaled by C_g^{-1/2}; the integrand is evaluated exactly. One
+  // node per level gives the Laplace approximation; the cost is linear in the number of groups (product of the
+  // levels' node counts per innermost group).
+  double agqDevianceNested(const double* psi, const std::vector<std::vector<int>>& lvTerms, const std::vector<Mat>& Znl,
+                           const std::vector<Vec>& wkl) {
+    double dl = glmmDeviance(psi);
+    if (!ok || !std::isfinite(dl)) return INF;
+    if (multi) Rcpp::stop("nested AGQ: random effects in the conditional model only");
+    muw(eta);
+    const int D = (int)lvTerms.size();
+    std::vector<int> dlev(D, 0), Danc(D + 1, 0), G(D);
+    std::vector<Mat> Zl(D);                                   // n x d_l: rows z_i^(l)
+    std::vector<std::vector<Vec>> uh(D);                      // modes per group
+    for (int l = 0; l < D; ++l) {
+      for (int t : lvTerms[l]) dlev[l] += k[t];
+      Zl[l] = Mat::Zero(n, dlev[l]); int c0 = 0;
+      for (int t : lvTerms[l]) { Zl[l].middleCols(c0, k[t]) = Xt[t] * T[t]; c0 += k[t]; }
+      G[l] = L[lvTerms[l][0]];
+      uh[l].assign(G[l], Vec(dlev[l]));
+      for (int g = 0; g < G[l]; ++g) { int c = 0; for (int t : lvTerms[l]) { for (int a = 0; a < k[t]; ++a) uh[l][g][c + a] = u[off[t] + g * k[t] + a]; c += k[t]; } }
+      Danc[l + 1] = Danc[l] + dlev[l];
+    }
+    // group of each observation at each level; parents; children; observations of innermost groups
+    std::vector<const int*> cd(D); for (int l = 0; l < D; ++l) cd[l] = codes[lvTerms[l][0]].data();
+    std::vector<std::vector<int>> parent(D), kids(D), obsOf(G[D - 1]);
+    std::vector<std::vector<std::vector<int>>> children(D);
+    for (int l = 0; l < D; ++l) { parent[l].assign(G[l], -1); children[l].assign(G[l], std::vector<int>()); }
+    for (int i = 0; i < n; ++i) {
+      for (int l = 1; l < D; ++l) { int g = cd[l][i], pg = cd[l - 1][i];
+        if (parent[l][g] < 0) { parent[l][g] = pg; children[l - 1][pg].push_back(g); }
+        else if (parent[l][g] != pg) Rcpp::stop("nested AGQ: a level is not nested in the level above"); }
+      obsOf[cd[D - 1][i]].push_back(i);
+    }
+    // raw blocks: H_gg (d_l x d_l) and couplings to the ancestors (d_l x Danc_l), summed over the group's subtree
+    std::vector<std::vector<Mat>> C(D), B(D);
+    for (int l = 0; l < D; ++l) { C[l].assign(G[l], Mat::Identity(dlev[l], dlev[l])); B[l].assign(G[l], Mat::Zero(dlev[l], Danc[l])); }
+    for (int i = 0; i < n; ++i) { const double wi = w[i]; if (wi == 0) continue;
+      for (int l = 0; l < D; ++l) { const int g = cd[l][i]; Vec zl = Zl[l].row(i).transpose();
+        C[l][g].noalias() += wi * zl * zl.transpose();
+        for (int a = 0; a < l; ++a) B[l][g].middleCols(Danc[a], dlev[a]).noalias() += wi * zl * Zl[a].row(i); } }
+    // elimination from the innermost level up: C_p -= B_cp' C_c^{-1} B_cp, B_p(anc) -= B_cp' C_c^{-1} B_c(anc)
+    std::vector<std::vector<Mat>> S(D), Gs(D); std::vector<std::vector<double>> ldS(D);
+    for (int l = D - 1; l >= 0; --l) {
+      S[l].resize(G[l]); Gs[l].resize(G[l]); ldS[l].assign(G[l], 0.0);
+      for (int g = 0; g < G[l]; ++g) {
+        Mat Cg = (C[l][g] + C[l][g].transpose()) / 2;
+        Eigen::LLT<Mat> ch(Cg); if (ch.info() != Eigen::Success) return INF;
+        Mat Ru = ch.matrixU(); S[l][g] = Ru.triangularView<Eigen::Upper>().solve(Mat::Identity(dlev[l], dlev[l]));
+        double sld = 0; for (int a = 0; a < dlev[l]; ++a) sld -= std::log(Ru(a, a)); ldS[l][g] = sld;
+        if (l > 0) {
+          Gs[l][g] = ch.solve(B[l][g]);                                  // C^{-1} B (d_l x Danc_l)
+          const int p = parent[l][g]; Mat Bp = B[l][g].middleCols(Danc[l - 1], dlev[l - 1]);   // coupling to the parent
+          C[l - 1][p].noalias() -= Bp.transpose() * Gs[l][g].middleCols(Danc[l - 1], dlev[l - 1]);
+          if (l > 1) B[l - 1][p].noalias() -= Bp.transpose() * Gs[l][g].leftCols(Danc[l - 1]);
+        }
+      }
+    }
+    // quadrature from the outermost level down; each outermost group is independent
+    std::vector<int> Kl(D); for (int l = 0; l < D; ++l) Kl[l] = Znl[l].cols();
+    std::function<double(int, int, const Vec&)> integ = [&](int l, int g, const Vec& dAnc) -> double {
+      Vec m = uh[l][g]; if (l > 0) m.noalias() -= Gs[l][g] * dAnc;
+      std::vector<double> v(Kl[l]); double mx = -INF;
+      for (int q = 0; q < Kl[l]; ++q) {
+        Vec uu = m + S[l][g] * Znl[l].col(q); Vec dg = uu - uh[l][g];
+        double val = std::log(wkl[l][q]) + 0.5 * Znl[l].col(q).squaredNorm() + ldS[l][g] - 0.5 * uu.squaredNorm();
+        if (l == D - 1) {
+          for (int i : obsOf[g]) { double e = eta[i] + Zl[l].row(i).dot(dg);
+            for (int a = 0; a < l; ++a) e += Zl[a].row(i).dot(dAnc.segment(Danc[a], dlev[a]));
+            double ll, g1, g2, g3; obs<0>(i, e, ll, g1, g2, g3); val += ll; }
+        } else {
+          Vec dn(Danc[l + 1]); if (l > 0) dn.head(Danc[l]) = dAnc; dn.tail(dlev[l]) = dg;
+          for (int c : children[l][g]) val += integ(l + 1, c, dn);
+        }
+        v[q] = val; mx = std::max(mx, val);
+      }
+      if (!std::isfinite(mx)) return -INF;
+      double s = 0; for (int q = 0; q < Kl[l]; ++q) s += std::exp(v[q] - mx);
+      return mx + std::log(s);
+    };
+    std::vector<double> part(G[0], 0.0); const Vec none(0);
+    long work = (long)n; for (int l = 0; l < D; ++l) work *= Kl[l];
+    const int nth = (work >= 200000 && G[0] > 1) ? g_omni_threads : 1; (void)nth;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(dynamic)
+#endif
+    for (int g = 0; g < G[0]; ++g) part[g] = integ(0, g, none);     // summed below in group order (thread count does not matter)
+    double tot = 0; for (int g = 0; g < G[0]; ++g) tot += part[g];
+    if (!std::isfinite(tot)) return INF;
+    return -2.0 * tot - 2.0 * llConst;
+  }
   // ---- dispatch
   // Parameters where the likelihood is undefined (a mean outside its range under an identity or inverse
   // link, an underdispersed generalized Poisson that gives a count zero probability, ...) return a value
@@ -2779,6 +2875,16 @@ double engine_agq_dev_c(SEXP ptr, Rcpp::NumericVector par, const Eigen::Map<Eige
   if (m->family == 0 || m->nT != 1 || m->k[0] != 1) Rcpp::stop("AGQ needs a GLMM with one scalar random-effects term");
   m->haveState = false;
   return m->agqDeviance(par.begin(), Vec(z), Vec(w));
+}
+// [[Rcpp::export]]
+double engine_agq_dev_nested(SEXP ptr, Rcpp::NumericVector par, Rcpp::List lvTerms, Rcpp::List Zn, Rcpp::List wk) {
+  Rcpp::XPtr<MM> m(ptr);
+  if (m->family == 0) Rcpp::stop("AGQ is for non-gaussian models");
+  const int D = lvTerms.size(); std::vector<std::vector<int>> lt(D); std::vector<Mat> Z(D); std::vector<Vec> W(D);
+  for (int l = 0; l < D; ++l) { Rcpp::IntegerVector v = lvTerms[l]; lt[l].assign(v.begin(), v.end());
+    Z[l] = Rcpp::as<Mat>(Zn[l]); W[l] = Rcpp::as<Vec>(wk[l]); }
+  m->haveState = false;
+  return m->agqDevianceNested(par.begin(), lt, Z, W);
 }
 // [[Rcpp::export]]
 Eigen::VectorXd engine_weights(SEXP ptr) { Rcpp::XPtr<MM> m(ptr); return m->w; }   // PIRLS weights at the last mode

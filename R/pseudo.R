@@ -302,8 +302,13 @@ plot.reg_aalen <- function(x, level = 0.95, ...) {
 #' @return an object of class `"reg_mcf"` with the curves (`curves`) and differences (`differences`)
 #' @examples
 #' set.seed(1)
-#' d <- do.call(rbind, lapply(1:60, function(i) { g <- i %% 2; tt <- cumsum(rexp(6, 0.5 + 0.5 * g)); tt <- tt[tt < 5]
-#'   s <- c(0, tt); data.frame(id = i, g = g, start = s, stop = c(tt, 5), event = c(rep(1, length(tt)), 0)) }))
+#' one <- function(i) {
+#'   g <- i %% 2
+#'   tt <- cumsum(rexp(6, 0.5 + 0.5 * g)); tt <- tt[tt < 5]
+#'   data.frame(id = i, g = g, start = c(0, tt), stop = c(tt, 5),
+#'              event = c(rep(1, length(tt)), 0))
+#' }
+#' d <- do.call(rbind, lapply(1:60, one))
 #' reg_mcf(Surv(start, stop, event) ~ g, d, id = "id")
 #' @export
 reg_mcf <- function(formula, data, id, level = 0.95) {

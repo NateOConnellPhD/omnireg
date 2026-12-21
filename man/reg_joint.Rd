@@ -2,7 +2,7 @@
 % Please edit documentation in R/joint.R
 \name{reg_joint}
 \alias{reg_joint}
-\title{Joint model of a longitudinal marker and a time to event}
+\title{Joint model of longitudinal markers and a time to event}
 \usage{
 reg_joint(
   long,
@@ -10,7 +10,7 @@ reg_joint(
   data_surv,
   id,
   time,
-  association = c("value", "slope", "both"),
+  association = "value",
   baseline = c("pwexp", "weibull"),
   knots = 6,
   nK = NULL,
@@ -19,33 +19,37 @@ reg_joint(
 )
 }
 \arguments{
-\item{long}{fitted longitudinal model: Gaussian LMM from \code{reg()} with one random-effects term (subject)}
+\item{long}{fitted longitudinal model, or a list of them (one per marker; names label the markers). Each has one
+random-effects term grouped by \code{id}, no weights, offsets or residual structures}
 
 \item{surv}{survival formula \verb{Surv(time, status) ~ baseline covariates}}
 
 \item{data_surv}{one row per subject, with the subject identifier}
 
-\item{id}{name of the subject identifier (the grouping variable of the mixed model)}
+\item{id}{name of the subject identifier (the grouping variable of the mixed models)}
 
-\item{time}{name of the time variable in the longitudinal model}
+\item{time}{name of the time variable in the longitudinal models}
 
-\item{association}{"value", "slope" or "both"}
+\item{association}{"value", "slope" or "both"; one for all markers or one per marker}
 
 \item{baseline}{"pwexp" (piecewise constant) or "weibull"}
 
 \item{knots}{number of internal knots of the piecewise-constant baseline}
 
-\item{nK}{Gauss-Hermite nodes per random-effect dimension (default 15, 9, 7 for 1, 2, 3+ dimensions)}
+\item{nK}{Gauss-Hermite nodes per random-effect dimension (default 15, 9, 7, 5, 4, 3 for 1, 2, 3, 4, 5, 6+
+dimensions in all)}
 
 \item{nGL}{Gauss-Legendre points per baseline interval}
 
 \item{level}{confidence level}
 }
 \description{
-Shared-random-effects joint model: the longitudinal model is a fitted Gaussian linear mixed model (\code{reg()}, one
-random-effects term grouped by subject), and the hazard is h_i(t) = h0(t) exp(W_i gamma + alpha m_i(t)), where
-m_i(t) is the subject's true marker value at t (fixed plus random part of the mixed model; with
-\code{association = "slope"} its time derivative, with "both" the two). The baseline hazard is piecewise constant (knots
+Shared-random-effects joint model. Each marker is a fitted mixed model from \code{reg()} with one random-effects term
+grouped by subject: a Gaussian LMM, a binomial GLMM (logit link) or a Poisson GLMM (log link). The random effects
+of all markers are jointly normal with an unstructured covariance, and the hazard is
+h_i(t) = h0(t) exp(W_i gamma + sum_k alpha_k m_ik(t)), where m_ik(t) is marker k's linear predictor at t (fixed
+plus random part: the true value of a Gaussian marker, the logit or log mean of a binomial or Poisson one); with
+\code{association = "slope"} its time derivative, with "both" the two. The baseline hazard is piecewise constant (knots
 at quantiles of the event times, as JM) or Weibull. The marginal likelihood integrates the random effects with a
 Gauss-Hermite rule centred and scaled at each subject's posterior (re-centred at the joint fit until the likelihood
 settles) and the cumulative hazard with Gauss-Legendre points on each baseline interval; gradients are analytic.

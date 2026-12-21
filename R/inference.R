@@ -5,8 +5,9 @@
 
 # ---- variance-parameter machinery for linear mixed models ------------------------------------
 # vp = (psi, residual-structure parameters, sigma). D(vp) is the (RE)ML deviance with sigma explicit.
-lmm_vp <- function(fit) {
+lmm_vp <- function(fit, blocks = TRUE) {
   if (!is.null(fit$cache$vp)) return(fit$cache$vp)
+  if (blocks && !is.null(out <- lmm_vp_blocks(fit))) { fit$cache$vp <- out; return(out) }
   ptr <- engine_ptr(fit)
   map <- fit$map; np <- if (fit$nore) 0 else map$npsi; rs <- fit$rs
   nr <- if (is.null(rs)) 0 else length(fit$rs_par)
@@ -94,6 +95,39 @@ lmm_vp <- function(fit) {
   out
 }
 
+# The same pieces from the observed REML information of the block Kenward-Roger algebra (residual structures whose V
+# splits into blocks): H = 2 J' I J and d vcov / d vp_j = -sum_a J_aj Phi P_a Phi, J = d theta / d vp by differences of
+# the cheap map from (psi, r, sigma) to theta (the gradient term of the chain rule vanishes at the REML optimum).
+# lmm_vp's own route differentiates the deviance twice numerically, re-whitening the data at every step.
+lmm_vp_blocks <- function(fit) {
+  if (is.null(fit$rs) || !(isTRUE(fit$REML) || fit$type == "gls") || isTRUE(fit$mapped) || !is.null(fit$pmap)) return(NULL)
+  if (!fit$nore && (!all(vapply(fit$re, `[[`, "", "kind") %in% c("term", "smooth")) || !isTRUE(fit$map$identity))) return(NULL)
+  kr <- if (!is.null(fit$cache$kr_obs)) fit$cache$kr_obs else tryCatch(kr_dense(fit, max_n = 0, info = "observed"), error = function(e) NULL)
+  if (is.null(kr) || is.null(kr$Info)) return(NULL)
+  fit$cache$kr_obs <- kr
+  e <- kr_setup(fit); map <- fit$map
+  np <- if (fit$nore) 0 else map$npsi; nr <- length(fit$rs_par)
+  plen <- if (fit$nore) integer(0) else vapply(fit$psi, length, 0L); poff <- c(0L, cumsum(plen))
+  vp_hat <- c(if (np) unlist(fit$psi, use.names = FALSE), as.numeric(fit$rs_par), fit$sigma); nv <- length(vp_hat)
+  thv <- function(vp) e$th_of(lapply(e$terms, function(i) vp[poff[i] + seq_len(plen[i])]), vp[np + seq_len(nr)], vp[nv]^2)
+  if (max(abs(thv(vp_hat) - e$th0)) > 1e-10 * max(1, abs(e$th0))) return(NULL)
+  J <- vapply(seq_len(nv), function(j) { h <- 1e-6 * max(1, abs(vp_hat[j])); a <- b <- vp_hat; a[j] <- a[j] + h; b[j] <- b[j] - h
+    (thv(a) - thv(b)) / (2 * h) }, numeric(length(e$th0)))
+  J <- matrix(J, length(e$th0))
+  H <- 2 * crossprod(J, kr$Info %*% J); H <- (H + t(H)) / 2
+  psi_hat <- vp_hat[seq_len(np)]
+  at_bound <- c(if (np) ((map$sdpar & psi_hat < 1e-6) | (map$logsd & psi_hat < map$lower + 0.5)), rep(FALSE, nr), FALSE)
+  free <- which(!at_bound)
+  A <- matrix(0, nv, nv); Hf <- H[free, free, drop = FALSE]
+  A[free, free] <- tryCatch(2 * solve(Hf), error = function(err) 2 * pinv(Hf))
+  Phi <- unname(kr$Phi); p <- ncol(Phi)
+  dPhi <- lapply(kr$P, function(Pa) -Phi %*% Pa %*% Phi)
+  Jac <- lapply(seq_len(nv), function(j) if (j %in% free) Reduce(`+`, Map(`*`, dPhi, J[, j])) else matrix(0, p, p))
+  V <- Phi
+  if (!is.null(fit$Ab)) { Jac <- lapply(Jac, function(M) fit$Ab %*% M %*% t(fit$Ab)); V <- fit$Ab %*% V %*% t(fit$Ab) }
+  list(vp = vp_hat, names = c(if (np) map$names, names(fit$rs_par), "sigma"), H = H, A = A, Jac = Jac, free = free, V = V)
+}
+
 # Moore-Penrose inverse (pinv_cpp)
 pinv <- function(X, tol = sqrt(.Machine$double.eps)) { X <- as.matrix(X); out <- pinv_cpp(X, tol); dimnames(out) <- rev(dimnames(X)); out }
 
@@ -129,7 +163,7 @@ satt_F <- function(fit, L, V = fit$vcov) {
 # ---- Kenward-Roger -------------------------------------------------------------------------
 # linear covariance parameterization per term (elements for us, variances for diag/homdiag,
 # scale for propto, numerical derivatives for other structures); residual variance last.
-kr_pieces <- function(fit, max_q = 6000, info = "expected") {
+kr_pieces <- function(fit, max_q = 6000, info = "expected", use_blocks = TRUE) {
   key <- if (info == "observed") "kr_obs" else "kr"
   if (!is.null(fit$cache[[key]])) return(fit$cache[[key]])
   if (info == "observed") {
@@ -139,9 +173,12 @@ kr_pieces <- function(fit, max_q = 6000, info = "expected") {
   if (!(fit$type %in% c("lmm", "gls"))) stop("Kenward-Roger is available for linear (mixed) models")
   if (!fit$REML && fit$type == "lmm") stop("Kenward-Roger needs a REML fit")
   if (!is.null(fit$rs) || isTRUE(fit$mapped) || fit$type == "gls") { out <- kr_dense(fit); fit$cache[[key]] <- out; return(out) }
+  # V block diagonal (levels nested in one another), or made so by Woodbury on a few columns: kr_blocks; otherwise the
+  # engine's dense q x q algebra
+  if (use_blocks && !is.null(out <- tryCatch(kr_dense(fit, max_n = 0), error = function(e) NULL))) { fit$cache[[key]] <- out; return(out) }
   ptr <- engine_ptr(fit)
   q <- sum(vapply(fit$re_Xt, ncol, 0L) * vapply(fit$re, function(r) length(r$levels), 0L))
-  if (q > max_q) stop(sprintf("Kenward-Roger: %d random effects exceeds max_q = %d (dense q x q algebra); use Satterthwaite", q, max_q))
+  if (q > max_q) stop(sprintf("Kenward-Roger: %d random effects in crossed factors exceeds max_q = %d (dense q x q algebra); use Satterthwaite", q, max_q))
   s2 <- fit$sigma^2
   # covariance-derivative blocks per term: elements for us, variances for diag/homdiag, numerical for other structures
   re <- fit$re; k <- vapply(fit$re_Xt, ncol, 0L)
@@ -170,22 +207,13 @@ kr_pieces <- function(fit, max_q = 6000, info = "expected") {
   out
 }
 
-# Kenward-Roger with residual correlation / variance structures or a parameter map: dense in the observations
-# (KR is a small-sample method). V = sum_t Z_t (I x C_t) Z_t' + sigma^2 S R S. Covariance elements are the parameters
-# of unstructured / diagonal terms (V linear in them), the structure's own parameters otherwise, with the
-# second-derivative terms R_ij of Kenward and Roger (1997) for every nonlinear pair (as SAS's default KR):
-# Phi_A = Phi + 2 Phi [sum_ij W_ij (Q_ij - P_i Phi P_j - R_ij / 4)] Phi, W the inverse expected REML information.
-kr_dense <- function(fit, max_n = 4000, info = "expected") {
+# the parameters of V for Kenward-Roger and the pieces of V they give (shared by the dense and block algebra)
+kr_setup <- function(fit) {
   n <- fit$nobs
-  if (n > max_n) stop(sprintf("Kenward-Roger with residual structures or a map works on dense %d x %d matrices; n = %d exceeds max_n = %d. Use Satterthwaite",
-                              n, n, n, max_n))
   s2 <- fit$sigma^2; rs <- fit$rs; r0 <- if (is.null(rs)) numeric(0) else as.numeric(fit$rs_par)
   X <- fit$X; if (!is.null(fit$Ab)) X <- X %*% fit$Ab
   kinds <- vapply(fit$re, `[[`, "", "kind"); terms <- if (fit$nore) integer(0) else which(kinds %in% c("term", "smooth"))
   k <- vapply(terms, function(i) ncol(fit$re_Xt[[i]]), 0L); L <- vapply(terms, function(i) length(fit$re[[i]]$levels), 0L)
-  Zs <- lapply(seq_along(terms), function(j) { i <- terms[j]; cd <- fit$re_codes[[i]]; Xt <- as.matrix(fit$re_Xt[[i]])
-    Z <- matrix(0, n, L[j] * k[j]); for (a in seq_len(k[j])) Z[cbind(seq_len(n), cd * k[j] + a)] <- Xt[, a]; Z })
-  Z <- if (length(Zs)) do.call(cbind, Zs) else matrix(0, n, 0); qoff <- c(0, cumsum(L * k))
   # ---- parameters theta and the pieces of V they give: C_t (absolute), sigma^2, residual-structure parameters
   pm <- fit$pmap; mapped <- !is.null(pm) && length(terms)
   psi_all <- unlist(lapply(terms, function(i) fit$psi[[i]]))
@@ -227,13 +255,67 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
   C_of <- function(th) lapply(seq_along(terms), function(j) { b <- blocks[[j]]; st <- fit$structs[[terms[j]]]; v <- th[b$pos]
     switch(b$kind, us = { C <- matrix(0, k[j], k[j]); C[b$idx] <- v; C[upper.tri(C)] <- t(C)[upper.tri(C)]; C },
            diag = diag(v, k[j]), homdiag = diag(v, k[j]), psi = th[ps2] * st$cov(v)) })
-  SRS <- function(r) rs_cov_dense(rs, r, n)
+  # prior weights: residual variance sigma^2 / w_i (the residual covariance is scaled by w^{-1/2} on both sides)
+  iw <- if (is.null(fit$weights)) NULL else 1 / sqrt(as.numeric(fit$weights))
+  wscale <- function(R) { if (is.null(iw)) return(R)
+    if (!is.null(R$d)) { R$d <- R$d * iw^2; return(R) }
+    R$B <- lapply(seq_along(R$B), function(b) R$B[[b]] * outer(iw[R$rows[[b]]], iw[R$rows[[b]]])); R }
+  SRS <- function(r) wscale(rs_cov_dense(rs, r, n))
   Rsp <- if (symm_lin) {
     o1 <- rs$ord + 1L; cst <- rs$cstart
     blk_rows <- lapply(seq_len(length(cst) - 1), function(cc) o1[(cst[cc] + 1):cst[cc + 1]])
     function(th) { S <- matrix(0, Tn, Tn); S[vech_i] <- th[prs]; S[upper.tri(S)] <- t(S)[upper.tri(S)]
-      bd_new(blk_rows, lapply(blk_rows, function(rr) { v <- rs$vis[rr] + 1L; S[v, v, drop = FALSE] }), n) }
+      wscale(bd_new(blk_rows, lapply(blk_rows, function(rr) { v <- rs$vis[rr] + 1L; S[v, v, drop = FALSE] }), n)) }
   } else function(th) { r <- th[prs]; if (cs_lin) r[1] <- r[1] / th[ps2]; bd_lin(SRS(r), th[ps2]) }
+  # the parameters theta as a function of the fitted (psi by term, residual-structure parameters, sigma^2)
+  th_of <- function(psil, r, s2) {
+    th <- numeric(0)
+    for (j in seq_along(terms)) { b <- blocks[[j]]
+      th <- c(th, if (b$kind == "psi") psil[[j]] else (s2 * fit$structs[[terms[j]]]$cov(psil[[j]]))[b$idx]) }
+    if (symm_lin) { sv <- rep(1, Tn); sd_r <- rs_sd(rs, r); if (!is.null(sd_r)) sv <- tapply(sd_r, rs$vis, `[`, 1)
+      return(c(th, (s2 * outer(sv, sv) * rs_cor_matrix(rs, r))[vech_i])) }
+    c(th, s2, if (cs_lin) c(s2 * r[1], r[-1]) else r)
+  }
+  # the same residual covariance in compact form (entries formed in src/krblock.cpp) and its clusters
+  rlay <- rs_layout(rs, n)
+  wpt <- function(pt) { if (!is.null(iw)) pt$s <- if (length(pt$s)) pt$s * iw else iw; pt }
+  Rpt <- if (symm_lin) function(th) { S <- matrix(0, Tn, Tn); S[vech_i] <- th[prs]; S[upper.tri(S)] <- t(S)[upper.tri(S)]
+      wpt(list(scale = 1, s = numeric(0), T = S)) }
+    else function(th) { r <- th[prs]; if (cs_lin) r[1] <- r[1] / th[ps2]; wpt(c(rs_compact(rs, r), scale = th[ps2])) }
+  as.list(environment())
+}
+
+# Kenward-Roger with residual correlation / variance structures or a parameter map: dense in the observations
+# (KR is a small-sample method). V = sum_t Z_t (I x C_t) Z_t' + sigma^2 S R S. Covariance elements are the parameters
+# of unstructured / diagonal terms (V linear in them), the structure's own parameters otherwise, with the
+# second-derivative terms R_ij of Kenward and Roger (1997) for every nonlinear pair (as SAS's default KR):
+# Phi_A = Phi + 2 Phi [sum_ij W_ij (Q_ij - P_i Phi P_j - R_ij / 4)] Phi, W the inverse expected REML information.
+kr_dense <- function(fit, max_n = 4000, info = "expected", max_block = 2000, max_link = 500) {
+  n <- fit$nobs
+  e <- kr_setup(fit)
+  X <- e$X; terms <- e$terms; k <- e$k; L <- e$L; rlay <- e$rlay; C_of <- e$C_of; Rsp <- e$Rsp; th0 <- e$th0; A <- e$A; nonlin <- e$nonlin
+  # V is block diagonal over the components that the residual clusters and the random-effect levels connect; with
+  # components of moderate size the algebra runs block by block (kr_blocks). Random-effect terms that join the blocks
+  # (a site effect over subjects, crossed factors, smooths) go through the Woodbury identity: the set of terms with the
+  # fewest columns (at most max_link) whose removal leaves blocks of at most max_block observations.
+  nt <- length(terms); none <- rep(FALSE, nt)
+  comp <- kr_components(fit, terms, rlay$rows, n)
+  if (max(tabulate(comp)) <= max_block) return(kr_blocks(fit, info, comp, none, e))
+  if (nt) {
+    qs <- L * k
+    sets <- unlist(lapply(seq_len(min(nt, 6)), function(r) utils::combn(nt, r, simplify = FALSE)), recursive = FALSE)
+    sets <- sets[order(vapply(sets, function(S) sum(qs[S]), 0), lengths(sets))]
+    for (S in sets) {
+      if (sum(qs[S]) > max_link) next
+      cs <- kr_components(fit, terms[-S], rlay$rows, n)
+      if (max(tabulate(cs)) <= max_block) return(kr_blocks(fit, info, cs, seq_len(nt) %in% S, e))
+    }
+  }
+  if (n > max_n) stop(sprintf("Kenward-Roger: the random effects and residual structure link %d observations into one block, and no set of random-effect terms with at most %d columns separates them; dense %d x %d algebra exceeds max_n = %d. Use Satterthwaite",
+                              max(tabulate(comp)), max_link, n, n, max_n))
+  Zs <- lapply(seq_along(terms), function(j) { i <- terms[j]; cd <- fit$re_codes[[i]]; Xt <- as.matrix(fit$re_Xt[[i]])
+    Z <- matrix(0, n, L[j] * k[j]); for (a in seq_len(k[j])) Z[cbind(seq_len(n), cd * k[j] + a)] <- Xt[, a]; Z })
+  Z <- if (length(Zs)) do.call(cbind, Zs) else matrix(0, n, 0); qoff <- c(0, cumsum(L * k))
   # ---- V and its inverse
   C0 <- C_of(th0)
   ZCZ <- if (length(terms)) Reduce(`+`, lapply(seq_along(terms), function(j) { Zj <- Zs[[j]]; Zj %*% kronecker(diag(L[j]), C0[[j]]) %*% t(Zj) })) else 0
@@ -265,7 +347,7 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
   }
   if (info == "observed") {
     # observed REML information (mmrm's choice): -d2 l = tr(P V_a P V_b)/2 - y'P V_a P V_b P y + [V_ab terms]
-    yv <- if (!is.null(fit$eng$y)) fit$eng$y else as.numeric(fit$y)
+    yv <- kr_response(fit)
     Py <- P %*% yv
     Vy <- lapply(first, function(d) applyV(d, Py))
     for (a in seq_len(nf)) for (b in a:nf) {
@@ -304,6 +386,94 @@ kr_dense <- function(fit, max_n = 4000, info = "expected") {
   cn <- if (is.null(fit$Ab)) colnames(fit$X) else paste0("b", seq_len(ncol(X)))
   dimnames(PhiA) <- dimnames(Phi) <- list(cn, cn)
   out <- list(Phi = Phi, PhiA = PhiA, P = Pl, W = W, Ab = fit$Ab)
+  if (!is.null(fit$Ab)) { out$PhiA_full <- fit$Ab %*% PhiA %*% t(fit$Ab); dimnames(out$PhiA_full) <- dimnames(fit$vcov) } else out$PhiA_full <- PhiA
+  out
+}
+
+# the response the engine fits, minus its offsets (fixed coefficients of map included), on the scale of V: the engine
+# holds sqrt(w) (y - offset) for prior weights w
+kr_response <- function(fit) {
+  yv <- if (!is.null(fit$eng$y)) as.numeric(fit$eng$y) else as.numeric(fit$y)
+  if (!is.null(fit$weights)) yv <- yv / sqrt(as.numeric(fit$weights))
+  yv
+}
+
+# connected blocks of V: observations linked by a residual cluster or by a level of a random-effect term
+kr_components <- function(fit, terms, rows, n) {
+  kr_components_cpp(as.integer(n), lapply(terms, function(i) as.integer(fit$re_codes[[i]])), rows)
+}
+
+# residual clusters and the inputs of their correlation that do not depend on the parameters
+rs_layout <- function(rs, n) {
+  out <- list(kind = 0L, rows = list(), vis = integer(n), pos = numeric(n), coords = matrix(0, n, 0))
+  if (is.null(rs) || rs$ncor == 0) return(out)
+  if (!is.null(rs$vis)) out$vis <- as.integer(rs$vis)
+  if (rs_is_block(rs)) {
+    o1 <- rs$ord + 1L; cst <- rs$cstart
+    out$rows <- lapply(seq_len(length(cst) - 1), function(cc) as.integer(o1[(cst[cc] + 1):cst[cc + 1]]))
+    out$kind <- switch(rs$type, symm = 1L, toep = 2L, arma = 2L, spatial = 3L)
+    if (out$kind == 3L) out$coords <- as.matrix(rs$coords)
+    return(out)
+  }
+  pos <- rep(NA_real_, n); first <- which(is.na(rs$prev)); pos[first] <- 0
+  nxt <- match(seq_len(n), rs$prev); cur <- first
+  while (length(cur)) { nx <- nxt[cur]; ok <- !is.na(nx); cur <- nx[ok]; if (length(cur)) pos[cur] <- pos[rs$prev[cur]] + rs$dt[cur] }
+  out$pos <- pos; out$rows <- lapply(unname(split(seq_len(n), rs$cl)), as.integer)
+  out$kind <- if (rs$type == "cs") 5L else 4L
+  out
+}
+
+# the residual correlation at parameters r in compact form (rs_cov_dense's blocks, entry by entry): SD multipliers s
+# and the correlation inputs of the layout's kind
+rs_compact <- function(rs, r) {
+  s <- if (is.null(rs)) NULL else rs_sd(rs, r); s <- if (is.null(s)) numeric(0) else as.numeric(s)
+  if (is.null(rs) || rs$ncor == 0) return(list(s = s))
+  if (rs_is_block(rs)) {
+    a <- rs_block_args(rs, r)
+    return(switch(as.character(a$kind), `1` = list(s = s, T = a$Rfull), `2` = list(s = s, T = matrix(a$acf)),
+                  `3` = list(s = s, sptype = as.integer(a$sptype), range = a$range, nugget = a$nugget)))
+  }
+  list(s = s, rho = r[1])
+}
+
+# Kenward-Roger block by block (src/krblock.cpp): the same parameters, derivatives and second-derivative terms as
+# kr_dense, with V's blocks factored one at a time and the linking terms (link) by Woodbury. Second derivatives are formed only for pairs that share a piece of
+# V (the same random-effect term, or both in the residual covariance); V_ab is zero for every other pair.
+kr_blocks <- function(fit, info, comp, link, e) {
+  terms <- e$terms; X <- as.matrix(e$X); th0 <- e$th0; A <- e$A; nonlin <- e$nonlin; C_of <- e$C_of; Rpt <- e$Rpt
+  nt <- length(terms); nf <- ncol(A); hstep <- function(v) 1e-4 * max(1, abs(v))
+  rpos <- c(e$prs, e$ps2[!is.na(e$ps2)])                           # parameters that enter the residual covariance
+  tpos <- lapply(seq_len(nt), function(j) c(e$blocks[[j]]$pos, if (e$blocks[[j]]$kind == "psi") e$ps2))
+  touch <- function(ps, f) length(ps) > 0 && any(A[ps, f] != 0)
+  rpts <- function(ths, w) list(pts = lapply(ths, Rpt), w = w)
+  base <- list(C = C_of(th0), R = rpts(list(th0), 1))
+  first <- lapply(seq_len(nf), function(f) {
+    h <- hstep(sum(abs(A[, f] * th0)) / max(1, sum(A[, f]))); tp <- th0 + h * A[, f]; tm <- th0 - h * A[, f]
+    Cp <- C_of(tp); Cm <- C_of(tm)
+    list(C = lapply(seq_len(nt), function(j) if (touch(tpos[[j]], f)) (Cp[[j]] - Cm[[j]]) / (2 * h)),
+         R = if (touch(rpos, f)) rpts(list(tp, tm), c(1, -1) / (2 * h)))
+  })
+  nlf <- vapply(seq_len(nf), function(f) any(nonlin[A[, f] != 0]), NA)
+  second <- list(); pa <- pb <- integer(0)
+  for (a in seq_len(nf)) for (b in a:nf) if (nlf[a] || nlf[b]) {
+    ta <- vapply(tpos, function(ps) touch(ps, a) && touch(ps, b), NA); ra <- touch(rpos, a) && touch(rpos, b)
+    if (!any(ta) && !ra) next
+    ha <- hstep(sum(abs(A[, a] * th0))); hb <- hstep(sum(abs(A[, b] * th0)))
+    th4 <- list(th0 + ha * A[, a] + hb * A[, b], th0 + ha * A[, a] - hb * A[, b], th0 - ha * A[, a] + hb * A[, b], th0 - ha * A[, a] - hb * A[, b])
+    cc <- c(1, -1, -1, 1) / (4 * ha * hb)
+    C <- vector("list", nt)
+    if (any(ta)) { Cs <- lapply(th4, C_of); for (j in which(ta)) C[[j]] <- cc[1] * Cs[[1]][[j]] + cc[2] * Cs[[2]][[j]] + cc[3] * Cs[[3]][[j]] + cc[4] * Cs[[4]][[j]] }
+    R <- if (ra) rpts(th4, cc)
+    second[[length(second) + 1]] <- list(C = C, R = R); pa <- c(pa, a); pb <- c(pb, b)
+  }
+  yv <- if (info == "observed") kr_response(fit) else numeric(nrow(X))
+  tl <- lapply(terms, function(i) list(codes = as.integer(fit$re_codes[[i]]), Xt = as.matrix(fit$re_Xt[[i]])))
+  kr <- kr_block_cpp(comp - 1L, max(comp), X, as.numeric(yv), tl, as.logical(link), e$rlay, base, first, second, as.integer(pa), as.integer(pb),
+                     info == "observed", omni_threads())
+  Phi <- kr$Phi; PhiA <- kr$PhiA
+  cn <- if (is.null(fit$Ab)) colnames(fit$X) else paste0("b", seq_len(ncol(X)))
+  dimnames(PhiA) <- dimnames(Phi) <- list(cn, cn)
+  out <- list(Phi = Phi, PhiA = PhiA, P = kr$P, W = kr$W, Ab = fit$Ab, Info = kr$Info)
   if (!is.null(fit$Ab)) { out$PhiA_full <- fit$Ab %*% PhiA %*% t(fit$Ab); dimnames(out$PhiA_full) <- dimnames(fit$vcov) } else out$PhiA_full <- PhiA
   out
 }

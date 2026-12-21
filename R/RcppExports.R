@@ -97,8 +97,16 @@ cr2_work_core <- function(X, e, v, cl, G, codesL, RL) {
     .Call(`_omnireg_cr2_work_core`, X, e, v, cl, G, codesL, RL)
 }
 
-joint_cpp <- function(e0, Z, lstart, sigma, delta, lhT0, mT0, ZT, dmT0, dZT, logc, ms0, Zs, dms0, dZs, qstart, a1, a2, L, nodes, lw, bhat, C, nthreads) {
-    .Call(`_omnireg_joint_cpp`, e0, Z, lstart, sigma, delta, lhT0, mT0, ZT, dmT0, dZT, logc, ms0, Zs, dms0, dZs, qstart, a1, a2, L, nodes, lw, bhat, C, nthreads)
+joint_cpp <- function(lstart, mk, fam, sig, boff, bq, y, eta0, ntr, Z, lc, delta, lhT0, ZT, logc, Zs, qstart, L, nodes, lw, bhat, C, z1, nthreads) {
+    .Call(`_omnireg_joint_cpp`, lstart, mk, fam, sig, boff, bq, y, eta0, ntr, Z, lc, delta, lhT0, ZT, logc, Zs, qstart, L, nodes, lw, bhat, C, z1, nthreads)
+}
+
+kr_block_cpp <- function(comp, K, X, y, terms, link, rlay, base, first, second, pa, pb, observed, nthreads) {
+    .Call(`_omnireg_kr_block_cpp`, comp, K, X, y, terms, link, rlay, base, first, second, pa, pb, observed, nthreads)
+}
+
+kr_components_cpp <- function(n, codes, rrows) {
+    .Call(`_omnireg_kr_components_cpp`, n, codes, rrows)
 }
 
 pinv_cpp <- function(X, tol) {
@@ -247,6 +255,10 @@ engine_set_data <- function(ptr, X, y, Xt) {
 
 engine_agq_dev_c <- function(ptr, par, z, w) {
     .Call(`_omnireg_engine_agq_dev_c`, ptr, par, z, w)
+}
+
+engine_agq_dev_nested <- function(ptr, par, lvTerms, Zn, wk) {
+    .Call(`_omnireg_engine_agq_dev_nested`, ptr, par, lvTerms, Zn, wk)
 }
 
 engine_weights <- function(ptr) {
@@ -583,6 +595,10 @@ aj_jackknife_cpp <- function(time, state, cause, times, tau) {
 
 aalen_np_cpp <- function(entry, exit, status, X, cluster, ncl) {
     .Call(`_omnireg_aalen_np_cpp`, entry, exit, status, X, cluster, ncl)
+}
+
+svymix_ll <- function(par, X, Z, y, m, a, off, start, family, link, Zn, wk, nthreads, modes = FALSE) {
+    .Call(`_omnireg_svymix_ll`, par, X, Z, y, m, a, off, start, family, link, Zn, wk, nthreads, modes)
 }
 
 re_eta_add <- function(eta, codesL, XtL, BL) {

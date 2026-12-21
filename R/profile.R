@@ -154,7 +154,7 @@ profile_problem <- function(fit, ctrl = list(factr = 1e5, pgtol = 0, maxit = 100
     names(P0) <- c(unlist(lapply(spec$ents, `[[`, "names")), bnames, if (nx) paste0("extra", seq_len(nx)))
     nom <- spec$n; agq <- fit$nAGQ > 1
     toeng <- function(P) { th <- if (fit$nore) 0 else om_to_theta(fit, spec, P[seq_len(nom)], 1); if (is.null(th)) return(NULL); c(th, P[nom + seq_len(pe + nx)]) }
-    D <- function(P) { ep <- toeng(P); if (is.null(ep)) return(Inf); if (agq) agq_dev(ptr, ep, fit$nAGQ, if (is.null(fit$agq)) 1L else fit$agq$d, isTRUE(fit$agq$gen)) else engine_dev(ptr, ep) }
+    D <- function(P) { ep <- toeng(P); if (is.null(ep)) return(Inf); if (agq) agq_dev(ptr, ep, fit$nAGQ, if (is.null(fit$agq)) 1L else fit$agq$d, isTRUE(fit$agq$gen), fit$agq$nested) else engine_dev(ptr, ep) }
     G <- function(P) {
       if (agq) return(num_grad(D, P))
       ep <- toeng(P); g <- engine_grad(ptr, ep); nt <- length(ep) - pe - nx

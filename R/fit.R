@@ -46,8 +46,8 @@
 #'   penalty level is chosen as `tune` says. Penalized fits give no standard errors.
 #' @param tune for penalized fits: how the penalty level is chosen, [reg_tune()] (default: O'Connell's
 #'   procedure for the lasso and elastic net, cross-validation otherwise; BIC for mixed models)
-#' @param nAGQ number of adaptive Gauss-Hermite points (1 = Laplace); > 1 needs a single scalar
-#'   random-effects term
+#' @param nAGQ number of adaptive Gauss-Hermite points per random-effect dimension (1 = Laplace); > 1 needs the
+#'   random-effects terms on one grouping factor, or on factors nested in one another (integrated level by level)
 #' @param contrasts contrasts for factors, as in model.matrix
 #' @param control list: factr, pgtol, maxit, m (L-BFGS-B settings)
 #' @param method "likelihood" (default: ML, REML or Laplace / quadrature) or "bayes" (posterior sampling of the same model
@@ -89,7 +89,10 @@
 #'   with large variance components. Every method then works on the fit as usual. With a `penalty` and random effects,
 #'   `pql = TRUE` fits the penalized GLMM by penalized quasi-likelihood (as glmmLasso) instead of the penalized Laplace
 #'   likelihood.
-#' @param design a complex survey design from svy_design(): design-weighted estimates with linearization standard errors
+#' @param design a complex survey design from svy_design(): design-weighted estimates with linearization standard
+#'   errors. With random effects (one grouping factor, Gaussian, binomial or Poisson), a two-level model by
+#'   multilevel pseudo-likelihood with `svy_design(weights = ~ cluster_weight + unit_weight)` and the design-based
+#'   sandwich covariance
 #' @param mediation causal mediation: [reg_med()] with the mediator models; `formula` is then the outcome model, each
 #'   mediator model is fitted with the same data, weights and other arguments, and the result is that of
 #'   [reg_mediate()] on the fits
@@ -123,7 +126,11 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   if (!is.null(design)) {
     if (method == "bayes") stop("method = \"bayes\" is not available with survey designs")
     if (!is.null(substitute(weights))) stop("survey designs take their sampling weights from svy_design(weights = ); remove weights")
-    only(c("design", "offset", "REML", "contrasts"), "survey designs")
+    only(c("design", "offset", "REML", "contrasts", "nAGQ", "control"), "survey designs")
+    if (length(find_bars(formula[[length(formula)]])))     # random effects: multilevel pseudo-likelihood
+      return(fit_survey_mixed(formula, data, family, design, cl, parent.frame(), offset = eval(substitute(offset), data, parent.frame()),
+                              nAGQ = nAGQ, contrasts = contrasts, control = control))
+    if (nAGQ != 1L) stop("nAGQ: survey designs with random effects only")
     return(fit_survey(formula, data, family, design, cl, parent.frame(), offset = eval(substitute(offset), data, parent.frame()),
                       REML = REML, contrasts = contrasts, control = control, start = start))
   }
@@ -437,18 +444,24 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
     st
   })
   map <- make_map(structs)
-  agq_d <- 1L
+  agq_d <- 1L; agq_nested <- NULL
   if (nAGQ > 1) {
     if (fam$code == 0) nAGQ <- 1L
     else {
       if (nore) stop("nAGQ > 1 needs random effects")
       if (any(vapply(re, function(r) !is.null(r$smooth) || !is.null(r$aux_smooth) || r$kind %in% c("smooth", "fixed"), NA)))
         stop("nAGQ > 1 is not available with smooth terms")
-      cd1 <- re[[1]]$codes
-      if (!all(vapply(re, function(r) identical(r$codes, cd1), NA)))
-        stop("nAGQ > 1 needs every random-effects term (conditional, zero and dispersion parts) on one grouping factor")
-      agq_d <- sum(vapply(re, function(r) ncol(r$Xt), 0L))
-      if (nAGQ^agq_d > 20000) stop(sprintf("nAGQ = %d in %d dimensions is %g nodes per group; lower nAGQ", nAGQ, agq_d, nAGQ^agq_d))
+      agq_lv <- agq_levels(re, length(mf$re))
+      if (length(agq_lv) == 1L) {
+        agq_d <- sum(vapply(re, function(r) ncol(r$Xt), 0L))
+        if (nAGQ^agq_d > 20000) stop(sprintf("nAGQ = %d in %d dimensions is %g nodes per group; lower nAGQ", nAGQ, agq_d, nAGQ^agq_d))
+      } else {
+        dl <- vapply(agq_lv, function(tt) sum(vapply(re[tt + 1L], function(r) ncol(r$Xt), 0L)), 0)
+        if (any(nAGQ^dl > 20000) || prod(nAGQ^dl) > 2e6)
+          stop(sprintf("nAGQ = %d over nested levels of dimensions %s is %g nodes per innermost group; lower nAGQ", nAGQ,
+                       paste(dl, collapse = ", "), prod(nAGQ^dl)))
+        agq_nested <- agq_lv
+      }
     }
   }
 
@@ -501,7 +514,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
 
   obj <- list(fam = fam, map = map, p = ncol(eX), nx = nx, nore = nore, wconst = wconst, rs = rs, eng = eng, ptr = ptr, aux = aux,
               penalty = penalty, nAGQ = as.integer(nAGQ), reml_lap = reml_lap, reml_null = reml_null, Ab = Ab, bfix = bfix,
-              agq_d = agq_d, agq_gen = nAGQ > 1 && (agq_d > 1 || length(aux$re) > 0 || isTRUE(fam$jet)),
+              agq_d = agq_d, agq_gen = nAGQ > 1 && (agq_d > 1 || length(aux$re) > 0 || isTRUE(fam$jet)), agq_nested = agq_nested,
               pmap = par_map(pmap, map, if (reml_lap) 0L else ncol(eX), Xz, Xd, fam, fam$code == 0, if (nore) 0L else map$npsi))
   # Laplace REML: the fixed effects start the modes of the unpenalized term
   set_u0 <- function(b0) if (reml_lap) engine_set_u0(ptr, c(b0, rep(0, sum(vapply(ere[-1], function(r) ncol(r$Xt) * length(r$levels), 0)))))
@@ -553,7 +566,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   t4 <- now()
   res$time <- c(frontend = t1 - t0, setup = t2 - t1, optimize = t3 - t2, finish = t4 - t3, total = t4 - t0)
   if (!is.null(fitres$pql)) res$pql <- fitres$pql[c("iterations", "converged")]
-  if (obj$nAGQ > 1) res$agq <- list(d = obj$agq_d, gen = obj$agq_gen)
+  if (obj$nAGQ > 1) res$agq <- list(d = obj$agq_d, gen = obj$agq_gen, nested = obj$agq_nested)
   res
 }
 
@@ -1106,7 +1119,7 @@ fit_glmm <- function(obj, ctrl, st, start) {
   agq <- obj$nAGQ > 1
   fn <- function(par) {
     ep <- to_eng(par)
-    d <- if (agq) agq_dev(ptr, ep, obj$nAGQ, obj$agq_d, obj$agq_gen) else engine_dev(ptr, ep)
+    d <- if (agq) agq_dev(ptr, ep, obj$nAGQ, obj$agq_d, obj$agq_gen, obj$agq_nested) else engine_dev(ptr, ep)
     if (firth && is.finite(d)) d <- d + firth_pen(par)
     d
   }
@@ -1305,8 +1318,15 @@ gh_normal <- function(k) {
   e <- eigen(J, symmetric = TRUE)
   o <- order(e$values); list(z = e$values[o], w = (e$vectors[1, o])^2)
 }
-agq_dev <- function(ptr, par, nAGQ, d = 1L, gen = FALSE) {
+agq_dev <- function(ptr, par, nAGQ, d = 1L, gen = FALSE, nested = NULL) {
   gh <- gh_normal(nAGQ)
+  if (!is.null(nested)) {                    # nested grouping factors: a tensor grid per level (engine_agq_dev_nested)
+    dl <- attr(nested, "dims"); grids <- lapply(dl, function(dd) {
+      g <- as.matrix(expand.grid(rep(list(seq_len(nAGQ)), dd)))
+      Zn <- t(matrix(gh$z[g], nrow(g), dd)); wk <- apply(matrix(gh$w[g], nrow(g), dd), 1, prod)
+      keep <- wk > 1e-14 * max(wk); list(Zn = Zn[, keep, drop = FALSE], wk = wk[keep]) })
+    return(engine_agq_dev_nested(ptr, par, lapply(nested, as.integer), lapply(grids, `[[`, "Zn"), lapply(grids, `[[`, "wk")))
+  }
   if (!gen) return(engine_agq_dev_c(ptr, par, gh$z, gh$w))
   g <- as.matrix(expand.grid(rep(list(seq_len(nAGQ)), d)))
   Zn <- t(matrix(gh$z[g], nrow(g), d)); wk <- apply(matrix(gh$w[g], nrow(g), d), 1, prod)
@@ -1373,6 +1393,26 @@ na_info <- function(na.action, rows, n0, rn) {
   if (cls == "na.fail" && length(om)) stop("missing values in the model variables (", length(om), " row(s)) and na.action = na.fail", call. = FALSE)
   if (!length(om)) return(NULL)
   structure(om, names = rn[om], class = if (cls == "na.exclude") "exclude" else "omit")
+}
+
+# Grouping levels for adaptive quadrature: terms on the same grouping factor form one level; with several levels each
+# must be nested in the one above (every group inside one group of the coarser level), ordered from the outermost.
+# Returns 0-based engine term indices per level, with the levels' dimensions as attribute "dims".
+agq_levels <- function(re, n_cond) {
+  key <- vapply(re, function(r) paste(r$codes, collapse = ","), "")
+  lv <- unname(split(seq_along(re) - 1L, factor(key, levels = unique(key))))
+  if (length(lv) > 1L && length(re) > n_cond)
+    stop("nAGQ > 1 with random effects in the zero or dispersion model needs every term on one grouping factor")
+  ng <- vapply(lv, function(tt) length(unique(re[[tt[1] + 1L]]$codes)), 0)
+  lv <- lv[order(ng)]; ng <- sort(ng)
+  if (length(lv) > 1L) for (l in 2:length(lv)) {
+    fine <- re[[lv[[l]][1] + 1L]]$codes; coarse <- re[[lv[[l - 1L]][1] + 1L]]$codes
+    if (ng[l] == ng[l - 1L] || any(tapply(coarse, fine, function(z) length(unique(z))) > 1L))
+      stop("nAGQ > 1 needs nested grouping factors: '", re[[lv[[l]][1] + 1L]]$group, "' is not nested in '",
+           re[[lv[[l - 1L]][1] + 1L]]$group, "' (crossed factors use the Laplace approximation, nAGQ = 1)", call. = FALSE)
+  }
+  attr(lv, "dims") <- vapply(lv, function(tt) sum(vapply(re[tt + 1L], function(r) ncol(r$Xt), 0L)), 0)
+  lv
 }
 
 # Fitted means at the edge of the parameter space (glm.fit's rule, 10 machine epsilons): in a binomial model a

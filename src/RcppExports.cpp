@@ -442,36 +442,73 @@ BEGIN_RCPP
 END_RCPP
 }
 // joint_cpp
-List joint_cpp(NumericVector e0, NumericMatrix Z, IntegerVector lstart, double sigma, NumericVector delta, NumericVector lhT0, NumericVector mT0, NumericMatrix ZT, NumericVector dmT0, NumericMatrix dZT, NumericVector logc, NumericVector ms0, NumericMatrix Zs, NumericVector dms0, NumericMatrix dZs, IntegerVector qstart, double a1, double a2, NumericMatrix L, NumericMatrix nodes, NumericVector lw, NumericMatrix bhat, NumericMatrix C, int nthreads);
-RcppExport SEXP _omnireg_joint_cpp(SEXP e0SEXP, SEXP ZSEXP, SEXP lstartSEXP, SEXP sigmaSEXP, SEXP deltaSEXP, SEXP lhT0SEXP, SEXP mT0SEXP, SEXP ZTSEXP, SEXP dmT0SEXP, SEXP dZTSEXP, SEXP logcSEXP, SEXP ms0SEXP, SEXP ZsSEXP, SEXP dms0SEXP, SEXP dZsSEXP, SEXP qstartSEXP, SEXP a1SEXP, SEXP a2SEXP, SEXP LSEXP, SEXP nodesSEXP, SEXP lwSEXP, SEXP bhatSEXP, SEXP CSEXP, SEXP nthreadsSEXP) {
+List joint_cpp(IntegerVector lstart, IntegerVector mk, IntegerVector fam, NumericVector sig, IntegerVector boff, IntegerVector bq, const Eigen::Map<Eigen::VectorXd> y, const Eigen::Map<Eigen::VectorXd> eta0, const Eigen::Map<Eigen::VectorXd> ntr, const Eigen::Map<Eigen::MatrixXd> Z, NumericVector lc, NumericVector delta, NumericVector lhT0, const Eigen::Map<Eigen::MatrixXd> ZT, const Eigen::Map<Eigen::VectorXd> logc, const Eigen::Map<Eigen::MatrixXd> Zs, IntegerVector qstart, const Eigen::Map<Eigen::MatrixXd> L, const Eigen::Map<Eigen::MatrixXd> nodes, const Eigen::Map<Eigen::VectorXd> lw, const Eigen::Map<Eigen::MatrixXd> bhat, const Eigen::Map<Eigen::MatrixXd> C, const Eigen::Map<Eigen::VectorXd> z1, int nthreads);
+RcppExport SEXP _omnireg_joint_cpp(SEXP lstartSEXP, SEXP mkSEXP, SEXP famSEXP, SEXP sigSEXP, SEXP boffSEXP, SEXP bqSEXP, SEXP ySEXP, SEXP eta0SEXP, SEXP ntrSEXP, SEXP ZSEXP, SEXP lcSEXP, SEXP deltaSEXP, SEXP lhT0SEXP, SEXP ZTSEXP, SEXP logcSEXP, SEXP ZsSEXP, SEXP qstartSEXP, SEXP LSEXP, SEXP nodesSEXP, SEXP lwSEXP, SEXP bhatSEXP, SEXP CSEXP, SEXP z1SEXP, SEXP nthreadsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< NumericVector >::type e0(e0SEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type Z(ZSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type lstart(lstartSEXP);
-    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type mk(mkSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type fam(famSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type sig(sigSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type boff(boffSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type bq(bqSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type eta0(eta0SEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type ntr(ntrSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type lc(lcSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type delta(deltaSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type lhT0(lhT0SEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type mT0(mT0SEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type ZT(ZTSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type dmT0(dmT0SEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type dZT(dZTSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type logc(logcSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type ms0(ms0SEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type Zs(ZsSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type dms0(dms0SEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type dZs(dZsSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type ZT(ZTSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type logc(logcSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type Zs(ZsSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type qstart(qstartSEXP);
-    Rcpp::traits::input_parameter< double >::type a1(a1SEXP);
-    Rcpp::traits::input_parameter< double >::type a2(a2SEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type L(LSEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type nodes(nodesSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type lw(lwSEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type bhat(bhatSEXP);
-    Rcpp::traits::input_parameter< NumericMatrix >::type C(CSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type L(LSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type nodes(nodesSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type lw(lwSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type bhat(bhatSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type C(CSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type z1(z1SEXP);
     Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
-    rcpp_result_gen = Rcpp::wrap(joint_cpp(e0, Z, lstart, sigma, delta, lhT0, mT0, ZT, dmT0, dZT, logc, ms0, Zs, dms0, dZs, qstart, a1, a2, L, nodes, lw, bhat, C, nthreads));
+    rcpp_result_gen = Rcpp::wrap(joint_cpp(lstart, mk, fam, sig, boff, bq, y, eta0, ntr, Z, lc, delta, lhT0, ZT, logc, Zs, qstart, L, nodes, lw, bhat, C, z1, nthreads));
+    return rcpp_result_gen;
+END_RCPP
+}
+// kr_block_cpp
+Rcpp::List kr_block_cpp(Rcpp::IntegerVector comp, int K, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::VectorXd> y, Rcpp::List terms, Rcpp::LogicalVector link, Rcpp::List rlay, Rcpp::List base, Rcpp::List first, Rcpp::List second, Rcpp::IntegerVector pa, Rcpp::IntegerVector pb, bool observed, int nthreads);
+RcppExport SEXP _omnireg_kr_block_cpp(SEXP compSEXP, SEXP KSEXP, SEXP XSEXP, SEXP ySEXP, SEXP termsSEXP, SEXP linkSEXP, SEXP rlaySEXP, SEXP baseSEXP, SEXP firstSEXP, SEXP secondSEXP, SEXP paSEXP, SEXP pbSEXP, SEXP observedSEXP, SEXP nthreadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type comp(compSEXP);
+    Rcpp::traits::input_parameter< int >::type K(KSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type terms(termsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::LogicalVector >::type link(linkSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type rlay(rlaySEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type base(baseSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type first(firstSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type second(secondSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type pa(paSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type pb(pbSEXP);
+    Rcpp::traits::input_parameter< bool >::type observed(observedSEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(kr_block_cpp(comp, K, X, y, terms, link, rlay, base, first, second, pa, pb, observed, nthreads));
+    return rcpp_result_gen;
+END_RCPP
+}
+// kr_components_cpp
+Rcpp::IntegerVector kr_components_cpp(int n, Rcpp::List codes, Rcpp::List rrows);
+RcppExport SEXP _omnireg_kr_components_cpp(SEXP nSEXP, SEXP codesSEXP, SEXP rrowsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type codes(codesSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type rrows(rrowsSEXP);
+    rcpp_result_gen = Rcpp::wrap(kr_components_cpp(n, codes, rrows));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -951,6 +988,21 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type z(zSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type w(wSEXP);
     rcpp_result_gen = Rcpp::wrap(engine_agq_dev_c(ptr, par, z, w));
+    return rcpp_result_gen;
+END_RCPP
+}
+// engine_agq_dev_nested
+double engine_agq_dev_nested(SEXP ptr, Rcpp::NumericVector par, Rcpp::List lvTerms, Rcpp::List Zn, Rcpp::List wk);
+RcppExport SEXP _omnireg_engine_agq_dev_nested(SEXP ptrSEXP, SEXP parSEXP, SEXP lvTermsSEXP, SEXP ZnSEXP, SEXP wkSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type ptr(ptrSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type par(parSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type lvTerms(lvTermsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type Zn(ZnSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type wk(wkSEXP);
+    rcpp_result_gen = Rcpp::wrap(engine_agq_dev_nested(ptr, par, lvTerms, Zn, wk));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -2305,6 +2357,30 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// svymix_ll
+Rcpp::List svymix_ll(const Eigen::Map<Eigen::VectorXd> par, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> Z, const Eigen::Map<Eigen::VectorXd> y, const Eigen::Map<Eigen::VectorXd> m, const Eigen::Map<Eigen::VectorXd> a, const Eigen::Map<Eigen::VectorXd> off, const Rcpp::IntegerVector start, int family, int link, const Eigen::Map<Eigen::MatrixXd> Zn, const Eigen::Map<Eigen::VectorXd> wk, int nthreads, bool modes);
+RcppExport SEXP _omnireg_svymix_ll(SEXP parSEXP, SEXP XSEXP, SEXP ZSEXP, SEXP ySEXP, SEXP mSEXP, SEXP aSEXP, SEXP offSEXP, SEXP startSEXP, SEXP familySEXP, SEXP linkSEXP, SEXP ZnSEXP, SEXP wkSEXP, SEXP nthreadsSEXP, SEXP modesSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type par(parSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type m(mSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type a(aSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type off(offSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector >::type start(startSEXP);
+    Rcpp::traits::input_parameter< int >::type family(familySEXP);
+    Rcpp::traits::input_parameter< int >::type link(linkSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type Zn(ZnSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type wk(wkSEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    Rcpp::traits::input_parameter< bool >::type modes(modesSEXP);
+    rcpp_result_gen = Rcpp::wrap(svymix_ll(par, X, Z, y, m, a, off, start, family, link, Zn, wk, nthreads, modes));
+    return rcpp_result_gen;
+END_RCPP
+}
 // re_eta_add
 Rcpp::NumericVector re_eta_add(Rcpp::NumericVector eta, Rcpp::List codesL, Rcpp::List XtL, Rcpp::List BL);
 RcppExport SEXP _omnireg_re_eta_add(SEXP etaSEXP, SEXP codesLSEXP, SEXP XtLSEXP, SEXP BLSEXP) {
@@ -2410,6 +2486,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_cr2_df_core", (DL_FUNC) &_omnireg_cr2_df_core, 4},
     {"_omnireg_cr2_work_core", (DL_FUNC) &_omnireg_cr2_work_core, 7},
     {"_omnireg_joint_cpp", (DL_FUNC) &_omnireg_joint_cpp, 24},
+    {"_omnireg_kr_block_cpp", (DL_FUNC) &_omnireg_kr_block_cpp, 14},
+    {"_omnireg_kr_components_cpp", (DL_FUNC) &_omnireg_kr_components_cpp, 3},
     {"_omnireg_pinv_cpp", (DL_FUNC) &_omnireg_pinv_cpp, 2},
     {"_omnireg_unit_lower_cpp", (DL_FUNC) &_omnireg_unit_lower_cpp, 2},
     {"_omnireg_kr_scale_cpp", (DL_FUNC) &_omnireg_kr_scale_cpp, 5},
@@ -2447,6 +2525,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_engine_set_extra", (DL_FUNC) &_omnireg_engine_set_extra, 2},
     {"_omnireg_engine_set_data", (DL_FUNC) &_omnireg_engine_set_data, 4},
     {"_omnireg_engine_agq_dev_c", (DL_FUNC) &_omnireg_engine_agq_dev_c, 4},
+    {"_omnireg_engine_agq_dev_nested", (DL_FUNC) &_omnireg_engine_agq_dev_nested, 5},
     {"_omnireg_engine_weights", (DL_FUNC) &_omnireg_engine_weights, 1},
     {"_omnireg_engine_agq_dev_gen", (DL_FUNC) &_omnireg_engine_agq_dev_gen, 4},
     {"_omnireg_engine_minv_blocks", (DL_FUNC) &_omnireg_engine_minv_blocks, 2},
@@ -2531,6 +2610,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_lin_ying_cpp", (DL_FUNC) &_omnireg_lin_ying_cpp, 4},
     {"_omnireg_aj_jackknife_cpp", (DL_FUNC) &_omnireg_aj_jackknife_cpp, 5},
     {"_omnireg_aalen_np_cpp", (DL_FUNC) &_omnireg_aalen_np_cpp, 6},
+    {"_omnireg_svymix_ll", (DL_FUNC) &_omnireg_svymix_ll, 14},
     {"_omnireg_re_eta_add", (DL_FUNC) &_omnireg_re_eta_add, 4},
     {"_omnireg_row_quad", (DL_FUNC) &_omnireg_row_quad, 2},
     {"_omnireg_knn_brute", (DL_FUNC) &_omnireg_knn_brute, 2},

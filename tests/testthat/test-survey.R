@@ -27,6 +27,7 @@ test_that("survey designs match survey::svyglm", {
   expect_error(reg(api00 ~ ell, apistrat, design = sd, method = "bayes"), "not available with survey designs")
   expect_error(reg(api00 ~ ell, apistrat, design = sd, weights = pw), "sampling weights from svy_design")
   expect_error(reg(api00 ~ ell, apistrat, design = sd, correlation = nlme::corAR1()), "`correlation` has no effect")
-  expect_error(reg(api00 ~ ell, apistrat, design = sd, ziformula = ~ 1, nAGQ = 5), "`ziformula`, `nAGQ` have no effect")
+  expect_error(reg(api00 ~ ell, apistrat, design = sd, ziformula = ~ 1), "`ziformula` has no effect")
+  expect_error(reg(api00 ~ ell, apistrat, design = sd, nAGQ = 5), "survey designs with random effects only")
   expect_silent(reg(api00 ~ ell, apistrat, design = sd, ziformula = ~ 0, method = "likelihood", control = list(), start = NULL))
 })

@@ -95,8 +95,8 @@ penalty level is chosen as \code{tune} says. Penalized fits give no standard err
 \item{tune}{for penalized fits: how the penalty level is chosen, \code{\link[=reg_tune]{reg_tune()}} (default: O'Connell's
 procedure for the lasso and elastic net, cross-validation otherwise; BIC for mixed models)}
 
-\item{nAGQ}{number of adaptive Gauss-Hermite points (1 = Laplace); > 1 needs a single scalar
-random-effects term}
+\item{nAGQ}{number of adaptive Gauss-Hermite points per random-effect dimension (1 = Laplace); > 1 needs the
+random-effects terms on one grouping factor, or on factors nested in one another (integrated level by level)}
 
 \item{contrasts}{contrasts for factors, as in model.matrix}
 
@@ -159,7 +159,10 @@ with large variance components. Every method then works on the fit as usual. Wit
 \code{pql = TRUE} fits the penalized GLMM by penalized quasi-likelihood (as glmmLasso) instead of the penalized Laplace
 likelihood.}
 
-\item{design}{a complex survey design from svy_design(): design-weighted estimates with linearization standard errors}
+\item{design}{a complex survey design from svy_design(): design-weighted estimates with linearization standard
+errors. With random effects (one grouping factor, Gaussian, binomial or Poisson), a two-level model by
+multilevel pseudo-likelihood with \code{svy_design(weights = ~ cluster_weight + unit_weight)} and the design-based
+sandwich covariance}
 
 \item{mediation}{causal mediation: \code{\link[=reg_med]{reg_med()}} with the mediator models; \code{formula} is then the outcome model, each
 mediator model is fitted with the same data, weights and other arguments, and the result is that of

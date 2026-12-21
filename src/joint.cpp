@@ -1,66 +1,97 @@
-// Joint longitudinal-survival model: subject-level marginal likelihood over the shared random effects by a
-// (pseudo-)adaptive Gauss-Hermite rule, with posterior moments for the analytic gradient (assembled in R).
-#include <Rcpp.h>
+// Joint longitudinal-survival model with one or more markers: subject-level marginal likelihood over the shared random
+// effects b = (b_1, ..., b_K) ~ N(0, L L') by a (pseudo-)adaptive Gauss-Hermite rule centred and scaled at each
+// subject's posterior, with the posterior moments the analytic gradient needs (assembled in R).
+// Markers: Gaussian (identity), binomial (logit) or Poisson (log); observation j of marker k has linear predictor
+// eta0_j + z_j'b_k (z_j in the first q_k columns of Z, b_k = b[boff_k ...]); observations are sorted by subject and,
+// within subject, by marker. Hazard at time s: exp(logc(s) + Zs(s)'b), the association parameters folded into logc
+// and Zs; at the event time lhT0 + ZT'b. The nodes (standard-normal scale, log weights lw) are mapped to
+// b = bhat_i + C_i z (z on the tensor grid of z1, first coordinate fastest), and every subject's computation runs on
+// all nodes at once as matrix products.
+#include <RcppEigen.h>
 #include <cmath>
 #include <vector>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
+// [[Rcpp::depends(RcppEigen)]]
 using namespace Rcpp;
+using Mat = Eigen::MatrixXd; using Vec = Eigen::VectorXd; using RowVec = Eigen::RowVectorXd;
 
 // [[Rcpp::export]]
-List joint_cpp(NumericVector e0, NumericMatrix Z, IntegerVector lstart, double sigma,
-               NumericVector delta, NumericVector lhT0, NumericVector mT0, NumericMatrix ZT, NumericVector dmT0, NumericMatrix dZT,
-               NumericVector logc, NumericVector ms0, NumericMatrix Zs, NumericVector dms0, NumericMatrix dZs, IntegerVector qstart,
-               double a1, double a2, NumericMatrix L, NumericMatrix nodes, NumericVector lw, NumericMatrix bhat, NumericMatrix C, int nthreads) {
-  int N = lstart.size() - 1, q = Z.ncol(), K = nodes.nrow(), Nq = logc.size();
-  NumericVector ll(N), Er2(N), EmT(N), EdmT(N), Eh(Nq), Ehm(Nq), Ehd(Nq);
-  NumericMatrix Eb(N, q), Ebb(N, q * q);
-  double ldL = 0; for (int a = 0; a < q; ++a) ldL += std::log(L(a, a));
+List joint_cpp(IntegerVector lstart, IntegerVector mk, IntegerVector fam, NumericVector sig, IntegerVector boff, IntegerVector bq,
+               const Eigen::Map<Eigen::VectorXd> y, const Eigen::Map<Eigen::VectorXd> eta0, const Eigen::Map<Eigen::VectorXd> ntr,
+               const Eigen::Map<Eigen::MatrixXd> Z, NumericVector lc,
+               NumericVector delta, NumericVector lhT0, const Eigen::Map<Eigen::MatrixXd> ZT, const Eigen::Map<Eigen::VectorXd> logc,
+               const Eigen::Map<Eigen::MatrixXd> Zs, IntegerVector qstart,
+               const Eigen::Map<Eigen::MatrixXd> L, const Eigen::Map<Eigen::MatrixXd> nodes, const Eigen::Map<Eigen::VectorXd> lw,
+               const Eigen::Map<Eigen::MatrixXd> bhat, const Eigen::Map<Eigen::MatrixXd> C, const Eigen::Map<Eigen::VectorXd> z1, int nthreads) {
+  const int N = lstart.size() - 1, Q = L.rows(), KN = nodes.rows(), Nq = logc.size(), nobs = y.size(), K = fam.size();
+  Vec ll(N), Eh = Vec::Zero(Nq), Emu = Vec::Zero(nobs);
+  Mat Eb(N, Q), Ebb(N, Q * Q), Er2 = Mat::Zero(N, K), Ehb(Nq, Q);
+  double ldL = 0; for (int a = 0; a < Q; ++a) ldL += std::log(L(a, a));
   const double LOG2PI = std::log(2 * M_PI);
-  bool slope = a2 != 0;
+  const Mat Nt = nodes.transpose();                                                  // Q x KN
+  const int nK = z1.size();
+  { long kk = 1; for (int d = 0; d < Q; ++d) kk *= nK; if (kk != KN) Rcpp::stop("joint_cpp: nodes are not the tensor grid of z1"); }
+  const auto TL = L.triangularView<Eigen::Lower>();
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(nthreads) schedule(dynamic)
 #endif
   for (int i = 0; i < N; ++i) {
-    int l0 = lstart[i], l1 = lstart[i + 1], q0 = qstart[i], q1 = qstart[i + 1], ni = l1 - l0, nq = q1 - q0;
-    double ldC = 0; for (int a = 0; a < q; ++a) ldC += std::log(C(i, a + q * a));
-    std::vector<double> lk(K), b(q), u(q), r2k(K), mTk(K), dmTk(K), mk((size_t)K * nq), dk((size_t)K * nq), hk((size_t)K * nq), bk((size_t)K * q);
-    double M = R_NegInf;
-    for (int k = 0; k < K; ++k) {
-      for (int a = 0; a < q; ++a) { double t = bhat(i, a); for (int c = 0; c <= a; ++c) t += C(i, a + q * c) * nodes(k, c); b[a] = t; bk[(size_t)k * q + a] = t; }
-      // prior N(b; 0, L L')
-      double uu = 0; for (int a = 0; a < q; ++a) { double t = b[a]; for (int c = 0; c < a; ++c) t -= L(a, c) * u[c]; u[a] = t / L(a, a); uu += u[a] * u[a]; }
-      double s = -0.5 * uu - ldL - 0.5 * q * LOG2PI;
-      // longitudinal
-      double r2 = 0;
-      for (int j = l0; j < l1; ++j) { double r = e0[j]; for (int a = 0; a < q; ++a) r -= Z(j, a) * b[a]; r2 += r * r; }
-      r2k[k] = r2; s += -ni * (std::log(sigma) + 0.5 * LOG2PI) - 0.5 * r2 / (sigma * sigma);
-      // survival
-      double mT = mT0[i], dmT = slope ? dmT0[i] : 0; for (int a = 0; a < q; ++a) { mT += ZT(i, a) * b[a]; if (slope) dmT += dZT(i, a) * b[a]; }
-      mTk[k] = mT; dmTk[k] = dmT;
-      if (delta[i] > 0) s += lhT0[i] + a1 * mT + a2 * dmT;
-      double H = 0;
+    const int l0 = lstart[i], l1 = lstart[i + 1], q0 = qstart[i], nq = qstart[i + 1] - q0;
+    Mat Ci(Q, Q); for (int c = 0; c < Q; ++c) for (int a = 0; a < Q; ++a) Ci(a, c) = C(i, a + Q * c);
+    double ldC = 0; for (int a = 0; a < Q; ++a) ldC += std::log(Ci(a, a));
+    double lci = 0; for (int j = l0; j < l1; ++j) lci += lc[j];
+    Mat B = Ci.triangularView<Eigen::Lower>() * Nt; B.colwise() += bhat.row(i).transpose();      // Q x KN node values
+    const Mat U = TL.solve(B);
+    RowVec s = ((-0.5 * U.colwise().squaredNorm()).array() + (lw.transpose().array() - ldL - 0.5 * Q * LOG2PI + lci + ldC)).matrix();
+    // longitudinal: marker segments of this subject's observations
+    Mat R2 = Mat::Zero(K, KN); Mat Mu(l1 - l0, KN);
+    for (int j0 = l0; j0 < l1;) {
+      const int k = mk[j0]; int j1 = j0; while (j1 < l1 && mk[j1] == k) ++j1;
+      const int nk = j1 - j0;
+      Mat Eta = Z.block(j0, 0, nk, bq[k]) * B.middleRows(boff[k], bq[k]); Eta.colwise() += eta0.segment(j0, nk);
+      if (fam[k] == 0) { const Mat Rr = (-Eta).colwise() + y.segment(j0, nk); const RowVec r2 = Rr.colwise().squaredNorm();
+        R2.row(k) = r2; s.array() += -nk * (std::log(sig[k]) + 0.5 * LOG2PI) - 0.5 * r2.array() / (sig[k] * sig[k]); }
+      else if (fam[k] == 1) {
+        const Eigen::ArrayXXd E = Eta.array(), sp = E.max(0.0) + (-E.abs()).exp().log1p();   // log(1 + e^eta)
+        s.array() += (E.colwise() * y.segment(j0, nk).array() - sp.colwise() * ntr.segment(j0, nk).array()).colwise().sum();
+        Mu.middleRows(j0 - l0, nk) = (1 / (1 + (-E).exp())).matrix(); }
+      else { const Eigen::ArrayXXd E = Eta.array(), mu = E.exp();
+        s.array() += (E.colwise() * y.segment(j0, nk).array() - mu).colwise().sum();
+        Mu.middleRows(j0 - l0, nk) = mu.matrix(); }
+      j0 = j1;
+    }
+    if (delta[i] > 0) { s += ZT.row(i) * B; s.array() += lhT0[i]; }
+    // hazard at the quadrature points, node by node (KN x nq). On the tensor grid b = bhat + C z the exponent is
+    // c_t + sum_d w_td z_{k_d} with w_t = C' Zs_t, so exp() factorizes over dimensions: nq Q nK exponentials and
+    // products instead of nq KN exponentials
+    Mat HmT(KN, nq);
+    {
+      const Mat Zq = Zs.middleRows(q0, nq); const Mat Wt = Zq * Ci.triangularView<Eigen::Lower>();      // nq x Q
+      const Vec c0 = (logc.segment(q0, nq) + Zq * bhat.row(i).transpose()).array().exp().matrix();
+      std::vector<double> P(KN), E(nK);
       for (int t = 0; t < nq; ++t) {
-        int p = q0 + t; double m = ms0[p], dm = slope ? dms0[p] : 0;
-        for (int a = 0; a < q; ++a) { m += Zs(p, a) * b[a]; if (slope) dm += dZs(p, a) * b[a]; }
-        double h = std::exp(logc[p] + a1 * m + a2 * dm);
-        mk[(size_t)k * nq + t] = m; dk[(size_t)k * nq + t] = dm; hk[(size_t)k * nq + t] = h; H += h;
+        int len = 1; P[0] = c0[t];
+        for (int d = 0; d < Q; ++d) {
+          for (int m = 0; m < nK; ++m) E[m] = std::exp(Wt(t, d) * z1[m]);
+          for (int m = nK - 1; m >= 0; --m) for (int r = 0; r < len; ++r) P[(size_t)m * len + r] = P[r] * E[m];
+          len *= nK;
+        }
+        std::copy(P.begin(), P.end(), HmT.col(t).data());
       }
-      s -= H;
-      lk[k] = s + lw[k] + ldC;
-      if (lk[k] > M) M = lk[k];
     }
-    double tot = 0; for (int k = 0; k < K; ++k) tot += std::exp(lk[k] - M);
+    s -= HmT.rowwise().sum().transpose();
+    const double M = s.maxCoeff(); const double tot = (s.array() - M).exp().sum();
     ll[i] = M + std::log(tot);
-    double er2 = 0, emT = 0, edmT = 0;
-    for (int k = 0; k < K; ++k) {
-      double p = std::exp(lk[k] - ll[i]); if (p < 1e-300) continue;
-      er2 += p * r2k[k]; emT += p * mTk[k]; edmT += p * dmTk[k];
-      for (int a = 0; a < q; ++a) { double ba = bk[(size_t)k * q + a]; Eb(i, a) += p * ba; for (int c = 0; c < q; ++c) Ebb(i, a + q * c) += p * ba * bk[(size_t)k * q + c]; }
-      for (int t = 0; t < nq; ++t) { double h = p * hk[(size_t)k * nq + t]; Eh[q0 + t] += h; Ehm[q0 + t] += h * mk[(size_t)k * nq + t]; Ehd[q0 + t] += h * dk[(size_t)k * nq + t]; }
-    }
-    Er2[i] = er2; EmT[i] = emT; EdmT[i] = edmT;
+    const Vec p = (s.array() - ll[i]).exp().matrix().transpose();
+    const Mat Bp = B * p.asDiagonal();
+    Eb.row(i) = (B * p).transpose();
+    const Mat BB = Bp * B.transpose(); for (int c = 0; c < Q; ++c) for (int a = 0; a < Q; ++a) Ebb(i, a + Q * c) = BB(a, c);
+    Er2.row(i) = (R2 * p).transpose();
+    if (l1 > l0) for (int j = l0; j < l1; ++j) if (fam[mk[j]] != 0) Emu[j] = Mu.row(j - l0).dot(p);
+    Eh.segment(q0, nq) = HmT.transpose() * p;
+    Ehb.middleRows(q0, nq) = HmT.transpose() * Bp.transpose();
   }
-  return List::create(_["ll"] = ll, _["Eb"] = Eb, _["Ebb"] = Ebb, _["Er2"] = Er2, _["EmT"] = EmT, _["EdmT"] = EdmT, _["Eh"] = Eh, _["Ehm"] = Ehm, _["Ehd"] = Ehd);
+  return List::create(_["ll"] = ll, _["Eb"] = Eb, _["Ebb"] = Ebb, _["Er2"] = Er2, _["Emu"] = Emu, _["Eh"] = Eh, _["Ehb"] = Ehb);
 }
