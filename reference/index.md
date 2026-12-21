@@ -64,7 +64,7 @@
 - [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md)
   : Quantile regression at several quantiles
 - [`robust()`](https://nateoconnellphd.github.io/omnireg/reference/robust.md)
-  : Robust linear regression
+  : Robust linear regression and robust linear mixed models
 - [`svy_design()`](https://nateoconnellphd.github.io/omnireg/reference/svy_design.md)
   : Survey design specification
 - [`multinomial()`](https://nateoconnellphd.github.io/omnireg/reference/multinomial.md)

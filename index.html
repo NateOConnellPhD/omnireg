@@ -130,7 +130,7 @@
 <tr>
 <td>Robust regression</td>
 <td>
-<code>family = robust("MM")</code> (MM-estimator: fast-S start, bisquare, 95% efficiency, Croux–Dhaene–Hoorelbeke covariance) or <code>robust("M", psi = "huber" / "bisquare" / "hampel")</code> (IRLS with MAD scale); with <code>family = binomial()</code> or <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson()</a></code> inside, the Cantoni–Ronchetti robust quasi-likelihood</td>
+<code>family = robust("MM")</code> (MM-estimator: fast-S start, bisquare, 95% efficiency, Croux–Dhaene–Hoorelbeke covariance) or <code>robust("M", psi = "huber" / "bisquare" / "hampel")</code> (IRLS with MAD scale); with <code>family = binomial()</code> or <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson()</a></code> inside, the Cantoni–Ronchetti robust quasi-likelihood. With random effects, a robust linear mixed model by Koller’s (2016) design-adaptive scale equations (DAS-tau): Huberized Henderson equations for the fixed and random effects, design-adaptive scale equations for the residual SD and each variance component, for scalar, <code><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag()</a></code> and <code>homdiag()</code> terms on crossed or nested factors</td>
 </tr>
 <tr>
 <td>Survey designs</td>
@@ -2408,7 +2408,7 @@
 <li>Kenward-Roger beyond n = 4,000 when no set of random-effect terms with at most 500 columns separates the observations into blocks of at most 2,000; Satterthwaite covers these.</li>
 <li>Marginal (bam-style) discretization of tensor products: they are binned jointly (200 values per axis).</li>
 <li>Group penalties in mixed models, and selection of correlated (unstructured) random effects; cross-validation over the relaxed lasso’s blend parameter (the relaxed fit is the full refit); O’Connell’s procedure for multinomial and Cox models (they use cross-validation).</li>
-<li>Robust linear mixed models. Survey-weighted mixed models with more than two levels or crossed factors.</li>
+<li>Robust linear mixed models with correlated random effects (unstructured blocks); diagonal terms are fitted. Survey-weighted mixed models with more than two levels or crossed factors.</li>
 <li>Natural (as opposed to interventional) effects under exposure-induced mediator-outcome confounding, which are not identified (lavaan-style path models are out of scope).</li>
 <li>
 <code>nAGQ &gt; 1</code> and analytic Laplace gradients for multinomial models with crossed random effects (they use the dense path).</li>

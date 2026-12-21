@@ -95,7 +95,7 @@ their default values and settings of the computation (`start`,
 | Survival | `Surv(time, status)`, `Surv(start, stop, status)` (counting process) and `Surv(..., type = "interval2")` responses. Cox models (the default family for a [`Surv()`](https://nateoconnellphd.github.io/omnireg/reference/Surv.md) response; `cox(ties = "efron" / "breslow")`) with `strata()`, `cluster()` and random effects (log-normal frailties, random slopes, nested terms; integrated partial likelihood as coxme) or a shared gamma frailty (`cox(frailty = "gamma")`, as coxph); Fine-Gray competing risks with `fine_gray(cause)`; AFT and Tobit models with right, left and interval censoring and random effects. See [Survival models](#survival-models) |
 | Repeated measures (MMRM) | `correlation = us(visit \| subject)`, [`toep()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`toeph()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`cs()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`csh()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`ar1()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`ar1h()`](https://nateoconnellphd.github.io/omnireg/reference/us.md): residual covariance over visits, as the mmrm package and SAS’s REPEATED statement; Satterthwaite (default) or Kenward-Roger df, with `ddf = "KR-observed"` for mmrm’s `"Kenward-Roger-Linear"` |
 | Quantile regression | `family = quantile_reg(tau)`: Frisch-Newton interior point (Koenker), purified to the exact LP vertex; SEs `vcov = "nid"` (default), `"iid"`, `"ker"`, `"boot"` (cluster bootstrap with `cluster =`); [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md) fits a grid of quantiles and plots the coefficient paths. With a random-effects term it is a linear quantile mixed model (asymmetric Laplace errors, Gaussian random effects, as lqmm): one random effect per group has an exact marginal likelihood, several use an adaptive Gauss-Hermite rule in the effects other than the intercept, which is still integrated exactly; SEs `vcov = "sandwich"` (cluster sandwich, default), `"model"` or `"boot"` |
-| Robust regression | `family = robust("MM")` (MM-estimator: fast-S start, bisquare, 95% efficiency, Croux–Dhaene–Hoorelbeke covariance) or `robust("M", psi = "huber" / "bisquare" / "hampel")` (IRLS with MAD scale); with `family = binomial()` or [`poisson()`](https://rdrr.io/r/stats/family.html) inside, the Cantoni–Ronchetti robust quasi-likelihood |
+| Robust regression | `family = robust("MM")` (MM-estimator: fast-S start, bisquare, 95% efficiency, Croux–Dhaene–Hoorelbeke covariance) or `robust("M", psi = "huber" / "bisquare" / "hampel")` (IRLS with MAD scale); with `family = binomial()` or [`poisson()`](https://rdrr.io/r/stats/family.html) inside, the Cantoni–Ronchetti robust quasi-likelihood. With random effects, a robust linear mixed model by Koller’s (2016) design-adaptive scale equations (DAS-tau): Huberized Henderson equations for the fixed and random effects, design-adaptive scale equations for the residual SD and each variance component, for scalar, [`diag()`](https://rdrr.io/r/base/diag.html) and `homdiag()` terms on crossed or nested factors |
 | Survey designs | `reg(..., design = svy_design(ids = ~ psu, strata = ~ s, weights = ~ w, fpc = ~ N))` for linear models and GLMs: Taylor-linearization covariance with multistage designs, finite-population corrections, lonely-PSU options and domain estimation (`subset`), with design df (survey’s `svyglm`). Two-level mixed models (Gaussian, binomial, Poisson) by multilevel pseudo-likelihood with `weights = ~ cluster_weight + unit_weight` and the design-based sandwich (Pfeffermann et al. 1998; Rabe-Hesketh & Skrondal 2006) |
 | Multi-response mixed models | `reg(list(y1 ~ x, y2 ~ x + z), data, multi = reg_mvspec(~ 1 \| id))` (or [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)): Gaussian outcomes with their own fixed effects, random effects correlated across outcomes and an unstructured residual covariance across outcomes within a row |
 | Nonlinear mixed models | `reg(model, data, nonlinear = reg_nlspec(fixed, random, start))` (or [`reg_nl()`](https://nateoconnellphd.github.io/omnireg/reference/reg_nl.md)): Lindstrom-Bates (nlme’s algorithm) with `us` or `diag` random effects, ML or REML; without `random`, Gauss-Newton nonlinear least squares |
@@ -1445,8 +1445,9 @@ Newer models (this machine, seconds):
   lasso’s blend parameter (the relaxed fit is the full refit);
   O’Connell’s procedure for multinomial and Cox models (they use
   cross-validation).
-- Robust linear mixed models. Survey-weighted mixed models with more
-  than two levels or crossed factors.
+- Robust linear mixed models with correlated random effects
+  (unstructured blocks); diagonal terms are fitted. Survey-weighted
+  mixed models with more than two levels or crossed factors.
 - Natural (as opposed to interventional) effects under exposure-induced
   mediator-outcome confounding, which are not identified (lavaan-style
   path models are out of scope).
@@ -1527,7 +1528,7 @@ own term.
 - [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md)
   : Quantile regression at several quantiles
 - [`robust()`](https://nateoconnellphd.github.io/omnireg/reference/robust.md)
-  : Robust linear regression
+  : Robust linear regression and robust linear mixed models
 - [`svy_design()`](https://nateoconnellphd.github.io/omnireg/reference/svy_design.md)
   : Survey design specification
 - [`multinomial()`](https://nateoconnellphd.github.io/omnireg/reference/multinomial.md)
