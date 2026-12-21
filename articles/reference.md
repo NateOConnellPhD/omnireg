@@ -393,6 +393,7 @@ Methods for the other result classes:
 | reg_simres | plot, print |
 | reg_stdcoef | print |
 | reg_surv_ate | print |
+| reg_svymixed | print, summary |
 | reg_table_list | print |
 | reg_td_accuracy | plot, print |
 | reg_trimfill | print |
@@ -401,6 +402,7 @@ Methods for the other result classes:
 | reg_varspec | formula, print |
 | reg_zph | print |
 | summary.reg_pen | print |
+| summary.reg_svymixed | print |
 | summary.regfit | print |
 
 ### 10. Computation
@@ -499,7 +501,7 @@ reg(
 | `dispformula` | one-sided formula for the log dispersion (NB2 size k, Gamma shape, beta precision); default ~1 (constant) |
 | `penalty` | "none", "firth" (Firth’s bias-reduction penalty; binomial and Poisson models without random effects), or a penalty for penalized regression: [`lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md), [`elastic_net()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md), [`ridge()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md), [`mcp()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md), [`scad()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md), [`group_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md), [`sparse_group_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md), [`adaptive_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md) (gaussian, binomial, Poisson and other GLM families, multinomial, several gaussian responses (`cbind(y1, y2) ~ …`) and Cox models; with random-effects terms, the fixed effects of linear and generalized linear mixed models, see the "Mixed models" section of reg_penalties). The penalty level is chosen as `tune` says. Penalized fits give no standard errors. |
 | `tune` | for penalized fits: how the penalty level is chosen, [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md) (default: O’Connell’s procedure for the lasso and elastic net, cross-validation otherwise; BIC for mixed models) |
-| `nAGQ` | number of adaptive Gauss-Hermite points (1 = Laplace); \> 1 needs a single scalar random-effects term |
+| `nAGQ` | number of adaptive Gauss-Hermite points per random-effect dimension (1 = Laplace); \> 1 needs the random-effects terms on one grouping factor, or on factors nested in one another (integrated level by level) |
 | `contrasts` | contrasts for factors, as in model.matrix |
 | `control` | list: factr, pgtol, maxit, m (L-BFGS-B settings) |
 | `method` | "likelihood" (default: ML, REML or Laplace / quadrature) or "bayes" (posterior sampling of the same model by NUTS; see prior, chains, iter). Gaussian models integrate the random effects out analytically. |
@@ -520,7 +522,7 @@ reg(
 | `select` | smooth-term selection (as mgcv’s `select = TRUE`): each smooth also gets a penalty on its null space, so the whole term can be shrunk out of the model |
 | `discrete` | for large data with smooth terms (as mgcv’s `bam(discrete = TRUE)`): the smooths’ covariates are rounded to an equal-spaced grid (1000 values for one-variable smooths, 200 per axis for two-variable smooths, 40 for more; or a number of values given here), and the engine forms its cross-products over the distinct basis rows instead of all observations. An approximation: the fit is the model for the rounded covariates. |
 | `pql` | fit binomial and poisson models by penalized quasi-likelihood (performance iteration, as [`mgcv::bam`](https://rdrr.io/pkg/mgcv/man/bam.html)): each step fits the weighted gaussian working model by REML (or ML), with the scale held at 1. Much faster than the Laplace fit for large data; the estimates are PQL’s, which can be biased for binary data with large variance components. Every method then works on the fit as usual. With a `penalty` and random effects, `pql = TRUE` fits the penalized GLMM by penalized quasi-likelihood (as glmmLasso) instead of the penalized Laplace likelihood. |
-| `design` | a complex survey design from svy_design(): design-weighted estimates with linearization standard errors |
+| `design` | a complex survey design from svy_design(): design-weighted estimates with linearization standard errors. With random effects (one grouping factor, Gaussian, binomial or Poisson), a two-level model by multilevel pseudo-likelihood with `svy_design(weights = ~ cluster_weight + unit_weight)` and the design-based sandwich covariance |
 | `mediation` | causal mediation: [`reg_med()`](https://nateoconnellphd.github.io/omnireg/reference/reg_med.md) with the mediator models; `formula` is then the outcome model, each mediator model is fitted with the same data, weights and other arguments, and the result is that of [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md) on the fits |
 | `nonlinear` | nonlinear mixed model: [`reg_nlspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is `⁠response ~ nonlinear expression⁠` (fitted by [`reg_nl()`](https://nateoconnellphd.github.io/omnireg/reference/reg_nl.md)) |
 | `multi` | several responses with shared random effects and correlated residuals: [`reg_mvspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is a list of formulas, one per response (fitted by [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)) |
@@ -1176,7 +1178,8 @@ svy_design(
   fpc = NULL,
   nest = FALSE,
   lonely_psu = c("fail", "adjust", "average", "remove", "certainty"),
-  subset = NULL
+  subset = NULL,
+  scale = c("size", "effective", "none")
 )
 ```
 
@@ -1188,6 +1191,18 @@ svy_design(
 | `nest` | relabel PSU ids within strata |
 | `lonely_psu` | "fail", "adjust", "average", "remove" or "certainty" |
 | `subset` | optional logical expression (evaluated in the data): a domain; the variance keeps every PSU |
+| `scale` | models with random effects: how the unit weights are scaled within each cluster before they enter the cluster’s likelihood: "size" (to sum to the cluster’s sample size, the default), "effective" (to its effective sample size, (sum w)^2 / sum w^2) or "none" |
+
+##### Details
+
+With random effects in the formula (two-level designs: every term on one
+grouping factor), `weights` takes two variables,
+`~ cluster_weight + unit_weight`: the clusters’ sampling weights and the
+units’ weights given their cluster. The model is fitted by multilevel
+pseudo-likelihood (Pfeffermann et al. 1998; Rabe-Hesketh and Skrondal
+2006) for gaussian, binomial and Poisson families (closed form for
+gaussian, Laplace or `nAGQ` adaptive quadrature otherwise), with
+design-based standard errors; the PSUs default to the clusters.
 
 #### Multinomial (baseline-category logit) family
 
@@ -2731,8 +2746,13 @@ differences (`differences`)
 
 ``` R
 set.seed(1)
-d <- do.call(rbind, lapply(1:60, function(i) { g <- i %% 2; tt <- cumsum(rexp(6, 0.5 + 0.5 * g)); tt <- tt[tt < 5]
-  s <- c(0, tt); data.frame(id = i, g = g, start = s, stop = c(tt, 5), event = c(rep(1, length(tt)), 0)) }))
+one <- function(i) {
+  g <- i %% 2
+  tt <- cumsum(rexp(6, 0.5 + 0.5 * g)); tt <- tt[tt < 5]
+  data.frame(id = i, g = g, start = c(0, tt), stop = c(tt, 5),
+             event = c(rep(1, length(tt)), 0))
+}
+d <- do.call(rbind, lapply(1:60, one))
 reg_mcf(Surv(start, stop, event) ~ g, d, id = "id")
 ```
 
@@ -3387,25 +3407,29 @@ reg_td_accuracy(fit, times, newdata = NULL, B = 0, level = 0.95)
 | `B`       | bootstrap samples for CIs (0 for none)                  |
 | `level`   | confidence level                                        |
 
-#### Joint model of a longitudinal marker and a time to event
+#### Joint model of longitudinal markers and a time to event
 
 Topics: `reg_joint`
 
 ##### Description
 
-Shared-random-effects joint model: the longitudinal model is a fitted
-Gaussian linear mixed model
-([`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md),
-one random-effects term grouped by subject), and the hazard is h_i(t) =
-h0(t) exp(W_i gamma + alpha m_i(t)), where m_i(t) is the subject’s true
-marker value at t (fixed plus random part of the mixed model; with
-`association = “slope”` its time derivative, with "both" the two). The
-baseline hazard is piecewise constant (knots at quantiles of the event
-times, as JM) or Weibull. The marginal likelihood integrates the random
-effects with a Gauss-Hermite rule centred and scaled at each subject’s
-posterior (re-centred at the joint fit until the likelihood settles) and
-the cumulative hazard with Gauss-Legendre points on each baseline
-interval; gradients are analytic.
+Shared-random-effects joint model. Each marker is a fitted mixed model
+from
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+with one random-effects term grouped by subject: a Gaussian LMM, a
+binomial GLMM (logit link) or a Poisson GLMM (log link). The random
+effects of all markers are jointly normal with an unstructured
+covariance, and the hazard is h_i(t) = h0(t) exp(W_i gamma + sum_k
+alpha_k m_ik(t)), where m_ik(t) is marker k’s linear predictor at t
+(fixed plus random part: the true value of a Gaussian marker, the logit
+or log mean of a binomial or Poisson one); with `association = “slope”`
+its time derivative, with "both" the two. The baseline hazard is
+piecewise constant (knots at quantiles of the event times, as JM) or
+Weibull. The marginal likelihood integrates the random effects with a
+Gauss-Hermite rule centred and scaled at each subject’s posterior
+(re-centred at the joint fit until the likelihood settles) and the
+cumulative hazard with Gauss-Legendre points on each baseline interval;
+gradients are analytic.
 
 ##### Usage
 
@@ -3416,7 +3440,7 @@ reg_joint(
   data_surv,
   id,
   time,
-  association = c("value", "slope", "both"),
+  association = "value",
   baseline = c("pwexp", "weibull"),
   knots = 6,
   nK = NULL,
@@ -3429,15 +3453,15 @@ reg_joint(
 
 |  |  |
 |----|----|
-| `long` | fitted longitudinal model: Gaussian LMM from [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) with one random-effects term (subject) |
+| `long` | fitted longitudinal model, or a list of them (one per marker; names label the markers). Each has one random-effects term grouped by `id`, no weights, offsets or residual structures |
 | `surv` | survival formula `⁠Surv(time, status) ~ baseline covariates⁠` |
 | `data_surv` | one row per subject, with the subject identifier |
-| `id` | name of the subject identifier (the grouping variable of the mixed model) |
-| `time` | name of the time variable in the longitudinal model |
-| `association` | "value", "slope" or "both" |
+| `id` | name of the subject identifier (the grouping variable of the mixed models) |
+| `time` | name of the time variable in the longitudinal models |
+| `association` | "value", "slope" or "both"; one for all markers or one per marker |
 | `baseline` | "pwexp" (piecewise constant) or "weibull" |
 | `knots` | number of internal knots of the piecewise-constant baseline |
-| `nK` | Gauss-Hermite nodes per random-effect dimension (default 15, 9, 7 for 1, 2, 3+ dimensions) |
+| `nK` | Gauss-Hermite nodes per random-effect dimension (default 15, 9, 7, 5, 4, 3 for 1, 2, 3, 4, 5, 6+ dimensions in all) |
 | `nGL` | Gauss-Legendre points per baseline interval |
 | `level` | confidence level |
 

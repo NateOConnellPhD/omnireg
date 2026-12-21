@@ -182,7 +182,7 @@
 - [`reg_td_accuracy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_td_accuracy.md)
   : Time-dependent prediction accuracy of survival models
 - [`reg_joint()`](https://nateoconnellphd.github.io/omnireg/reference/reg_joint.md)
-  : Joint model of a longitudinal marker and a time to event
+  : Joint model of longitudinal markers and a time to event
 - [`reg_plot_survival()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_survival.md)
   : Survival curves from a Cox model
 

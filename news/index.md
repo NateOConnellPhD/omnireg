@@ -2,6 +2,77 @@
 
 ## omnireg (development version)
 
+### Nested quadrature, survey-weighted mixed models, Kenward-Roger at scale, multi-marker joint models
+
+- `nAGQ > 1` with nested grouping factors
+  (`(1 | school) + (1 | school:class)`, random slopes at any level):
+  adaptive Gauss-Hermite quadrature level by level, each inner level
+  integrated given the outer ones (block elimination over the nesting
+  tree, as Pinheiro & Chao 2006). One node equals the Laplace
+  approximation exactly; 25 nodes equal a 100-point fixed rule to 1e-9.
+  Threads split the outermost groups and the sums keep their order, so
+  results are the same for any thread count. Crossed factors still use
+  the Laplace approximation, with an error that says so.
+- Survey-weighted two-level mixed models:
+  `reg(y ~ x + (1 | school), data, design = svy_design(ids = ~ school, weights = ~ w_school + w_pupil))`
+  for Gaussian, binomial (logit, probit, cloglog) and Poisson models, by
+  multilevel pseudo-likelihood (Pfeffermann et al. 1998; Rabe-Hesketh &
+  Skrondal 2006) with the level-1 weights scaled to the cluster size
+  (default), the effective size, or left as given
+  (`svy_design(scale = )`). The covariance is the design-based sandwich
+  with the design’s PSUs and strata (by default the clusters). Gaussian
+  fits are in closed form; the others integrate by adaptive
+  Gauss-Hermite quadrature (`nAGQ`). The pseudo-log-likelihood and
+  estimates equal WeMix’s to 1e-8, in 0.05-0.25 s against WeMix’s 3 s;
+  the sandwich equals the explicit formula to 8 digits (WeMix’s own
+  standard errors differ from it by 0.02-0.3%).
+- Kenward-Roger with residual structures beyond 4,000 observations. V
+  splits into the blocks that the residual clusters and the
+  random-effect levels connect, and every piece of Kenward and Roger’s
+  adjustment is a sum over the blocks (src/krblock.cpp, threaded).
+  Random-effect terms that join the blocks, such as a site effect over
+  subjects with their own residual structure, crossed factors or
+  smooths, go through the Woodbury identity on their columns. On 18,000
+  observations an MMRM’s Kenward-Roger takes 0.02-0.12 s (it stopped at
+  4,000 before); the block and Woodbury results equal the dense
+  computation to 1e-10 (1e-8 where both use second differences of a
+  structure). Plain mixed models with more random effects than the dense
+  limit (6,000) now get Kenward-Roger too when their factors are nested.
+- Satterthwaite with residual structures uses the same block algebra for
+  the information of the variance parameters and the Jacobian of the
+  coefficients’ covariance.
+  [`summary()`](https://rdrr.io/r/base/summary.html) of a
+  40,000-observation MMRM with a site effect went from 5.2 s to 0.6 s,
+  and the df are closer to mmrm’s (5e-8 relative at a common optimum,
+  against 6e-5 before, when the deviance was differentiated twice
+  numerically).
+- Kenward-Roger with prior weights and a residual structure (or `map`)
+  now puts the weights in V (residual variance sigma^2 / w_i); the dense
+  path had left them out, and its observed information had used the
+  weighted response. Weighted mixed models without residual structures
+  were right before and are unchanged.
+- [`reg_joint()`](https://nateoconnellphd.github.io/omnireg/reference/reg_joint.md)
+  takes several markers:
+  `reg_joint(list(sbp = fit1, hiv = fit2), Surv(T, d) ~ x, ...)`, with
+  the random effects of all markers jointly normal (unstructured
+  covariance) and an association per marker
+  (`association = c("both", "value")`). Markers may be binomial (logit)
+  or Poisson (log) GLMMs as well as Gaussian; the hazard then depends on
+  the marker’s linear predictor. The likelihood equals a brute-force
+  product rule to 1e-10 for Gaussian markers, and the score is zero at
+  the estimates. The C++ evaluation now works on all nodes at once and
+  factorizes the hazard’s exponentials over the tensor grid: a
+  two-marker model with four random effects on 300 subjects fits in 6 s
+  (46 s with the earlier loop).
+- Profile-likelihood intervals for a random-intercept SD: over 400
+  simulated data sets (30 groups of 5), the endpoints of
+  [`reg_profile()`](https://nateoconnellphd.github.io/omnireg/reference/reg_profile.md)
+  equal lme4’s `confint(method = "profile")` to 2.4e-6, and both cover
+  the true value 93.8% of the time. The under-coverage with 30 groups
+  belongs to the likelihood-ratio interval, not to omnireg.
+- [`reg_mcf()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mcf.md)’s
+  example lines are shorter (R CMD check note).
+
 ### Validation suite and what it fixed
 
 - `tools/validation/` (not part of the built package) checks omnireg

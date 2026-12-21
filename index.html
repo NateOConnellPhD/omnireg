@@ -135,7 +135,7 @@
 <tr>
 <td>Survey designs</td>
 <td>
-<code>reg(..., design = svy_design(ids = ~ psu, strata = ~ s, weights = ~ w, fpc = ~ N))</code> for linear models and GLMs: Taylor-linearization covariance with multistage designs, finite-population corrections, lonely-PSU options and domain estimation (<code>subset</code>), with design df (survey’s <code>svyglm</code>)</td>
+<code>reg(..., design = svy_design(ids = ~ psu, strata = ~ s, weights = ~ w, fpc = ~ N))</code> for linear models and GLMs: Taylor-linearization covariance with multistage designs, finite-population corrections, lonely-PSU options and domain estimation (<code>subset</code>), with design df (survey’s <code>svyglm</code>). Two-level mixed models (Gaussian, binomial, Poisson) by multilevel pseudo-likelihood with <code>weights = ~ cluster_weight + unit_weight</code> and the design-based sandwich (Pfeffermann et al. 1998; Rabe-Hesketh &amp; Skrondal 2006)</td>
 </tr>
 <tr>
 <td>Multi-response mixed models</td>
@@ -186,7 +186,7 @@
 </tr>
 <tr>
 <td>Other</td>
-<td>prior weights, offsets (formula or argument); <code>nAGQ &gt; 1</code> adaptive Gauss-Hermite quadrature for random effects on one grouping factor (any number of terms and columns, in the mean, zero and dispersion parts); <code>penalty = "firth"</code> for binomial and Poisson models, with or without random effects; <code>pql = TRUE</code> penalized quasi-likelihood for binomial and Poisson models</td>
+<td>prior weights, offsets (formula or argument); <code>nAGQ &gt; 1</code> adaptive Gauss-Hermite quadrature for random effects on one grouping factor (any number of terms and columns, in the mean, zero and dispersion parts) or on nested factors (school/class/pupil, integrated level by level); <code>penalty = "firth"</code> for binomial and Poisson models, with or without random effects; <code>pql = TRUE</code> penalized quasi-likelihood for binomial and Poisson models</td>
 </tr>
 </tbody>
 </table>
@@ -278,7 +278,7 @@
 <li>
 <strong>Multi-state models:</strong> <code><a href="reference/reg_msprep.html">reg_msprep()</a></code> builds counting-process data from one row per subject, <code><a href="reference/reg_expand_covs.html">reg_expand_covs()</a></code> gives transition-specific covariates, a Cox model with <code>strata(trans)</code> fits the transition hazards, and <code><a href="reference/reg_msfit.html">reg_msfit()</a></code> / <code><a href="reference/reg_probtrans.html">reg_probtrans()</a></code> / <code><a href="reference/reg_elos.html">reg_elos()</a></code> give cumulative hazards, Aalen-Johansen transition probabilities with SEs, and expected length of stay; <code><a href="reference/reg_mssample.html">reg_mssample()</a></code> predicts Markov and semi-Markov (clock-reset) models by simulating paths in C++ (a million paths in 0.1 s).</li>
 <li>
-<strong>Joint models:</strong> <code>reg_joint(long_fit, Surv(T, d) ~ w, surv_data, id, time)</code> links a Gaussian mixed model for a marker to the hazard through the marker’s current value and/or slope (piecewise-constant or Weibull baseline), by maximum likelihood with an adaptive Gauss-Hermite rule and analytic gradients.</li>
+<strong>Joint models:</strong> <code>reg_joint(long_fit, Surv(T, d) ~ w, surv_data, id, time)</code> links a mixed model for a marker to the hazard through the marker’s current value and/or slope (piecewise-constant or Weibull baseline), by maximum likelihood with an adaptive Gauss-Hermite rule and analytic gradients. <code>long_fit</code> can be a list of fits, one per marker (Gaussian, binomial or Poisson), whose random effects are jointly normal with an unstructured covariance.</li>
 </ul>
 </div>
 <div class="section level2">
@@ -427,7 +427,8 @@
 <li>For non-gaussian models the working model is on the response scale with inverse-variance weights (Pustejovsky &amp; Tipton 2018), extended to random effects nested in the clusters.</li>
 </ul>
 </li>
-<li>Kenward-Roger also covers residual correlation and variance structures and models with <code>map</code>. With residual structures it works on dense n × n matrices (up to n = 4,000). Unstructured and diagonal terms take their covariance elements as parameters; compound-symmetric residuals are linear in a variance and a covariance; other structures include Kenward and Roger’s second-derivative terms, as SAS’s default.</li>
+<li>Kenward-Roger also covers residual correlation and variance structures and models with <code>map</code>. V is split into the blocks that residual clusters and random-effect levels connect, and every trace is a sum over blocks; random-effect terms that join the blocks (a site effect over subjects, crossed factors, smooths) go through the Woodbury identity. An MMRM on 18,000 observations takes 0.1 s. Only when no set of terms with at most 500 columns separates the observations does it fall back to dense n × n matrices (up to n = 4,000). Unstructured and diagonal terms take their covariance elements as parameters; compound-symmetric residuals are linear in a variance and a covariance; other structures include Kenward and Roger’s second-derivative terms, as SAS’s default.</li>
+<li>With residual structures, the Satterthwaite pieces (the information of the variance parameters and the Jacobian of the covariance of the coefficients) come from the same block algebra: the observed REML information is exact up to the second derivatives of the structure, where the earlier route differentiated the deviance twice numerically.</li>
 <li>Robust and Kenward-Roger covariances with <code>map</code> are computed in the free coefficients.</li>
 </ul>
 </li>
@@ -2402,13 +2403,13 @@
 </h2>
 <ul>
 <li>Bayesian fits with residual correlation or variance structures, or with tied covariance parameters in <code>map</code>. Bayesian effects that involve <code>s()</code> smooths hold the smooth’s penalized coefficients at their posterior-mean estimates.</li>
-<li>AGQ with more than one grouping factor (crossed or nested terms).</li>
-<li>CR2 when random effects cross the clusters (smooth terms included); CR0/CR1 work there.</li>
-<li>Kenward-Roger with residual structures or <code>map</code> beyond n = 4,000 (dense matrices); Satterthwaite covers these.</li>
+<li>AGQ with crossed grouping factors (nested factors are integrated level by level; crossed ones use the Laplace approximation).</li>
+<li>CR2 when random effects cross the clusters (smooth terms included): observations in different clusters are then correlated, so the clusters are not independent and the bias-reduced correction is not defined (clubSandwich refuses these models too). CR0/CR1 work there.</li>
+<li>Kenward-Roger beyond n = 4,000 when no set of random-effect terms with at most 500 columns separates the observations into blocks of at most 2,000; Satterthwaite covers these.</li>
 <li>Marginal (bam-style) discretization of tensor products: they are binned jointly (200 values per axis).</li>
 <li>Group penalties in mixed models, and selection of correlated (unstructured) random effects; cross-validation over the relaxed lasso’s blend parameter (the relaxed fit is the full refit); O’Connell’s procedure for multinomial and Cox models (they use cross-validation).</li>
-<li>Robust linear mixed models (no reference implementation to validate against here); survey designs for mixed models (<code>design =</code> takes linear models and GLMs).</li>
-<li>Joint models with more than one marker or a non-Gaussian marker; natural (as opposed to interventional) effects under exposure-induced mediator-outcome confounding, which are not identified (lavaan-style path models are out of scope).</li>
+<li>Robust linear mixed models. Survey-weighted mixed models with more than two levels or crossed factors.</li>
+<li>Natural (as opposed to interventional) effects under exposure-induced mediator-outcome confounding, which are not identified (lavaan-style path models are out of scope).</li>
 <li>
 <code>nAGQ &gt; 1</code> and analytic Laplace gradients for multinomial models with crossed random effects (they use the dense path).</li>
 </ul>

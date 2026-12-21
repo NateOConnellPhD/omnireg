@@ -96,7 +96,7 @@ their default values and settings of the computation (`start`,
 | Repeated measures (MMRM) | `correlation = us(visit \| subject)`, [`toep()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`toeph()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`cs()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`csh()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`ar1()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`ar1h()`](https://nateoconnellphd.github.io/omnireg/reference/us.md): residual covariance over visits, as the mmrm package and SAS’s REPEATED statement; Satterthwaite (default) or Kenward-Roger df, with `ddf = "KR-observed"` for mmrm’s `"Kenward-Roger-Linear"` |
 | Quantile regression | `family = quantile_reg(tau)`: Frisch-Newton interior point (Koenker), purified to the exact LP vertex; SEs `vcov = "nid"` (default), `"iid"`, `"ker"`, `"boot"` (cluster bootstrap with `cluster =`); [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md) fits a grid of quantiles and plots the coefficient paths. With a random-effects term it is a linear quantile mixed model (asymmetric Laplace errors, Gaussian random effects, as lqmm): one random effect per group has an exact marginal likelihood, several use an adaptive Gauss-Hermite rule in the effects other than the intercept, which is still integrated exactly; SEs `vcov = "sandwich"` (cluster sandwich, default), `"model"` or `"boot"` |
 | Robust regression | `family = robust("MM")` (MM-estimator: fast-S start, bisquare, 95% efficiency, Croux–Dhaene–Hoorelbeke covariance) or `robust("M", psi = "huber" / "bisquare" / "hampel")` (IRLS with MAD scale); with `family = binomial()` or [`poisson()`](https://rdrr.io/r/stats/family.html) inside, the Cantoni–Ronchetti robust quasi-likelihood |
-| Survey designs | `reg(..., design = svy_design(ids = ~ psu, strata = ~ s, weights = ~ w, fpc = ~ N))` for linear models and GLMs: Taylor-linearization covariance with multistage designs, finite-population corrections, lonely-PSU options and domain estimation (`subset`), with design df (survey’s `svyglm`) |
+| Survey designs | `reg(..., design = svy_design(ids = ~ psu, strata = ~ s, weights = ~ w, fpc = ~ N))` for linear models and GLMs: Taylor-linearization covariance with multistage designs, finite-population corrections, lonely-PSU options and domain estimation (`subset`), with design df (survey’s `svyglm`). Two-level mixed models (Gaussian, binomial, Poisson) by multilevel pseudo-likelihood with `weights = ~ cluster_weight + unit_weight` and the design-based sandwich (Pfeffermann et al. 1998; Rabe-Hesketh & Skrondal 2006) |
 | Multi-response mixed models | `reg(list(y1 ~ x, y2 ~ x + z), data, multi = reg_mvspec(~ 1 \| id))` (or [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)): Gaussian outcomes with their own fixed effects, random effects correlated across outcomes and an unstructured residual covariance across outcomes within a row |
 | Nonlinear mixed models | `reg(model, data, nonlinear = reg_nlspec(fixed, random, start))` (or [`reg_nl()`](https://nateoconnellphd.github.io/omnireg/reference/reg_nl.md)): Lindstrom-Bates (nlme’s algorithm) with `us` or `diag` random effects, ML or REML; without `random`, Gauss-Newton nonlinear least squares |
 | Random effects | lme4 syntax: `(1 \| g)`, `(1 + x \| g)`, `(x \|\| g)`, nested `(1 \| a/b)`, crossed terms, any number of terms |
@@ -107,7 +107,7 @@ their default values and settings of the computation (`start`,
 | Zero-inflation, hurdles and dispersion | `ziformula` (logit model for structural zeros with count families and [`betabinomial()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md); with a truncated family, [`Gamma()`](https://rdrr.io/r/stats/family.html) or [`lognormal()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) it is a hurdle model) and `dispformula` (log model for the family’s dispersion, gaussian included). Both take fixed effects and random effects, e.g. `ziformula = ~ x + (1 \| site)`, as in glmmTMB |
 | REML | profiled REML for linear mixed models (the default there); `REML = TRUE` for any other family integrates the fixed effects out with the random effects in the Laplace approximation, as glmmTMB’s REML |
 | Fixed and tied parameters | `map = list(beta = c(1, NA, 2, 2), cov = ..., zi = ..., disp = ..., family = ...)`: NA fixes a parameter at its value in `start`, equal values tie parameters (as glmmTMB’s map) |
-| Other | prior weights, offsets (formula or argument); `nAGQ > 1` adaptive Gauss-Hermite quadrature for random effects on one grouping factor (any number of terms and columns, in the mean, zero and dispersion parts); `penalty = "firth"` for binomial and Poisson models, with or without random effects; `pql = TRUE` penalized quasi-likelihood for binomial and Poisson models |
+| Other | prior weights, offsets (formula or argument); `nAGQ > 1` adaptive Gauss-Hermite quadrature for random effects on one grouping factor (any number of terms and columns, in the mean, zero and dispersion parts) or on nested factors (school/class/pupil, integrated level by level); `penalty = "firth"` for binomial and Poisson models, with or without random effects; `pql = TRUE` penalized quasi-likelihood for binomial and Poisson models |
 
 ## Generalized additive models
 
@@ -380,10 +380,12 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
   paths in C++ (a million paths in 0.1 s).
 - **Joint models:**
   `reg_joint(long_fit, Surv(T, d) ~ w, surv_data, id, time)` links a
-  Gaussian mixed model for a marker to the hazard through the marker’s
-  current value and/or slope (piecewise-constant or Weibull baseline),
-  by maximum likelihood with an adaptive Gauss-Hermite rule and analytic
-  gradients.
+  mixed model for a marker to the hazard through the marker’s current
+  value and/or slope (piecewise-constant or Weibull baseline), by
+  maximum likelihood with an adaptive Gauss-Hermite rule and analytic
+  gradients. `long_fit` can be a list of fits, one per marker (Gaussian,
+  binomial or Poisson), whose random effects are jointly normal with an
+  unstructured covariance.
 
 ## Penalized regression
 
@@ -736,12 +738,23 @@ part of the model.
       with inverse-variance weights (Pustejovsky & Tipton 2018),
       extended to random effects nested in the clusters.
   - Kenward-Roger also covers residual correlation and variance
-    structures and models with `map`. With residual structures it works
-    on dense n × n matrices (up to n = 4,000). Unstructured and diagonal
-    terms take their covariance elements as parameters;
-    compound-symmetric residuals are linear in a variance and a
-    covariance; other structures include Kenward and Roger’s
-    second-derivative terms, as SAS’s default.
+    structures and models with `map`. V is split into the blocks that
+    residual clusters and random-effect levels connect, and every trace
+    is a sum over blocks; random-effect terms that join the blocks (a
+    site effect over subjects, crossed factors, smooths) go through the
+    Woodbury identity. An MMRM on 18,000 observations takes 0.1 s. Only
+    when no set of terms with at most 500 columns separates the
+    observations does it fall back to dense n × n matrices (up to n =
+    4,000). Unstructured and diagonal terms take their covariance
+    elements as parameters; compound-symmetric residuals are linear in a
+    variance and a covariance; other structures include Kenward and
+    Roger’s second-derivative terms, as SAS’s default.
+  - With residual structures, the Satterthwaite pieces (the information
+    of the variance parameters and the Jacobian of the covariance of the
+    coefficients) come from the same block algebra: the observed REML
+    information is exact up to the second derivatives of the structure,
+    where the earlier route differentiated the deviance twice
+    numerically.
   - Robust and Kenward-Roger covariances with `map` are computed in the
     free coefficients.
 - **Random effects:** SDs and correlations with Wald CIs on the log-SD /
@@ -1416,11 +1429,15 @@ Newer models (this machine, seconds):
   with tied covariance parameters in `map`. Bayesian effects that
   involve `s()` smooths hold the smooth’s penalized coefficients at
   their posterior-mean estimates.
-- AGQ with more than one grouping factor (crossed or nested terms).
-- CR2 when random effects cross the clusters (smooth terms included);
-  CR0/CR1 work there.
-- Kenward-Roger with residual structures or `map` beyond n = 4,000
-  (dense matrices); Satterthwaite covers these.
+- AGQ with crossed grouping factors (nested factors are integrated level
+  by level; crossed ones use the Laplace approximation).
+- CR2 when random effects cross the clusters (smooth terms included):
+  observations in different clusters are then correlated, so the
+  clusters are not independent and the bias-reduced correction is not
+  defined (clubSandwich refuses these models too). CR0/CR1 work there.
+- Kenward-Roger beyond n = 4,000 when no set of random-effect terms with
+  at most 500 columns separates the observations into blocks of at most
+  2,000; Satterthwaite covers these.
 - Marginal (bam-style) discretization of tensor products: they are
   binned jointly (200 values per axis).
 - Group penalties in mixed models, and selection of correlated
@@ -1428,11 +1445,9 @@ Newer models (this machine, seconds):
   lasso’s blend parameter (the relaxed fit is the full refit);
   O’Connell’s procedure for multinomial and Cox models (they use
   cross-validation).
-- Robust linear mixed models (no reference implementation to validate
-  against here); survey designs for mixed models (`design =` takes
-  linear models and GLMs).
-- Joint models with more than one marker or a non-Gaussian marker;
-  natural (as opposed to interventional) effects under exposure-induced
+- Robust linear mixed models. Survey-weighted mixed models with more
+  than two levels or crossed factors.
+- Natural (as opposed to interventional) effects under exposure-induced
   mediator-outcome confounding, which are not identified (lavaan-style
   path models are out of scope).
 - `nAGQ > 1` and analytic Laplace gradients for multinomial models with

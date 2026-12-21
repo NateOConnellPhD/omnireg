@@ -157,8 +157,10 @@ reg(
 
 - nAGQ:
 
-  number of adaptive Gauss-Hermite points (1 = Laplace); \> 1 needs a
-  single scalar random-effects term
+  number of adaptive Gauss-Hermite points per random-effect dimension (1
+  = Laplace); \> 1 needs the random-effects terms on one grouping
+  factor, or on factors nested in one another (integrated level by
+  level)
 
 - contrasts:
 
@@ -283,7 +285,11 @@ reg(
 - design:
 
   a complex survey design from svy_design(): design-weighted estimates
-  with linearization standard errors
+  with linearization standard errors. With random effects (one grouping
+  factor, Gaussian, binomial or Poisson), a two-level model by
+  multilevel pseudo-likelihood with
+  `svy_design(weights = ~ cluster_weight + unit_weight)` and the
+  design-based sandwich covariance
 
 - mediation:
 

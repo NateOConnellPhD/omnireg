@@ -826,8 +826,8 @@ models).</p>
 <p>Methods for the other result classes:</p>
 <table class="table">
 <colgroup>
-<col width="19%">
-<col width="80%">
+<col width="21%">
+<col width="78%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">class</th>
@@ -1071,35 +1071,43 @@ ranef, residuals, VarCorr</td>
 <td align="left">print</td>
 </tr>
 <tr class="odd">
+<td align="left">reg_svymixed</td>
+<td align="left">print, summary</td>
+</tr>
+<tr class="even">
 <td align="left">reg_table_list</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_td_accuracy</td>
 <td align="left">plot, print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_trimfill</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_uv</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_varcomb</td>
 <td align="left">formula</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_varspec</td>
 <td align="left">formula, print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_zph</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">summary.reg_pen</td>
+<td align="left">print</td>
+</tr>
+<tr class="even">
+<td align="left">summary.reg_svymixed</td>
 <td align="left">print</td>
 </tr>
 <tr class="odd">
@@ -1360,8 +1368,9 @@ and elastic net, cross-validation otherwise; BIC for mixed models)
 </td>
 <td>
 <p>
-number of adaptive Gauss-Hermite points (1 = Laplace); &gt; 1 needs a
-single scalar random-effects term
+number of adaptive Gauss-Hermite points per random-effect dimension (1 =
+Laplace); &gt; 1 needs the random-effects terms on one grouping factor,
+or on factors nested in one another (integrated level by level)
 </p>
 </td>
 </tr>
@@ -1617,7 +1626,10 @@ of the penalized Laplace likelihood.
 <td>
 <p>
 a complex survey design from svy_design(): design-weighted estimates
-with linearization standard errors
+with linearization standard errors. With random effects (one grouping
+factor, Gaussian, binomial or Poisson), a two-level model by multilevel
+pseudo-likelihood with <code>svy_design(weights = ~ cluster_weight +
+unit_weight)</code> and the design-based sandwich covariance
 </p>
 </td>
 </tr>
@@ -2877,7 +2889,8 @@ Usage
 <span>  fpc <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nest <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  lonely_psu <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fail"</span>, <span class="st">"adjust"</span>, <span class="st">"average"</span>, <span class="st">"remove"</span>, <span class="st">"certainty"</span><span class="op">)</span>,</span>
-<span>  subset <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  subset <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  scale <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"size"</span>, <span class="st">"effective"</span>, <span class="st">"none"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre>
 <h5 id="svy-design-3">
 Arguments
@@ -2926,7 +2939,35 @@ variance keeps every PSU
 </p>
 </td>
 </tr>
+<tr>
+<td>
+<code id="scale">scale</code>
+</td>
+<td>
+<p>
+models with random effects: how the unit weights are scaled within each
+cluster before they enter the cluster’s likelihood: "size" (to sum to
+the cluster’s sample size, the default), "effective" (to its effective
+sample size, (sum w)^2 / sum w^2) or "none"
+</p>
+</td>
+</tr>
 </table>
+<h5 id="svy-design-4">
+Details
+<a class="anchor" aria-label="anchor" href="#svy-design-4"></a>
+</h5>
+<p>
+With random effects in the formula (two-level designs: every term on one
+grouping factor), <code>weights</code> takes two variables, <code>~
+cluster_weight + unit_weight</code>: the clusters’ sampling weights and
+the units’ weights given their cluster. The model is fitted by
+multilevel pseudo-likelihood (Pfeffermann et al. 1998; Rabe-Hesketh and
+Skrondal 2006) for gaussian, binomial and Poisson families (closed form
+for gaussian, Laplace or <code>nAGQ</code> adaptive quadrature
+otherwise), with design-based standard errors; the PSUs default to the
+clusters.
+</p>
 </div>
 <div class="section level4">
 <h4 id="multinomial">Multinomial (baseline-category logit) family<a class="anchor" aria-label="anchor" href="#multinomial"></a>
@@ -6001,8 +6042,13 @@ Examples
 <a class="anchor" aria-label="anchor" href="#reg-mcf-5"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">60</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span> <span class="va">g</span> <span class="op">&lt;-</span> <span class="va">i</span> <span class="op"><a href="https://rdrr.io/r/base/Arithmetic.html" class="external-link">%%</a></span> <span class="fl">2</span>; <span class="va">tt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cumsum.html" class="external-link">cumsum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">0.5</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">g</span><span class="op">)</span><span class="op">)</span>; <span class="va">tt</span> <span class="op">&lt;-</span> <span class="va">tt</span><span class="op">[</span><span class="va">tt</span> <span class="op">&lt;</span> <span class="fl">5</span><span class="op">]</span></span>
-<span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">tt</span><span class="op">)</span>; <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="va">i</span>, g <span class="op">=</span> <span class="va">g</span>, start <span class="op">=</span> <span class="va">s</span>, stop <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">tt</span>, <span class="fl">5</span><span class="op">)</span>, event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">tt</span><span class="op">)</span><span class="op">)</span>, <span class="fl">0</span><span class="op">)</span><span class="op">)</span> <span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">one</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">g</span> <span class="op">&lt;-</span> <span class="va">i</span> <span class="op"><a href="https://rdrr.io/r/base/Arithmetic.html" class="external-link">%%</a></span> <span class="fl">2</span></span>
+<span>  <span class="va">tt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cumsum.html" class="external-link">cumsum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">0.5</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">g</span><span class="op">)</span><span class="op">)</span>; <span class="va">tt</span> <span class="op">&lt;-</span> <span class="va">tt</span><span class="op">[</span><span class="va">tt</span> <span class="op">&lt;</span> <span class="fl">5</span><span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="va">i</span>, g <span class="op">=</span> <span class="va">g</span>, start <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">tt</span><span class="op">)</span>, stop <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">tt</span>, <span class="fl">5</span><span class="op">)</span>,</span>
+<span>             event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">tt</span><span class="op">)</span><span class="op">)</span>, <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">60</span>, <span class="va">one</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/reg_mcf.html">reg_mcf</a></span><span class="op">(</span><span class="fu"><a href="../reference/Surv.html">Surv</a></span><span class="op">(</span><span class="va">start</span>, <span class="va">stop</span>, <span class="va">event</span><span class="op">)</span> <span class="op">~</span> <span class="va">g</span>, <span class="va">d</span>, id <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span></span></code></pre>
 </div>
 <div class="section level4">
@@ -7524,7 +7570,7 @@ confidence level
 </table>
 </div>
 <div class="section level4">
-<h4 id="reg-joint">Joint model of a longitudinal marker and a time to event<a class="anchor" aria-label="anchor" href="#reg-joint"></a>
+<h4 id="reg-joint">Joint model of longitudinal markers and a time to event<a class="anchor" aria-label="anchor" href="#reg-joint"></a>
 </h4>
 <p>Topics: <code>reg_joint</code></p>
 <h5 id="reg-joint-1">
@@ -7532,12 +7578,15 @@ Description
 <a class="anchor" aria-label="anchor" href="#reg-joint-1"></a>
 </h5>
 <p>
-Shared-random-effects joint model: the longitudinal model is a fitted
-Gaussian linear mixed model (<code><a href="../reference/reg.html">reg()</a></code>, one random-effects term
-grouped by subject), and the hazard is h_i(t) = h0(t) exp(W_i gamma +
-alpha m_i(t)), where m_i(t) is the subject’s true marker value at t
-(fixed plus random part of the mixed model; with <code>association =
-“slope”</code> its time derivative, with "both" the two). The baseline
+Shared-random-effects joint model. Each marker is a fitted mixed model
+from <code><a href="../reference/reg.html">reg()</a></code> with one random-effects term grouped by subject:
+a Gaussian LMM, a binomial GLMM (logit link) or a Poisson GLMM (log
+link). The random effects of all markers are jointly normal with an
+unstructured covariance, and the hazard is h_i(t) = h0(t) exp(W_i gamma
++ sum_k alpha_k m_ik(t)), where m_ik(t) is marker k’s linear predictor
+at t (fixed plus random part: the true value of a Gaussian marker, the
+logit or log mean of a binomial or Poisson one); with <code>association
+= “slope”</code> its time derivative, with "both" the two. The baseline
 hazard is piecewise constant (knots at quantiles of the event times, as
 JM) or Weibull. The marginal likelihood integrates the random effects
 with a Gauss-Hermite rule centred and scaled at each subject’s posterior
@@ -7555,7 +7604,7 @@ Usage
 <span>  <span class="va">data_surv</span>,</span>
 <span>  <span class="va">id</span>,</span>
 <span>  <span class="va">time</span>,</span>
-<span>  association <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"value"</span>, <span class="st">"slope"</span>, <span class="st">"both"</span><span class="op">)</span>,</span>
+<span>  association <span class="op">=</span> <span class="st">"value"</span>,</span>
 <span>  baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pwexp"</span>, <span class="st">"weibull"</span><span class="op">)</span>,</span>
 <span>  knots <span class="op">=</span> <span class="fl">6</span>,</span>
 <span>  nK <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -7573,8 +7622,9 @@ Arguments
 </td>
 <td>
 <p>
-fitted longitudinal model: Gaussian LMM from <code><a href="../reference/reg.html">reg()</a></code> with one
-random-effects term (subject)
+fitted longitudinal model, or a list of them (one per marker; names
+label the markers). Each has one random-effects term grouped by
+<code>id</code>, no weights, offsets or residual structures
 </p>
 </td>
 </tr>
@@ -7606,7 +7656,7 @@ one row per subject, with the subject identifier
 <td>
 <p>
 name of the subject identifier (the grouping variable of the mixed
-model)
+models)
 </p>
 </td>
 </tr>
@@ -7616,7 +7666,7 @@ model)
 </td>
 <td>
 <p>
-name of the time variable in the longitudinal model
+name of the time variable in the longitudinal models
 </p>
 </td>
 </tr>
@@ -7626,7 +7676,7 @@ name of the time variable in the longitudinal model
 </td>
 <td>
 <p>
-"value", "slope" or "both"
+"value", "slope" or "both"; one for all markers or one per marker
 </p>
 </td>
 </tr>
@@ -7656,8 +7706,8 @@ number of internal knots of the piecewise-constant baseline
 </td>
 <td>
 <p>
-Gauss-Hermite nodes per random-effect dimension (default 15, 9, 7 for 1,
-2, 3+ dimensions)
+Gauss-Hermite nodes per random-effect dimension (default 15, 9, 7, 5, 4,
+3 for 1, 2, 3, 4, 5, 6+ dimensions in all)
 </p>
 </td>
 </tr>
