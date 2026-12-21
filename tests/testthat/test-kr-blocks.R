@@ -26,12 +26,19 @@ test_that("Kenward-Roger and Satterthwaite with residual structures beyond 4,000
   e <- matrix(rnorm(S * Tn), S) %*% chol(0.5^abs(outer(1:Tn, 1:Tn, "-")))
   d$y <- 1 + 0.3 * d$x + 0.2 * as.integer(d$AVISIT) + 0.4 * (d$ARMCD == "TRT") + as.vector(t(e))
   d <- d[-sample(nrow(d), 300), ]
+  # The second-derivative terms R_ij make the adjusted covariance depend on how a nonlinear structure is parameterized
+  # (ours and SAS's AR(1) by rho, mmrm's by a transformed rho), and mmrm's linear variant drops them. The degrees of
+  # freedom do not involve R_ij and agree for AR(1); the standard errors are compared under compound symmetry, which is
+  # linear in its parameters, so R_ij = 0 and both programs compute the same quantity.
   f <- reg(y ~ x + ARMCD * AVISIT, d, correlation = ar1(AVISIT | USUBJID))
   g <- mmrm::mmrm(y ~ x + ARMCD * AVISIT + ar1(AVISIT | USUBJID), d, method = "Kenward-Roger", vcov = "Kenward-Roger-Linear")
-  sk <- summary(f, ddf = "KR-observed")$fixed; sg <- summary(g)$coefficients
-  expect_equal(sk$df, unname(sg[, "df"]), tolerance = 1e-4); expect_equal(sk$std.error, unname(sg[, "Std. Error"]), tolerance = 1e-4)
+  expect_equal(summary(f, ddf = "KR-observed")$fixed$df, unname(summary(g)$coefficients[, "df"]), tolerance = 1e-5)
   gs <- mmrm::mmrm(y ~ x + ARMCD * AVISIT + ar1(AVISIT | USUBJID), d)
-  expect_equal(summary(f)$fixed$df, unname(summary(gs)$coefficients[, "df"]), tolerance = 1e-4)
+  expect_equal(summary(f)$fixed$df, unname(summary(gs)$coefficients[, "df"]), tolerance = 1e-5)
+  fc <- reg(y ~ x + ARMCD * AVISIT, d, correlation = cs(AVISIT | USUBJID))
+  gc <- mmrm::mmrm(y ~ x + ARMCD * AVISIT + cs(AVISIT | USUBJID), d, method = "Kenward-Roger", vcov = "Kenward-Roger-Linear")
+  sk <- summary(fc, ddf = "KR-observed")$fixed; sg <- summary(gc)$coefficients
+  expect_equal(sk$df, unname(sg[, "df"]), tolerance = 1e-5); expect_equal(sk$std.error, unname(sg[, "Std. Error"]), tolerance = 1e-6)
 })
 
 test_that("Satterthwaite from the block information matches mmrm at a common optimum", {

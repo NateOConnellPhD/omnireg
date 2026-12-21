@@ -119,7 +119,7 @@ struct Eval {
     if (r == 0 && fast) return lingauss(i);
     const double e = eta(r); const MM& m = M[r];
     const double v = m.rev ? m.rev[i] : 0.0;
-    const bool layer = v > 0 && m.type != 0 && !(r == K && (m.type == 10 && m.link == 0 || m.type == 14));
+    const bool layer = v > 0 && m.type != 0 && !(r == K && ((m.type == 10 && m.link == 0) || m.type == 14));
     if (!layer) return node(r, e, i);
     const double sd = std::sqrt(v); double acc = 0;
     for (size_t k = 0; k < z.size(); ++k) acc += wz[k] * node(r, e + sd * z[k], i);

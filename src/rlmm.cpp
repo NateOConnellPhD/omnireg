@@ -69,7 +69,9 @@ struct TauSolver {
       const double g = ex[a] - h * pe.psi(ex[a]);
       double b[9]; int nb = 0; for (double f : {-9.0, -4.5, 0.0, 4.5, 9.0}) b[nb++] = f * sv;     // fixed pieces and the kinks of the weights
       const double t1 = -kc - g, t2 = kc - g;
-      if (t1 > lo && t1 < hi) b[nb++] = t1; if (t2 > lo && t2 < hi) b[nb++] = t2; std::sort(b, b + nb);
+      if (t1 > lo && t1 < hi) b[nb++] = t1;
+      if (t2 > lo && t2 < hi) b[nb++] = t2;
+      std::sort(b, b + nb);
       double sn = 0, sd = 0;
       for (int s = 0; s + 1 < nb; ++s) { if (b[s + 1] <= b[s]) continue; const double m = (b[s] + b[s + 1]) / 2, hl = (b[s + 1] - b[s]) / 2;
         for (size_t j = 0; j < gr.x.size(); ++j) { const double R = m + hl * gr.x[j], wt = hl * gr.w[j] * std::exp(-0.5 * R * R / (sv * sv));

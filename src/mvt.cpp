@@ -75,7 +75,7 @@ bool isprime(int n) { if (n < 2) return false; for (int d = 2; d * d <= n; ++d) 
 
 // [[Rcpp::export]]
 NumericVector pmvt_cpp(NumericVector lower, NumericVector upper, NumericMatrix corr, double df, double abseps = 1e-4, int maxpts = 20000000) {
-  const int nthreads = omni_threads_get();
+  const int nthreads = omni_threads_get(); (void)nthreads;
   const int k = lower.size();
   if (k == 0) return NumericVector::create(1.0, 0.0);
   // order: the variable with the narrowest expected interval first (conditional limits given the ones placed)

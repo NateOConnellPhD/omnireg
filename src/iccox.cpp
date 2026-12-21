@@ -206,12 +206,6 @@ void pava(std::vector<double>& y, const std::vector<double>& wt) {
   for (size_t b = 0; b < val.size(); ++b) { const double v = std::max(val[b], 0.0); for (int j = 0; j < len[b]; ++j) y[k++] = v; }
 }
 
-double ll_P(const ICData& d, const std::vector<double>& P, const VectorXd& eta) {
-  double ll = 0;
-  for (int i = 0; i < d.n; ++i) { double f, f1, f2; subj_ll(d, i, P, eta[i], f, f1, f2); ll += d.w[i] * f; }
-  return ll;
-}
-
 // the convex-minorant target: in each block the diagonal-Newton point P + g / h projected onto the
 // nondecreasing vectors that start at 0 (weighted PAVA, then the bound)
 void icm_target(const ICData& d, const std::vector<double>& P, const std::vector<double>& g, const std::vector<double>& hd, std::vector<double>& Pn) {

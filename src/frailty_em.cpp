@@ -79,9 +79,6 @@ Rcpp::List nested_estep(const Eigen::VectorXi& cstart, const Eigen::VectorXd& d,
     int j0 = cstart[g], j1 = cstart[g + 1];
     double D = 0; for (int j = j0; j < j1; ++j) D += d[j];
     double s = D + ia;
-    // log posterior kernel of Z beyond (s - 1) log Z: -Z/alpha - sum_j (d_j + 1/eta) log(1 + eta Z H_j)
-    auto k1 = [&](double Z) { double v = ia, c = 0; for (int j = j0; j < j1; ++j) { double x = eta * Z * H[j]; v += (d[j] + ie) * eta * H[j] / (1 + x);
-      c -= (d[j] + ie) * eta * H[j] * eta * H[j] / ((1 + x) * (1 + x)); } return std::make_pair(v, c); };   // -(d/dZ), d2/dZ2 of the sum part
     // adaptive Gauss-Hermite on v = log Z (log-concave): mode by Newton, curvature at the mode
     auto fv = [&](double v, double& g1, double& g2) {
       double Z = std::exp(v), val = s * v - Z * ia; g1 = s - Z * ia; g2 = -Z * ia;

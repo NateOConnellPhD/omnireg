@@ -73,7 +73,7 @@ void gpdfit(const std::vector<double>& x, double& k, double& sigma) {
 List psis_loo_cpp(NumericMatrix ll, int nchains) {
   const int S = ll.nrow(), n = ll.ncol(), nc = S / nchains;
   NumericVector elpd(n), lpd(n), khat(n), reff(n), neff(n), mcse(n);
-  const int nth = std::max(1, omni_threads_get());
+  const int nth = std::max(1, omni_threads_get()); (void)nth;
   const double* L = ll.begin();
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(nth) schedule(dynamic, 16)

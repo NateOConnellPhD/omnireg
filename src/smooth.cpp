@@ -83,13 +83,9 @@ inline double dist2_rows(const double* A, size_t lda, size_t i, const double* B,
   return s;
 }
 
-int nthreads_of(int nt) {
 #ifdef _OPENMP
-  return std::max(1, nt);
-#else
-  (void)nt; return 1;
+int nthreads_of(int nt) { return std::max(1, nt); }
 #endif
-}
 
 }  // namespace
 

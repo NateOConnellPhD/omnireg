@@ -480,7 +480,7 @@ List cox_mode(SEXP ptr, NumericVector beta0, NumericVector u0, List Lam, int max
 // [[Rcpp::export]]
 List cox_gamma_mode(SEXP ptr, NumericVector beta0, NumericVector om0, double nu, int maxit = 100, double tol = 1e-11) {
   XPtr<CoxData> dp(ptr); const CoxData& d = *dp;
-  const int p = d.p, q = d.q, m = p + q;
+  const int p = d.p, q = d.q;
   Vec beta = as<Vec>(beta0), om = as<Vec>(om0);
   auto evalAt = [&](const Vec& be, const Vec& w, bool derivs, CoxOut& o, Vec& G, Mat& I) -> double {
     sweep(d, cox_eta(d, be, w), derivs, false, o, nullptr, derivs);
