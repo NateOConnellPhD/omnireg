@@ -77,6 +77,8 @@ reference:
       - reg_td_accuracy
       - reg_joint
       - reg_plot_survival
+      - reg_km_table
+      - reg_plot_km
   - title: Causal inference and mediation
     contents:
       - reg_ipw
@@ -148,6 +150,8 @@ reference:
       - reg_table
       - reg_docx
       - reg_univariable
+      - reg_table1
+      - reg_subgroups
       - reg_tidy
       - tidy.regfit
       - glance.regfit
