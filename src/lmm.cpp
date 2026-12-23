@@ -118,6 +118,7 @@ template <class JT> inline JT jsqrt(const JT& x) { double v = val(x), s = std::s
 // digamma and its first nd - 1 derivatives at x > 0 in one pass: recurrence up to x >= 10, then the
 // asymptotic series (relative error below 1e-15)
 inline void polygamma_all(double x, int nd, double* p) {
+  if (!(x > -1e7)) { for (int k = 0; k < nd; ++k) p[k] = NAN; return; }   // -Inf or NaN: the recurrence would never end
   double a0 = 0, a1 = 0, a2 = 0, a3 = 0;
   while (x < 10) { double r = 1 / x, r2 = r * r; a0 -= r; a1 += r2; a2 -= 2 * r2 * r; a3 += 6 * r2 * r2; x += 1; }
   const double r = 1 / x, r2 = r * r;
@@ -249,15 +250,41 @@ inline void tweedie_series(double y, double ell, double s1, bool derivs, double&
   const double c1 = -a0 * ly + a0 * std::log(p0 - 1) - (1 - a0) * ell - std::log(2 - p0);
   auto lw = [&](double j) { return j * c1 - lgam_ts(j + 1) - lgam_ts(-j * a0); };
   double jm = std::max(1.0, std::round(std::pow(y, 2 - p0) / (ph0 * (2 - p0))));
-  double top = lw(jm), lo = jm, hi = jm;
-  while (lo > 1 && lw(lo - 1) > top - 37) lo -= 1;
-  while (hi < jm + 1e6 && lw(hi + 1) > top - 37) hi += 1;
+  if (!(p0 > 1 && p0 < 2) || !std::isfinite(jm)) { la = d_ell = d_s1 = NAN; return; }   // p rounded to 1 or 2, or phi to 0
+  const double top = lw(jm);
   const double ap = 1 / ((1 - p0) * (1 - p0)), dp = (p0 - 1) * (2 - p0);      // d alpha / dp, dp / ds1
   double S = 0, Se = 0, Sp = 0;
-  for (double j = lo; j <= hi; j += 1) {
-    const double t = std::exp(lw(j) - top); S += t;
+  auto add = [&](double j, double wt) {
+    const double t = wt * std::exp(lw(j) - top); S += t;
     if (derivs) { Se += t * (-j * (1 - a0));
       Sp += t * j * (ap * (-ly + std::log(p0 - 1) + ell + fdigamma(-j * a0)) + a0 / (p0 - 1) + 1 / (2 - p0)); }
+  };
+  // the terms are a smooth, log-concave function of j with width sigma = (-d2 lw / dj2)^(-1/2) at the mode. When
+  // sigma is large (p near 2, or y large against phi) every term need not be summed: by Poisson summation the
+  // sum over j + h Z, times h, differs from the sum over all integers by about exp(-2 pi^2 sigma^2 / h^2), far
+  // below rounding for h <= sigma / 4. Otherwise every term within exp(-37) of the largest is summed.
+  const double c2 = jetns::ftrigamma(jm + 1) + a0 * a0 * jetns::ftrigamma(-jm * a0), sig = 1 / std::sqrt(std::max(c2, 1e-300));
+  // Either way the walk stops within a few dozen widths of the mode: near p = 1 the terms are lgamma differences of
+  // arguments near 1e15, whose rounding noise can keep them within the threshold indefinitely. Beyond j ~ 1e12
+  // (a dispersion far below any fitted value, which an optimizer can still try) integers are no longer counted
+  // one by one, and the Laplace approximation of the sum about its mode, exact there to O(1/j), stands in.
+  if (jm > 1e12) {
+    la = top + (sig > 1 ? 0.5 * std::log(2 * M_PI) + std::log(sig) : 0.0) - ly;
+    d_ell = derivs ? -jm * (1 - a0) : 0;
+    d_s1 = derivs ? jm * (ap * (-ly + std::log(p0 - 1) + ell + fdigamma(-jm * a0)) + a0 / (p0 - 1) + 1 / (2 - p0)) * dp : 0;
+    return;
+  }
+  if (sig >= 32) {
+    const double h = std::floor(sig / 4), cap = 60 * sig;
+    add(jm, h);
+    for (double j = jm - h; j >= 1 && jm - j <= cap && lw(j) > top - 40; j -= h) add(j, h);
+    for (double j = jm + h; j - jm <= cap && lw(j) > top - 40; j += h) add(j, h);
+  } else {
+    const double cap = std::max(1000.0, 60 * sig);
+    double lo = jm, hi = jm;
+    while (lo > 1 && jm - lo < cap && lw(lo - 1) > top - 37) lo -= 1;
+    while (hi - jm < cap && lw(hi + 1) > top - 37) hi += 1;
+    for (double j = lo; j <= hi; j += 1) add(j, 1.0);
   }
   la = std::log(S) + top - ly; d_ell = derivs ? Se / S : 0; d_s1 = derivs ? Sp / S * dp : 0;
 }
@@ -2307,7 +2334,142 @@ public:
   // gradient and Hessian at e in one pass over X: the fixed-effect block is the exact observed information 2 X'WX
   // (W = -l''(e), one weighted cross-product with the score X'l'(e) beside it); the rows of the extra parameters are
   // central differences of their exact gradient (no pass over X: e does not depend on them)
+  // Ordinal (cumulative link) model: the exact gradient and Hessian in (beta, thresholds) in one pass. With
+  // u = F(a) - F(b), a = theta_y - eta, b = theta_{y-1} - eta, every derivative of log u in eta, theta_y and
+  // theta_{y-1} comes from F, f, f' at a and b; theta_m = x_0 + sum_{j<m} exp(x_j) carries them to the
+  // parameters (its Jacobian c_m, and exp(x_j) on the diagonal for the second derivative).
+  void noreGradHessOrd(const Vec& x, const Vec& e, Vec& G, Mat& H) {
+    setExtra(x.data() + p);
+    const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
+    const int m = p + nx, K = nx + 1;
+    Mat V(n, 1 + nx);                       // column 0: l_eta; columns 1..nx: d l_eta / d x (row i: lea c(y) + leb c(y-1))
+    Vec wv(n), la(n), lb(n), laa(n), lbb(n), lab(n);
+    std::vector<double> ex(nx, 0.0); for (int j = 1; j < nx; ++j) ex[j] = std::exp(xpar[j]);
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+    for (int i = 0; i < n; ++i) {
+      double u, u1, u2, u3, Fa, fa, fa1, fa2, Fb, fb, fb1, fb2;
+      ordPieces(i, e[i], u, u1, u2, u3, Fa, fa, fa1, fa2, Fb, fb, fb1, fb2);
+      const double wi = pw[i], r1 = u1 / u, ui = 1.0 / u; const int yi = (int)y[i];
+      V(i, 0) = wi * r1; wv[i] = -wi * (u2 / u - r1 * r1);
+      const bool hasA = yi <= nx, hasB = yi >= 2;
+      // a side: du = f(a), d/deta du = -f'(a), d2u/dtheta_a^2 = f'(a); b side: du = -f(b), d/deta = f'(b), d2u = -f'(b)
+      const double da = hasA ? fa * ui : 0.0, db = hasB ? -fb * ui : 0.0;
+      const double lea = hasA ? -fa1 * ui - r1 * da : 0.0, leb = hasB ? fb1 * ui - r1 * db : 0.0;
+      la[i] = wi * da; lb[i] = wi * db;
+      laa[i] = hasA ? wi * (fa1 * ui - da * da) : 0.0; lbb[i] = hasB ? wi * (-fb1 * ui - db * db) : 0.0;
+      lab[i] = (hasA && hasB) ? -wi * da * db : 0.0;
+      for (int j = 0; j < nx; ++j) {
+        const double ca = (hasA && j < yi) ? (j == 0 ? 1.0 : ex[j]) : 0.0, cb = (hasB && j < yi - 1) ? (j == 0 ? 1.0 : ex[j]) : 0.0;
+        V(i, 1 + j) = wi * (lea * ca + leb * cb);
+      }
+    }
+    Mat S, Gx;
+    omnila::wcross(X.data(), n, n, p, wv.data(), V.data(), n, 1 + nx, S, &Gx, nth);
+    // per-category sums of the threshold pieces, then the Jacobians
+    std::vector<double> Sa(K + 1, 0.0), Sb(K + 1, 0.0), Saa(K + 1, 0.0), Sbb(K + 1, 0.0), Sab(K + 1, 0.0);
+    for (int i = 0; i < n; ++i) { const int yi = (int)y[i]; Sa[yi] += la[i]; Sb[yi] += lb[i]; Saa[yi] += laa[i]; Sbb[yi] += lbb[i]; Sab[yi] += lab[i]; }
+    auto cvec = [&](int mm) { Vec c = Vec::Zero(nx); if (mm < 1 || mm > nx) return c; c[0] = 1.0; for (int j = 1; j < mm; ++j) c[j] = ex[j]; return c; };
+    Vec gt = Vec::Zero(nx); Mat Htt = Mat::Zero(nx, nx);
+    for (int k = 1; k <= K; ++k) {
+      const Vec ca = cvec(k), cb = cvec(k - 1);
+      gt += Sa[k] * ca + Sb[k] * cb;
+      Htt += Saa[k] * ca * ca.transpose() + Sbb[k] * cb * cb.transpose() + Sab[k] * (ca * cb.transpose() + cb * ca.transpose());
+      for (int j = 1; j < nx; ++j) { if (j < k) Htt(j, j) += Sa[k] * ex[j]; if (j < k - 1) Htt(j, j) += Sb[k] * ex[j]; }
+    }
+    G.resize(m); G.head(p) = -2.0 * Gx.col(0); G.tail(nx) = -2.0 * gt;
+    H.setZero(m, m); H.topLeftCorner(p, p) = 2.0 * S;
+    H.topRightCorner(p, nx) = -2.0 * Gx.rightCols(nx); H.bottomLeftCorner(nx, p) = H.topRightCorner(p, nx).transpose();
+    H.bottomRightCorner(nx, nx) = -2.0 * Htt;
+  }
+  // second derivative of family_ll along a direction in (log dispersion, s1, s2) at fixed eta (a first-order jet in t)
+  inline double jetSecondDir(int i, double e, double dl0, double d1, double d2) const {
+    using namespace jetns; typedef Jet<2, 1> JT;
+    JT l = cst<JT>(ldOf(i)), a = cst<JT>(sval[0]), b = cst<JT>(sval[1]);
+    l.c[1][0] = dl0; a.c[1][0] = d1; b.c[1][0] = d2;
+    JT r = family_ll<JT>(family, link, cst<JT>(e), l, a, b, y[i], mtrials[i], ycon.size() ? ycon[i] : 0.0,
+                         xcache.size() ? &xcache[(size_t)i * (family == 35 ? 6 : 1)] : nullptr);
+    return 2.0 * r.c[2][0];
+  }
+  // d2 l / d(log dispersion)^2 for the negative binomial (3), Gamma (4) and beta (5) families, from dll = d l / d ld:
+  // with k = exp(ld), d2 l / d ld2 = dll + k^2 d2 l / dk2
+  inline double dispSecond(int i, double e, double dll) const {
+    const double yi = y[i];
+    if (family == 3) { const double k = std::exp(ldOf(i)), m_ = std::exp(e), km = k + m_;
+      return dll + k * k * (jetns::ftrigamma(yi + k) - jetns::ftrigamma(k) + 1.0 / k - 1.0 / km - (m_ - yi) / (km * km)); }
+    if (family == 4) { const double a = std::exp(ldOf(i)); return dll + a - a * a * jetns::ftrigamma(a); }
+    if (family == 5) { const double ph = std::exp(ldOf(i));
+      double m_ = 1.0 / (1.0 + std::exp(-e)); m_ = std::min(std::max(m_, 1e-15), 1.0 - 1e-15);
+      return dll + ph * ph * (jetns::ftrigamma(ph) - m_ * m_ * jetns::ftrigamma(m_ * ph) - (1.0 - m_) * (1.0 - m_) * jetns::ftrigamma((1.0 - m_) * ph)); }
+    return 0.0;
+  }
+  // Jet families without zero inflation (and the negative binomial, Gamma and beta families with a dispersion
+  // model): the exact gradient and Hessian in (beta, dispersion coefficients,
+  // family parameters) in one pass. One second-order jet in eta with first-order directions gives l, its eta
+  // derivatives and the mixed eta-parameter derivatives; the parameter block comes from second-order jets along
+  // each parameter direction (and along their sums for the cross terms).
+  void noreGradHessJet(const Vec& x, const Vec& e, Vec& G, Mat& H) {
+    setExtra(x.data() + p);
+    const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
+    const int m = p + nx, nq = (nd ? 1 : 0) + nsp;     // natural directions: log dispersion (if modelled), then s1, s2
+    int dirIdx[3]; { int c = 0; if (nd) dirIdx[c++] = 0; for (int k = 0; k < nsp; ++k) dirIdx[c++] = 1 + k; }
+    const int npair = nq * (nq + 1) / 2;
+    Mat V(n, 1 + nd + nsp), Q(n, npair); Vec wv(n), Lq(n * (size_t)std::max(nq, 1));
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nth) schedule(static)
+#endif
+    for (int i = 0; i < n; ++i) {
+      double ll, g1, g2, dl[3], ds[6];
+      if (family >= 20) jetDirs(i, e[i], ll, g1, g2, dl, ds);
+      else { double g3; obsBase<2>(i, e[i], ll, g1, g2, g3); obsBaseDisp(i, e[i], dl[0], dl[1], dl[2]); }
+      const double wi = pw[i];
+      V(i, 0) = wi * g1; wv[i] = -wi * g2;
+      double q1[3], qe[3];                       // first derivatives and eta-mixed derivatives along each natural direction
+      for (int a = 0; a < nq; ++a) { const int d = dirIdx[a]; q1[a] = d == 0 ? dl[0] : ds[3 * (d - 1)]; qe[a] = d == 0 ? dl[1] : ds[3 * (d - 1) + 1]; }
+      int c = 1; if (nd) { const double* xd = Xd.data() + i; for (int j = 0; j < nd; ++j) V(i, c++) = wi * qe[0] * xd[(size_t)j * n]; }
+      for (int k = 0; k < nsp; ++k) V(i, c++) = wi * qe[(nd ? 1 : 0) + k];
+      for (int a = 0; a < nq; ++a) Lq[(size_t)i * nq + a] = wi * q1[a];
+      double pure[3]; int pc = 0;
+      for (int a = 0; a < nq; ++a) { double dv[3] = {0, 0, 0}; dv[dirIdx[a]] = 1;
+        pure[a] = family >= 20 ? jetSecondDir(i, e[i], dv[0], dv[1], dv[2]) : dispSecond(i, e[i], dl[0]); Q(i, pc++) = wi * pure[a]; }
+      for (int a = 0; a < nq; ++a) for (int b = a + 1; b < nq; ++b) {
+        double dv[3] = {0, 0, 0}; dv[dirIdx[a]] = 1; dv[dirIdx[b]] = 1;
+        Q(i, pc++) = wi * 0.5 * (jetSecondDir(i, e[i], dv[0], dv[1], dv[2]) - pure[a] - pure[b]); }
+    }
+    Mat S, Gx;
+    omnila::wcross(X.data(), n, n, p, wv.data(), V.data(), n, 1 + nd + nsp, S, &Gx, nth);
+    G.resize(m); H.setZero(m, m);
+    G.head(p) = -2.0 * Gx.col(0); H.topLeftCorner(p, p) = 2.0 * S;
+    H.block(0, p, p, nx) = -2.0 * Gx.rightCols(nx); H.block(p, 0, nx, p) = H.block(0, p, p, nx).transpose();
+    // pair index of (a, b): pure terms first, then a < b in order
+    auto pidx = [&](int a, int b) { if (a == b) return a; if (a > b) std::swap(a, b); int k = nq; for (int i2 = 0; i2 < a; ++i2) k += nq - 1 - i2; return k + (b - a - 1); };
+    Mat Hpp = Mat::Zero(nx, nx); Vec gp = Vec::Zero(nx);
+    if (nd) {
+      Vec wdd = Q.col(pidx(0, 0)); Mat Sd, Gd;
+      Mat Vd(n, std::max(nsp, 0) + 1); Vd.col(0) = Eigen::Map<const Vec, 0, Eigen::InnerStride<>>(Lq.data(), n, Eigen::InnerStride<>(nq));
+      for (int k = 0; k < nsp; ++k) Vd.col(1 + k) = Q.col(pidx(0, 1 + k));
+      omnila::wcross(Xd.data(), n, n, nd, wdd.data(), Vd.data(), n, 1 + nsp, Sd, &Gd, nth);
+      gp.head(nd) = Gd.col(0); Hpp.topLeftCorner(nd, nd) = Sd;
+      for (int k = 0; k < nsp; ++k) { Hpp.block(0, nd + k, nd, 1) = Gd.col(1 + k); Hpp.block(nd + k, 0, 1, nd) = Gd.col(1 + k).transpose(); }
+    }
+    const int o = nd ? 1 : 0;
+    for (int k = 0; k < nsp; ++k) {
+      double sg = 0; for (int i = 0; i < n; ++i) sg += Lq[(size_t)i * nq + o + k]; gp[nd + k] = sg;
+      for (int l = k; l < nsp; ++l) { double sh = Q.col(pidx(o + k, o + l)).sum(); Hpp(nd + k, nd + l) = Hpp(nd + l, nd + k) = sh; }
+    }
+    G.tail(nx) = -2.0 * gp; H.bottomRightCorner(nx, nx) = -2.0 * Hpp;
+  }
+  bool exactNoreHess() const {
+    if (!nx || multi) return false;
+    if (family == 6) return true;
+    // Conway-Maxwell-Poisson (33, 34) and Tweedie (35) evaluate their normalizing series at fixed parameters,
+    // so their second derivatives in those parameters stay finite differences
+    if (family >= 3 && family <= 5) return nd > 0 && nsp == 0 && nzi == 0 && !hurdle && nx == nd;
+    return family >= 20 && family != 33 && family != 34 && family != 35 && nzi == 0 && !hurdle && nx == nd + nsp;
+  }
   void noreGradHessE(const Vec& x, const Vec& e, Vec& G, Mat& H) {
+    if (exactNoreHess()) { if (family == 6) noreGradHessOrd(x, e, G, H); else noreGradHessJet(x, e, G, H); return; }
     if (nx) setExtra(x.data() + p);
     const int nth = n >= OMNI_PAR_MIN ? g_omni_threads : 1; (void)nth;
     const int m = p + nx;

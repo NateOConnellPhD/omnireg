@@ -1446,6 +1446,22 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// pnls_step_cpp
+Eigen::VectorXd pnls_step_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> ZT, Rcpp::IntegerVector codes, int G, const Eigen::Map<Eigen::VectorXd> r, const Eigen::Map<Eigen::MatrixXd> U);
+RcppExport SEXP _omnireg_pnls_step_cpp(SEXP XSEXP, SEXP ZTSEXP, SEXP codesSEXP, SEXP GSEXP, SEXP rSEXP, SEXP USEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type ZT(ZTSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type codes(codesSEXP);
+    Rcpp::traits::input_parameter< int >::type G(GSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type r(rSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type U(USEXP);
+    rcpp_result_gen = Rcpp::wrap(pnls_step_cpp(X, ZT, codes, G, r, U));
+    return rcpp_result_gen;
+END_RCPP
+}
 // nuts_r_chain
 Rcpp::List nuts_r_chain(Rcpp::Function logp, Eigen::VectorXd x0, int warmup, int iter, double adaptDelta, int maxDepth, bool dense, Rcpp::Nullable<Rcpp::NumericMatrix> Minv0);
 RcppExport SEXP _omnireg_nuts_r_chain(SEXP logpSEXP, SEXP x0SEXP, SEXP warmupSEXP, SEXP iterSEXP, SEXP adaptDeltaSEXP, SEXP maxDepthSEXP, SEXP denseSEXP, SEXP Minv0SEXP) {
@@ -2592,6 +2608,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_ms_simulate_cpp", (DL_FUNC) &_omnireg_ms_simulate_cpp, 15},
     {"_omnireg_aj_probtrans_cpp", (DL_FUNC) &_omnireg_aj_probtrans_cpp, 10},
     {"_omnireg_pmvt_cpp", (DL_FUNC) &_omnireg_pmvt_cpp, 6},
+    {"_omnireg_pnls_step_cpp", (DL_FUNC) &_omnireg_pnls_step_cpp, 6},
     {"_omnireg_nuts_r_chain", (DL_FUNC) &_omnireg_nuts_r_chain, 8},
     {"_omnireg_ordgee_core", (DL_FUNC) &_omnireg_ordgee_core, 14},
     {"_omnireg_pen_fit_cpp", (DL_FUNC) &_omnireg_pen_fit_cpp, 13},

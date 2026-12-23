@@ -4,6 +4,23 @@
 # and covariance (model-based or cluster-robust); random-effects tables with Wald CIs.
 # ---------------------------------------------------------------------------------------------
 
+# A data frame from columns of one common length (length-one columns recycled) without data.frame()'s checks and
+# conversions, and a row-bind of such frames with the same columns: the summary tables are built often (simulation
+# loops, tidy()), where data.frame() and rbind() cost more than the computations behind them.
+df_fast <- function(...) {
+  x <- list(...); n <- if (length(x)) max(lengths(x)) else 0L
+  for (j in seq_along(x)) { v <- x[[j]]; if (!is.null(names(v))) names(v) <- NULL; if (length(v) == 1L && n != 1L) v <- rep(v, n); x[[j]] <- v }
+  structure(x, class = "data.frame", row.names = .set_row_names(n))
+}
+rbind_fast <- function(rows) {
+  if (length(rows) == 1L) return(rows[[1]])
+  nm <- names(rows[[1]])
+  if (any(vapply(rows, function(r) !identical(names(r), nm) || any(vapply(r, function(v) is.object(v) || !is.atomic(v) || !is.null(dim(v)), NA)), NA)))
+    return(do.call(rbind, rows))                          # classed (factor, Date), matrix or list columns, other orders: rbind()
+  out <- lapply(nm, function(v) unlist(lapply(rows, `[[`, v), use.names = FALSE)); names(out) <- nm
+  structure(out, class = "data.frame", row.names = .set_row_names(length(out[[1]])))
+}
+
 coef_table <- function(fit, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.95) {
   if (identical(fit$type, "bayes")) {       # posterior means, SDs and equal-tailed credible intervals
     bt <- bayes_table(fit, level); bt <- bt[match(names(fit$beta), bt$term), ]
@@ -22,9 +39,8 @@ coef_table <- function(fit, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.9
   stat <- ifelse(se > 0, b / se, NA_real_)           # a coefficient fixed by map has no test
   pv <- ifelse(is.finite(df), 2 * stats::pt(-abs(stat), df), 2 * stats::pnorm(-abs(stat)))
   crit <- ifelse(is.finite(df), stats::qt(1 - (1 - level) / 2, df), stats::qnorm(1 - (1 - level) / 2))
-  tab <- data.frame(term = names(b), estimate = unname(b), std.error = unname(se), df = unname(df),
-                    statistic = unname(stat), p.value = unname(pv), conf.low = unname(b - crit * se), conf.high = unname(b + crit * se),
-                    row.names = NULL, check.names = FALSE)
+  tab <- df_fast(term = names(b) %||% character(0), estimate = unname(b), std.error = unname(se), df = unname(df),
+                 statistic = unname(stat), p.value = unname(pv), conf.low = unname(b - crit * se), conf.high = unname(b + crit * se))
   attr(tab, "ddf") <- ddf; attr(tab, "vcov") <- vcov; attr(tab, "level") <- level; attr(tab, "clusters") <- G
   if (!is.null(fit$thresholds)) {
     Vt <- if (identical(fit$type, "gee") && !is.null(fit$gee$Vth)) fit$gee$Vth[[gee_vtype(vcov, fit$gee$vdefault)]] else fit$vcov_thresholds
@@ -79,7 +95,7 @@ re_table <- function(fit, level = 0.95) {
     if (isTRUE(fit$structs[[i]]$spatial)) {
       lab <- c("sd", "range", "smoothness")[seq_len(fit$structs[[i]]$npar)]
       for (a in seq_along(lab)) { k <- k + 1; bad <- !is.finite(se[k]) || se[k] == 0
-        rows[[length(rows) + 1]] <- data.frame(group = grp, term = paste0(fit$structs[[i]]$type, "(", paste(deparse(r$lhs), collapse = ""), ")"),
+        rows[[length(rows) + 1]] <- df_fast(group = grp, term = paste0(fit$structs[[i]]$type, "(", paste(deparse(r$lhs), collapse = ""), ")"),
                                                type = lab[a], estimate = exp(est[k]), conf.low = if (bad) NA else exp(est[k] - z * se[k]),
                                                conf.high = if (bad) NA else exp(est[k] + z * se[k])) }
       next
@@ -88,22 +104,22 @@ re_table <- function(fit, level = 0.95) {
     idx_sd <- k + seq_len(kk); k <- k + kk
     for (a in seq_len(kk)) {
       j <- idx_sd[a]; s <- exp(est[j]); bad <- s < 1e-6 || !is.finite(se[j]) || se[j] == 0
-      rows[[length(rows) + 1]] <- data.frame(group = grp, term = cn[a], type = "sd", estimate = if (s < 1e-100) 0 else s,
+      rows[[length(rows) + 1]] <- df_fast(group = grp, term = cn[a], type = "sd", estimate = if (s < 1e-100) 0 else s,
                                              conf.low = if (bad) NA else exp(est[j] - z * se[j]), conf.high = if (bad) NA else exp(est[j] + z * se[j]))
     }
     if (kk > 1) {
       nmat <- outer(cn, cn, function(x, y) paste(y, x, sep = " , ")); labs <- nmat[lower.tri(nmat)]
       for (a in seq_along(labs)) { k <- k + 1; rr <- tanh(est[k]); bad <- !is.finite(se[k]) || se[k] == 0
-        rows[[length(rows) + 1]] <- data.frame(group = grp, term = labs[a], type = "cor", estimate = rr,
+        rows[[length(rows) + 1]] <- df_fast(group = grp, term = labs[a], type = "cor", estimate = rr,
                                                conf.low = if (bad) NA else tanh(est[k] - z * se[k]), conf.high = if (bad) NA else tanh(est[k] + z * se[k])) }
     }
   }
   if (fit$family$code == 0) {
     j <- length(est); s <- fit$sigma
-    rows[[length(rows) + 1]] <- data.frame(group = "Residual", term = "", type = "sd", estimate = s,
+    rows[[length(rows) + 1]] <- df_fast(group = "Residual", term = "", type = "sd", estimate = s,
                                            conf.low = exp(log(s) - z * se[j]), conf.high = exp(log(s) + z * se[j]))
   }
-  out <- if (length(rows)) do.call(rbind, rows) else data.frame()
+  out <- if (length(rows)) rbind_fast(rows) else data.frame()
   # structure parameters (correlation of ar1 / cs / toeplitz terms, residual-structure parameters)
   extra <- list()
   if (np) for (i in seq_along(fit$structs)) {

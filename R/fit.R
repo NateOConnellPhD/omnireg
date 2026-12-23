@@ -1389,7 +1389,7 @@ na_info <- function(na.action, rows, n0, rn) {
   cls <- if (is.character(na.action)) match.arg(na.action, c("na.omit", "na.exclude", "na.fail"))
          else if (identical(na.action, stats::na.exclude)) "na.exclude" else if (identical(na.action, stats::na.fail)) "na.fail"
          else if (identical(na.action, stats::na.omit)) "na.omit" else stop("na.action: na.omit, na.exclude or na.fail")
-  om <- setdiff(seq_len(n0), rows)
+  om <- if (length(rows) == n0) integer(0) else { k <- rep(TRUE, n0); k[rows] <- FALSE; which(k) }
   if (cls == "na.fail" && length(om)) stop("missing values in the model variables (", length(om), " row(s)) and na.action = na.fail", call. = FALSE)
   if (!length(om)) return(NULL)
   structure(om, names = rn[om], class = if (cls == "na.exclude") "exclude" else "omit")

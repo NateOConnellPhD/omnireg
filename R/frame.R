@@ -186,6 +186,16 @@ build_rhs <- function(pieces) {
 }
 
 # rows used, response, fixed design, random-effects terms
+# any infinite value among the rows not dropped: a finite sum settles it without a pass that allocates (integers
+# and logicals cannot be infinite); an infinite or NaN sum, or overflow, falls back to the elementwise check
+has_inf <- function(v, drop = NULL) {
+  v <- unclass(v)
+  if (is.integer(v) || is.logical(v)) return(FALSE)
+  if (!is.null(drop) && !any(drop)) drop <- NULL
+  if (is.null(drop)) { if (is.finite(sum(v))) return(FALSE); return(any(is.infinite(v))) }
+  v <- v[!drop]; is.finite(sum(v)) || return(any(is.infinite(v))); FALSE
+}
+
 build_frame <- function(formula, data, family, weights = NULL, offset = NULL, contrasts = NULL, env = environment(formula), extra_vars = character(0),
                         select = FALSE, discrete = FALSE) {
   if (is.null(env)) env <- parent.frame()
@@ -214,7 +224,7 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
       yv <- tryCatch(eval(fixed_f[[2]], data, env), error = function(e) NULL)
       if (!is.null(yv) && NROW(yv) == nrow(data)) {
         yna <- if (is.matrix(yv)) rowSums(is.na(unclass(yv))) > 0 else is.na(yv)
-        if (is.numeric(yv) && !inherits(yv, "Surv") && any(is.infinite(yv[!yna])))
+        if (is.numeric(yv) && !inherits(yv, "Surv") && has_inf(yv, yna))
           stop("infinite values in the response ", deparse(fixed_f[[2]]), " (", sum(is.infinite(yv[!yna])), " value(s)); remove or recode them", call. = FALSE)
       }
       else lhs_only <- character(0)
@@ -227,13 +237,16 @@ build_frame <- function(formula, data, family, weights = NULL, offset = NULL, co
     # vectors with one value per row take part in the complete-case rule
     vars_cc <- vars_cc[vapply(vars_cc, function(v) v %in% names(data) || {
       o <- tryCatch(get(v, envir = env), error = function(e) NULL); !is.null(o) && !is.function(o) && NROW(o) == n0 }, logical(1))]
-    vf <- stats::reformulate(if (length(vars_cc)) paste0("`", vars_cc, "`") else "1", env = env)
-    av <- stats::model.frame(vf, data = data, na.action = stats::na.pass)
+    # every variable a column of data (the usual case): the columns themselves, without a model frame
+    av <- if (length(vars_cc) && all(vars_cc %in% names(data))) .subset(data, vars_cc)
+          else as.list(stats::model.frame(stats::reformulate(if (length(vars_cc)) paste0("`", vars_cc, "`") else "1", env = env),
+                                          data = data, na.action = stats::na.pass))
   } else stop("data must be a data frame")
-  ok <- stats::complete.cases(av)
+  ok <- if (!length(av) || !any(vapply(av, anyNA, NA, recursive = TRUE))) rep(TRUE, n0) else do.call(stats::complete.cases, unname(av))
   if (!is.null(yna)) ok <- ok & !yna
   # infinite values are errors, not missing values (as lm): a fit would otherwise return NaN estimates
-  inf_v <- names(av)[vapply(av, function(v) is.numeric(v) && any(is.infinite(unclass(v)[ok])), logical(1))]
+  drop_rows <- if (all(ok)) NULL else !ok
+  inf_v <- names(av)[vapply(av, function(v) is.numeric(v) && has_inf(v, drop_rows), logical(1))]
   if (length(inf_v)) stop("infinite values in ", paste(gsub("`", "", inf_v), collapse = ", "), " (", 
                           sum(vapply(av[inf_v], function(v) { v <- unclass(v); if (is.matrix(v)) sum(rowSums(is.infinite(v[ok, , drop = FALSE])) > 0) else sum(is.infinite(v[ok])) }, 0)),
                           " row(s)); remove or recode them", call. = FALSE)

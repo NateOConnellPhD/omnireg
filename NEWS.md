@@ -1,5 +1,37 @@
 # omnireg (development version)
 
+## Speed
+
+* Models without random effects that have parameters beyond the coefficients (ordinal thresholds, dispersion and
+  shape parameters) use the exact observed information in their Newton iterations. One pass over the data per
+  iteration gives the gradient and every block of the Hessian: jets along the dispersion and shape directions,
+  analytic second derivatives for the negative binomial, Gamma and beta families, and the latent density and its
+  derivative for cumulative-link models. Before, each extra parameter cost two more passes for central differences
+  of the gradient; zero-inflated, COM-Poisson and Tweedie models keep those. Cumulative-link fits are 3-5x faster
+  (30,000 rows: 0.11 s to 0.03 s; `ordinal::clm()` 0.10 s), the Weibull AFT about 2.3x (50,000 rows: 0.40 s to
+  0.17 s; `survreg()` 0.12-0.19 s), and the t, lognormal, skew-normal, NB1, generalized Poisson, beta-binomial,
+  ordered beta, truncated count and tobit families 2-4x. Estimates are unchanged to 1e-13; standard errors move
+  by at most 1e-10, now from the exact information rather than its differences.
+* Nonlinear mixed models: the PNLS step solves its least-squares problem group by group, each group's block
+  reduced by its own QR (src/nlmm.cpp), instead of one dense QR of n + Gq rows by p + Gq columns, so its cost is
+  linear in the number of groups. With 400 groups of 30 observations a fit takes 0.17 s instead of 10.9 s with one
+  random effect (`nlme()` 0.16 s) and 0.27 s instead of 57 s with two. The step equals the dense one to 1e-15.
+* Tweedie: the Dunn-Smyth series is summed on a stride of a quarter of its width once that width passes 32 terms
+  (power near 2, or y large against phi). By Poisson summation this changes the sum only at rounding level
+  (1e-13 relative for its derivatives), and fits whose power runs to 2 take 0.2-0.4 s instead of 3-15 s; such a
+  fit stops at a slightly different point of the flat ridge towards the gamma limit. The walk over the series is
+  capped near its mode, and where its index passes 1e12 (a dispersion far below any fitted value, which an
+  optimizer can still try) the Laplace approximation of the sum stands in. A fit to integer data, whose power runs
+  towards 1, had hung there in an endless loop; it now ends with the optimizer's warning, the likelihood being
+  unbounded. The digamma recurrence returns NaN for an argument of -Inf instead of looping.
+* Data preparation: the complete-case and infinite-value checks read the data's columns directly and try a sum
+  before scanning values, and the list of omitted rows no longer comes from `setdiff()`. A 200,000-row linear model
+  fits in 0.12 s instead of 0.20 s (`lm()` 0.16-0.19 s), a logistic regression in 0.30 s instead of 0.45 s (`glm()`
+  0.9-1.2 s).
+* `summary()` and `tidy()` build their tables without `data.frame()` and `rbind()`, with identical results:
+  `summary()` of a small linear model takes 0.25 ms (1.1 ms before), of a mixed model 1.4 ms (2.9 ms), and
+  `tidy()` of a mixed model 1.6 ms (2.8 ms).
+
 ## Nested quadrature, survey-weighted mixed models, Kenward-Roger at scale, multi-marker joint models
 
 * `nAGQ > 1` with nested grouping factors (`(1 | school) + (1 | school:class)`, random slopes at any level):

@@ -20,8 +20,8 @@ tidy.regfit <- function(x, effects = c("fixed", "ran_pars"), conf.int = TRUE, co
   out <- list(); mixed <- has_vc(x)
   if ("fixed" %in% effects) {
     tb <- coef_table(x, ddf, vcov, cluster, conf.level)
-    f <- data.frame(effect = "fixed", group = NA_character_, term = tb$term, estimate = tb$estimate, std.error = tb$std.error,
-                    statistic = tb$statistic, df = tb$df, p.value = tb$p.value, conf.low = tb$conf.low, conf.high = tb$conf.high, stringsAsFactors = FALSE)
+    f <- df_fast(effect = "fixed", group = NA_character_, term = tb$term, estimate = tb$estimate, std.error = tb$std.error,
+                 statistic = tb$statistic, df = tb$df, p.value = tb$p.value, conf.low = tb$conf.low, conf.high = tb$conf.high)
     if (exponentiate) { f$std.error <- exp(f$estimate) * f$std.error; for (v in c("estimate", "conf.low", "conf.high")) f[[v]] <- exp(f[[v]]) }
     if (!conf.int) f$conf.low <- f$conf.high <- NULL
     out$fixed <- f
@@ -29,11 +29,11 @@ tidy.regfit <- function(x, effects = c("fixed", "ran_pars"), conf.int = TRUE, co
   if ("ran_pars" %in% effects && mixed) {
     rows <- list()
     for (g in names(Filter(Negate(is.null), x$varcor))) { S <- as.matrix(x$varcor[[g]]); nm <- rownames(S); sd <- sqrt(diag(S))
-      rows[[length(rows) + 1]] <- data.frame(group = g, term = paste0("sd__", nm), estimate = sd)
+      rows[[length(rows) + 1]] <- df_fast(group = g, term = paste0("sd__", nm), estimate = sd)
       if (length(nm) > 1) { cr <- stats::cov2cor(S); ij <- which(upper.tri(S), arr.ind = TRUE); ij <- ij[order(ij[, 1], ij[, 2]), , drop = FALSE]
-        rows[[length(rows) + 1]] <- data.frame(group = g, term = paste0("cor__", nm[ij[, 1]], ".", nm[ij[, 2]]), estimate = cr[ij]) } }
-    if (identical(x$family$family, "gaussian") && !is.null(x$sigma)) rows[[length(rows) + 1]] <- data.frame(group = "Residual", term = "sd__Observation", estimate = x$sigma)
-    rp <- do.call(rbind, rows); rp$effect <- "ran_pars"
+        rows[[length(rows) + 1]] <- df_fast(group = g, term = paste0("cor__", nm[ij[, 1]], ".", nm[ij[, 2]]), estimate = cr[ij]) } }
+    if (identical(x$family$family, "gaussian") && !is.null(x$sigma)) rows[[length(rows) + 1]] <- df_fast(group = "Residual", term = "sd__Observation", estimate = x$sigma)
+    rp <- rbind_fast(rows); rp$effect <- "ran_pars"
     out$ran_pars <- rp[, c("effect", "group", "term", "estimate")]
   }
   if ("ran_vals" %in% effects && mixed) {
@@ -49,7 +49,7 @@ has_vc <- function(x) !isTRUE(x$nore) && length(Filter(Negate(is.null), x$varcor
 rbind_cols_fill <- function(...) {
   ds <- list(...); ds <- ds[!vapply(ds, is.null, NA)]; if (!length(ds)) return(data.frame())
   cols <- unique(unlist(lapply(ds, names)))
-  do.call(rbind, lapply(ds, function(d) { for (v in setdiff(cols, names(d))) d[[v]] <- NA; d[cols] }))
+  rbind_fast(lapply(ds, function(d) { for (v in setdiff(cols, names(d))) d[[v]] <- NA; d[cols] }))
 }
 tibble_or_df <- function(d) if (requireNamespace("tibble", quietly = TRUE)) tibble::as_tibble(d) else d
 

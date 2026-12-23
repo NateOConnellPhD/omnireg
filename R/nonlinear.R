@@ -109,10 +109,9 @@ reg_nl <- function(model, data, fixed, random = NULL, start, REML = FALSE, cov =
     for (k in seq_len(100)) {
       d <- designs(beta, U %*% t(Tm))
       ZT <- d$Z %*% Tm                                       # n x q, rows of the group's block
-      Zf <- matrix(0, n, G * q); Zf[cbind(rep(seq_len(n), q), as.vector(outer(codes * q, seq_len(q), "+")))] <- as.vector(ZT)
-      Jm <- rbind(cbind(d$X, Zf), cbind(matrix(0, G * q, p), diag(G * q)))
-      rr <- c(y - d$f, -as.vector(t(U)))
-      st <- qr.coef(qr(Jm), rr); st[is.na(st)] <- 0
+      # least squares of [X, Z~; 0, I] (d beta, d u) ~ (y - f, -u), group by group (each group's block reduced by
+      # its own QR), linear in n and the number of groups
+      st <- pnls_step_cpp(d$X, ZT, codes, G, y - d$f, U)
       a <- 1
       repeat { nb <- beta + a * st[seq_len(p)]; nU <- U + a * matrix(st[p + seq_len(G * q)], G, q, byrow = TRUE); nv <- obj(nb, nU)
         if (is.finite(nv) && nv <= cur) break; a <- a / 2; if (a < 1e-8) break }

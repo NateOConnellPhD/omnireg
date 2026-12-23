@@ -373,6 +373,10 @@ pmvt_cpp <- function(lower, upper, corr, df, abseps = 1e-4, maxpts = 20000000L) 
     .Call(`_omnireg_pmvt_cpp`, lower, upper, corr, df, abseps, maxpts)
 }
 
+pnls_step_cpp <- function(X, ZT, codes, G, r, U) {
+    .Call(`_omnireg_pnls_step_cpp`, X, ZT, codes, G, r, U)
+}
+
 nuts_r_chain <- function(logp, x0, warmup, iter, adaptDelta, maxDepth, dense, Minv0 = NULL) {
     .Call(`_omnireg_nuts_r_chain`, logp, x0, warmup, iter, adaptDelta, maxDepth, dense, Minv0)
 }
