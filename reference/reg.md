@@ -74,7 +74,10 @@ reg(
 
   gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"),
   beta_family(), cumulative(link) (ordinal cumulative link),
-  cratio(link) (continuation ratio)
+  cratio(link) (continuation ratio). With the gaussian family an
+  ordered-factor response is modeled as continuous on its level codes 1,
+  ..., K (with a warning when `family` is not given, pointing to
+  cumulative()); an unordered factor or character response stops.
 
 - REML:
 

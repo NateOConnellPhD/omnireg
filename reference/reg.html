@@ -114,7 +114,9 @@ ns(), bs(), poly() and rcs() can be used as fixed terms.</p></dd>
 
 <dt id="arg-family">family<a class="anchor" aria-label="anchor" href="#arg-family"></a></dt>
 <dd><p>gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(),
-cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio)</p></dd>
+cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an
+ordered-factor response is modeled as continuous on its level codes 1, ..., K (with a warning when <code>family</code>
+is not given, pointing to cumulative()); an unordered factor or character response stops.</p></dd>
 
 
 <dt id="arg-reml">REML<a class="anchor" aria-label="anchor" href="#arg-reml"></a></dt>

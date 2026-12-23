@@ -493,7 +493,7 @@ reg(
 |----|----|
 | `formula` | lme4-style formula. Random-effects terms: (1 \| g), (1 + x \| g), (x \|\| g), nested (1 \| a/b) and crossed terms. Covariance structures wrap a term: diag(), homdiag(), cs(), homcs(), ar1(), hetar1(), toep(), homtoep(), propto(term, K); us() is the default. Penalized smooths: s(x), s(x, by = f), te(x, z) (mgcv bases, smoothing parameters by (RE)ML). Regression splines ns(), bs(), poly() and rcs() can be used as fixed terms. |
 | `data` | data frame |
-| `family` | gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(), cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio) |
+| `family` | gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(), cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an ordered-factor response is modeled as continuous on its level codes 1, …, K (with a warning when `family` is not given, pointing to cumulative()); an unordered factor or character response stops. |
 | `REML` | restricted maximum likelihood. The default (NULL) is TRUE for linear mixed models (profiled REML) and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in the Laplace approximation (flat prior), as glmmTMB’s REML = TRUE. |
 | `weights` | prior weights (precision weights for gaussian; for binomial with a proportion response, the number of trials), or a residual variance function ([`var_ident()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md), [`var_power()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md), …; nlme’s are accepted) |
 | `offset` | offset added to the linear predictor |
