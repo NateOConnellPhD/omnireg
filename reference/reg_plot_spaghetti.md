@@ -1,8 +1,8 @@
 # Spaghetti plot of longitudinal data
 
 Each cluster's observed trajectory over `time` (thin lines), with the
-model's population-level mean curve and confidence band over it (for
-numeric `time`), optionally by a factor.
+model's population-level mean curve and confidence band over it (for a
+numeric `time` that is in the model), optionally by a factor.
 
 ## Usage
 

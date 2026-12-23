@@ -79,6 +79,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_joint.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_joint_frailty.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_kcheck.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_km_table.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_leave1out.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_loglik_draws.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_logrank.html</loc></url>
@@ -98,6 +99,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_penalized.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_performance.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_plot_km.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_plot_ordinal.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_plot_partial.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_plot_spaghetti.html</loc></url>
@@ -122,9 +124,11 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_smooths.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_specs.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_std_coef.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_subgroups.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_surv_ate.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_survfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_table.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_table1.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_td_accuracy.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_tidy.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_transmat.html</loc></url>

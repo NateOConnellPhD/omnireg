@@ -1043,28 +1043,36 @@ ranef, residuals, VarCorr</td>
 <td align="left">plot, print</td>
 </tr>
 <tr class="even">
+<td align="left">reg_pubtab</td>
+<td align="left">print</td>
+</tr>
+<tr class="odd">
 <td align="left">reg_quantiles</td>
 <td align="left">plot, print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_rmst</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_roc</td>
 <td align="left">plot, print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_sampling_law</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_simres</td>
 <td align="left">plot, print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_stdcoef</td>
 <td align="left">print</td>
+</tr>
+<tr class="odd">
+<td align="left">reg_subgroups</td>
+<td align="left">plot</td>
 </tr>
 <tr class="even">
 <td align="left">reg_surv_ate</td>
@@ -7866,6 +7874,278 @@ confidence level
 </tr>
 </table>
 </div>
+<div class="section level4">
+<h4 id="reg-km-table">Kaplan-Meier summary table<a class="anchor" aria-label="anchor" href="#reg-km-table"></a>
+</h4>
+<p>Topics: <code>reg_km_table</code></p>
+<h5 id="reg-km-table-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-km-table-1"></a>
+</h5>
+<p>
+For each group of <code>Surv(time, status) ~ groups</code>: the number
+of subjects and events, the median survival with its confidence interval
+(as survival::survfit: the times where the confidence limits of S(t)
+cross one half), and the survival probability with its confidence
+interval at <code>times</code>; the log-rank test of the groups in a
+note.
+</p>
+<h5 id="reg-km-table-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-km-table-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_km_table.html">reg_km_table</a></span><span class="op">(</span></span>
+<span>  <span class="va">formula</span>,</span>
+<span>  <span class="va">data</span>,</span>
+<span>  times <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  conf.type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
+<span>  digits <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  pct_digits <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  format <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"html"</span>, <span class="st">"latex"</span>, <span class="st">"markdown"</span>, <span class="st">"docx"</span>, <span class="st">"data.frame"</span><span class="op">)</span>,</span>
+<span>  file <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  title <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-km-table-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-km-table-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="formula">formula</code>
+</td>
+<td>
+<p>
+Surv(time, status) ~ groups (or ~ 1)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="data">data</code>
+</td>
+<td>
+<p>
+data frame
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="times">times</code>
+</td>
+<td>
+<p>
+optional times for survival probabilities
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="level">level</code>
+</td>
+<td>
+<p>
+confidence level
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="conf.type">conf.type</code>
+</td>
+<td>
+<p>
+"log" (default, as survfit), "log-log" or "plain"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="digits">digits</code>
+</td>
+<td>
+<p>
+decimals of times; survival probabilities get <code>pct_digits</code>
+decimals as percentages
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="pct_digits">pct_digits</code>
+</td>
+<td>
+<p>
+see digits
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="format">format</code>, <code id="file">file</code>,
+<code id="title">title</code>
+</td>
+<td>
+<p>
+as reg_table1()
+</p>
+</td>
+</tr>
+</table>
+</div>
+<div class="section level4">
+<h4 id="reg-plot-km">Kaplan-Meier curves with the numbers at risk<a class="anchor" aria-label="anchor" href="#reg-plot-km"></a>
+</h4>
+<p>Topics: <code>reg_plot_km</code></p>
+<h5 id="reg-plot-km-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-plot-km-1"></a>
+</h5>
+<p>
+Kaplan-Meier survival curves (or cumulative incidence, 1 - S) of
+<code>Surv(time, status) ~ groups</code> with pointwise confidence
+bands, censoring marks, the log-rank p value, and the numbers at risk
+below the curves at the time axis breaks, all in one ggplot2 object (the
+table is a second panel sharing the time axis).
+</p>
+<h5 id="reg-plot-km-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-plot-km-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_plot_km.html">reg_plot_km</a></span><span class="op">(</span></span>
+<span>  <span class="va">formula</span>,</span>
+<span>  <span class="va">data</span>,</span>
+<span>  fun <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"surv"</span>, <span class="st">"event"</span><span class="op">)</span>,</span>
+<span>  conf.int <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  conf.type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
+<span>  risk.table <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  censor <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  pval <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  breaks <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  xlab <span class="op">=</span> <span class="st">"Time"</span>,</span>
+<span>  ylab <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  palette <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-plot-km-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-plot-km-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="formula">formula</code>
+</td>
+<td>
+<p>
+Surv(time, status) ~ groups (or ~ 1)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="data">data</code>
+</td>
+<td>
+<p>
+data frame
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="fun">fun</code>
+</td>
+<td>
+<p>
+"surv" (survival) or "event" (cumulative incidence 1 - S)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="conf.int">conf.int</code>
+</td>
+<td>
+<p>
+draw confidence bands
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="level">level</code>, <code id="conf.type">conf.type</code>
+</td>
+<td>
+<p>
+confidence level and scale (as reg_km_table())
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="risk.table">risk.table</code>
+</td>
+<td>
+<p>
+add the numbers at risk
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="censor">censor</code>
+</td>
+<td>
+<p>
+mark censored times
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="pval">pval</code>
+</td>
+<td>
+<p>
+print the log-rank p value
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="breaks">breaks</code>
+</td>
+<td>
+<p>
+time axis breaks (also the times of the numbers at risk)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="xlab">xlab</code>, <code id="ylab">ylab</code>
+</td>
+<td>
+<p>
+axis titles
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="palette">palette</code>
+</td>
+<td>
+<p>
+colours of the groups (default: Okabe-Ito)
+</p>
+</td>
+</tr>
+</table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="causal-inference-and-mediation-1">Causal inference and mediation<a class="anchor" aria-label="anchor" href="#causal-inference-and-mediation-1"></a>
@@ -12773,7 +13053,8 @@ Description
 <p>
 Each cluster’s observed trajectory over <code>time</code> (thin lines),
 with the model’s population-level mean curve and confidence band over it
-(for numeric <code>time</code>), optionally by a factor.
+(for a numeric <code>time</code> that is in the model), optionally by a
+factor.
 </p>
 <h5 id="reg-plot-spaghetti-2">
 Usage
@@ -13511,6 +13792,348 @@ caption
 <td>
 <p>
 passed to reg() (family, weights, …)
+</p>
+</td>
+</tr>
+</table>
+</div>
+<div class="section level4">
+<h4 id="reg-table1">Descriptive table of characteristics by group (“Table 1”)<a class="anchor" aria-label="anchor" href="#reg-table1"></a>
+</h4>
+<p>Topics: <code>reg_table1</code></p>
+<h5 id="reg-table1-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-table1-1"></a>
+</h5>
+<p>
+One row per continuous variable (mean (SD), or median [Q1, Q3] for the
+variables in <code>nonnormal</code>) and one row per level of each
+categorical variable (n (%), percentages of the non-missing values), for
+all rows and for each group of <code>by</code>, with a row of missing
+counts where a variable has missing values. With <code>test =
+TRUE</code> each variable gets a p value for the difference between
+groups: Welch’s t test or Welch’s one-way ANOVA for means, the Wilcoxon
+rank-sum or Kruskal-Wallis test for medians, and the chi-square test
+(Fisher’s exact test when an expected count is below 5) for categorical
+variables; no test is suppressed for small groups. <code>smd =
+TRUE</code> adds the standardized mean difference (the mean of the
+pairwise ones for more than two groups; Yang and Dalton’s for
+categorical variables). With <code>weights</code> (e.g. inverse
+probability weights) the summaries and SMDs are weighted and no tests
+are given, the table then showing balance.
+</p>
+<h5 id="reg-table1-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-table1-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_table1.html">reg_table1</a></span><span class="op">(</span></span>
+<span>  <span class="va">data</span>,</span>
+<span>  by <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  vars <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  nonnormal <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  categorical <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  weights <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  overall <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  test <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  smd <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  missing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ifany"</span>, <span class="st">"always"</span>, <span class="st">"no"</span><span class="op">)</span>,</span>
+<span>  digits <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  pct_digits <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  p_digits <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>  format <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"html"</span>, <span class="st">"latex"</span>, <span class="st">"markdown"</span>, <span class="st">"docx"</span>, <span class="st">"data.frame"</span><span class="op">)</span>,</span>
+<span>  file <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  title <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-table1-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-table1-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="data">data</code>
+</td>
+<td>
+<p>
+data frame
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="by">by</code>
+</td>
+<td>
+<p>
+optional grouping variable (name)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="vars">vars</code>
+</td>
+<td>
+<p>
+variables to describe (default: all other columns)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="labels">labels</code>
+</td>
+<td>
+<p>
+optional named character vector of display labels
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="nonnormal">nonnormal</code>
+</td>
+<td>
+<p>
+continuous variables summarized by median [Q1, Q3] (TRUE for all)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="categorical">categorical</code>
+</td>
+<td>
+<p>
+numeric variables to treat as categorical
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="weights">weights</code>
+</td>
+<td>
+<p>
+optional name of a column of non-negative weights
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="overall">overall</code>
+</td>
+<td>
+<p>
+include the column of all rows
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="test">test</code>
+</td>
+<td>
+<p>
+p values for differences between groups
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="smd">smd</code>
+</td>
+<td>
+<p>
+standardized mean differences
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="missing">missing</code>
+</td>
+<td>
+<p>
+"ifany" (a missing row where there are missing values), "always" or "no"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="digits">digits</code>
+</td>
+<td>
+<p>
+decimals of means, SDs and quantiles; <code>pct_digits</code> of
+percentages; <code>p_digits</code> of p values
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="pct_digits">pct_digits</code>,
+<code id="p_digits">p_digits</code>
+</td>
+<td>
+<p>
+see digits
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="format">format</code>
+</td>
+<td>
+<p>
+"html", "latex", "markdown", "docx" (with file) or "data.frame"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="file">file</code>
+</td>
+<td>
+<p>
+Word file for format = "docx"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="title">title</code>
+</td>
+<td>
+<p>
+caption
+</p>
+</td>
+</tr>
+</table>
+</div>
+<div class="section level4">
+<h4 id="reg-subgroups">Treatment effect by subgroup, with interaction tests and a forest
+plot<a class="anchor" aria-label="anchor" href="#reg-subgroups"></a>
+</h4>
+<p>Topics: <code>reg_subgroups</code></p>
+<h5 id="reg-subgroups-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-subgroups-1"></a>
+</h5>
+<p>
+For each subgroup variable, refits the model with the
+treatment-by-subgroup interaction (and the subgroup’s main effect when
+the model lacks it), and reports the treatment effect within each
+subgroup level (odds, rate or hazard ratios for logit, log and Cox
+models) with its confidence interval, the subgroup sizes (and events for
+binary and survival outcomes), and the Wald test of the interaction; the
+effect in the model as given heads the table. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws
+the forest plot.
+</p>
+<h5 id="reg-subgroups-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-subgroups-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_subgroups.html">reg_subgroups</a></span><span class="op">(</span></span>
+<span>  <span class="va">fit</span>,</span>
+<span>  <span class="va">treatment</span>,</span>
+<span>  <span class="va">subgroups</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  exponentiate <span class="op">=</span> <span class="st">"auto"</span>,</span>
+<span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  digits <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  p_digits <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>  format <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"html"</span>, <span class="st">"latex"</span>, <span class="st">"markdown"</span>, <span class="st">"docx"</span>, <span class="st">"data.frame"</span><span class="op">)</span>,</span>
+<span>  file <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  title <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-subgroups-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-subgroups-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="fit">fit</code>
+</td>
+<td>
+<p>
+a fitted model containing the treatment as a main effect
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="treatment">treatment</code>
+</td>
+<td>
+<p>
+name of a two-level treatment variable (factor, character, logical or
+0/1)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="subgroups">subgroups</code>
+</td>
+<td>
+<p>
+names of categorical subgroup variables
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="level">level</code>
+</td>
+<td>
+<p>
+confidence level
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="exponentiate">exponentiate</code>
+</td>
+<td>
+<p>
+"auto" (ratios for logit, log and Cox models), TRUE or FALSE
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="labels">labels</code>
+</td>
+<td>
+<p>
+optional named vector of display labels of the subgroup variables
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="digits">digits</code>, <code id="p_digits">p_digits</code>
+</td>
+<td>
+<p>
+digits of estimates and p values
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="format">format</code>, <code id="file">file</code>,
+<code id="title">title</code>
+</td>
+<td>
+<p>
+as reg_table1()
 </p>
 </td>
 </tr>

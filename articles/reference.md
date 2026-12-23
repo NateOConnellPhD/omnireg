@@ -386,12 +386,14 @@ Methods for the other result classes:
 | reg_power | plot, print |
 | reg_prior | print |
 | reg_probtrans | plot, print |
+| reg_pubtab | print |
 | reg_quantiles | plot, print |
 | reg_rmst | print |
 | reg_roc | plot, print |
 | reg_sampling_law | print |
 | reg_simres | plot, print |
 | reg_stdcoef | print |
+| reg_subgroups | plot |
 | reg_surv_ate | print |
 | reg_svymixed | print, summary |
 | reg_table_list | print |
@@ -3514,6 +3516,96 @@ reg_plot_survival(fit, newdata = NULL, by = NULL, km = TRUE, level = 0.95)
 | `km`      | overlay Kaplan-Meier curves by `by`                  |
 | `level`   | confidence level                                     |
 
+#### Kaplan-Meier summary table
+
+Topics: `reg_km_table`
+
+##### Description
+
+For each group of `Surv(time, status) ~ groups`: the number of subjects
+and events, the median survival with its confidence interval (as
+survival::survfit: the times where the confidence limits of S(t) cross
+one half), and the survival probability with its confidence interval at
+`times`; the log-rank test of the groups in a note.
+
+##### Usage
+
+``` R
+reg_km_table(
+  formula,
+  data,
+  times = NULL,
+  level = 0.95,
+  conf.type = c("log", "log-log", "plain"),
+  digits = 1,
+  pct_digits = 1,
+  format = c("html", "latex", "markdown", "docx", "data.frame"),
+  file = NULL,
+  title = NULL
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `formula` | Surv(time, status) ~ groups (or ~ 1) |
+| `data` | data frame |
+| `times` | optional times for survival probabilities |
+| `level` | confidence level |
+| `conf.type` | "log" (default, as survfit), "log-log" or "plain" |
+| `digits` | decimals of times; survival probabilities get `pct_digits` decimals as percentages |
+| `pct_digits` | see digits |
+| `format`, `file`, `title` | as reg_table1() |
+
+#### Kaplan-Meier curves with the numbers at risk
+
+Topics: `reg_plot_km`
+
+##### Description
+
+Kaplan-Meier survival curves (or cumulative incidence, 1 - S) of
+`Surv(time, status) ~ groups` with pointwise confidence bands, censoring
+marks, the log-rank p value, and the numbers at risk below the curves at
+the time axis breaks, all in one ggplot2 object (the table is a second
+panel sharing the time axis).
+
+##### Usage
+
+``` R
+reg_plot_km(
+  formula,
+  data,
+  fun = c("surv", "event"),
+  conf.int = TRUE,
+  level = 0.95,
+  conf.type = c("log", "log-log", "plain"),
+  risk.table = TRUE,
+  censor = TRUE,
+  pval = TRUE,
+  breaks = NULL,
+  xlab = "Time",
+  ylab = NULL,
+  palette = NULL
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `formula` | Surv(time, status) ~ groups (or ~ 1) |
+| `data` | data frame |
+| `fun` | "surv" (survival) or "event" (cumulative incidence 1 - S) |
+| `conf.int` | draw confidence bands |
+| `level`, `conf.type` | confidence level and scale (as reg_km_table()) |
+| `risk.table` | add the numbers at risk |
+| `censor` | mark censored times |
+| `pval` | print the log-rank p value |
+| `breaks` | time axis breaks (also the times of the numbers at risk) |
+| `xlab`, `ylab` | axis titles |
+| `palette` | colours of the groups (default: Okabe-Ito) |
+
 ### Causal inference and mediation
 
 #### Inverse probability weighting
@@ -5525,8 +5617,8 @@ Topics: `reg_plot_spaghetti`
 ##### Description
 
 Each cluster’s observed trajectory over `time` (thin lines), with the
-model’s population-level mean curve and confidence band over it (for
-numeric `time`), optionally by a factor.
+model’s population-level mean curve and confidence band over it (for a
+numeric `time` that is in the model), optionally by a factor.
 
 ##### Usage
 
@@ -5796,6 +5888,119 @@ reg_univariable(
 | `file` | Word file for format = "docx" |
 | `title` | caption |
 | `…` | passed to reg() (family, weights, …) |
+
+#### Descriptive table of characteristics by group (“Table 1”)
+
+Topics: `reg_table1`
+
+##### Description
+
+One row per continuous variable (mean (SD), or median \[Q1, Q3\] for the
+variables in `nonnormal`) and one row per level of each categorical
+variable (n (%), percentages of the non-missing values), for all rows
+and for each group of `by`, with a row of missing counts where a
+variable has missing values. With `test = TRUE` each variable gets a p
+value for the difference between groups: Welch’s t test or Welch’s
+one-way ANOVA for means, the Wilcoxon rank-sum or Kruskal-Wallis test
+for medians, and the chi-square test (Fisher’s exact test when an
+expected count is below 5) for categorical variables; no test is
+suppressed for small groups. `smd = TRUE` adds the standardized mean
+difference (the mean of the pairwise ones for more than two groups; Yang
+and Dalton’s for categorical variables). With `weights` (e.g. inverse
+probability weights) the summaries and SMDs are weighted and no tests
+are given, the table then showing balance.
+
+##### Usage
+
+``` R
+reg_table1(
+  data,
+  by = NULL,
+  vars = NULL,
+  labels = NULL,
+  nonnormal = NULL,
+  categorical = NULL,
+  weights = NULL,
+  overall = TRUE,
+  test = TRUE,
+  smd = TRUE,
+  missing = c("ifany", "always", "no"),
+  digits = 1,
+  pct_digits = 1,
+  p_digits = 3,
+  format = c("html", "latex", "markdown", "docx", "data.frame"),
+  file = NULL,
+  title = NULL
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `data` | data frame |
+| `by` | optional grouping variable (name) |
+| `vars` | variables to describe (default: all other columns) |
+| `labels` | optional named character vector of display labels |
+| `nonnormal` | continuous variables summarized by median \[Q1, Q3\] (TRUE for all) |
+| `categorical` | numeric variables to treat as categorical |
+| `weights` | optional name of a column of non-negative weights |
+| `overall` | include the column of all rows |
+| `test` | p values for differences between groups |
+| `smd` | standardized mean differences |
+| `missing` | "ifany" (a missing row where there are missing values), "always" or "no" |
+| `digits` | decimals of means, SDs and quantiles; `pct_digits` of percentages; `p_digits` of p values |
+| `pct_digits`, `p_digits` | see digits |
+| `format` | "html", "latex", "markdown", "docx" (with file) or "data.frame" |
+| `file` | Word file for format = "docx" |
+| `title` | caption |
+
+#### Treatment effect by subgroup, with interaction tests and a forest plot
+
+Topics: `reg_subgroups`
+
+##### Description
+
+For each subgroup variable, refits the model with the
+treatment-by-subgroup interaction (and the subgroup’s main effect when
+the model lacks it), and reports the treatment effect within each
+subgroup level (odds, rate or hazard ratios for logit, log and Cox
+models) with its confidence interval, the subgroup sizes (and events for
+binary and survival outcomes), and the Wald test of the interaction; the
+effect in the model as given heads the table.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+forest plot.
+
+##### Usage
+
+``` R
+reg_subgroups(
+  fit,
+  treatment,
+  subgroups,
+  level = 0.95,
+  exponentiate = "auto",
+  labels = NULL,
+  digits = 2,
+  p_digits = 3,
+  format = c("html", "latex", "markdown", "docx", "data.frame"),
+  file = NULL,
+  title = NULL
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `fit` | a fitted model containing the treatment as a main effect |
+| `treatment` | name of a two-level treatment variable (factor, character, logical or 0/1) |
+| `subgroups` | names of categorical subgroup variables |
+| `level` | confidence level |
+| `exponentiate` | "auto" (ratios for logit, log and Cox models), TRUE or FALSE |
+| `labels` | optional named vector of display labels of the subgroup variables |
+| `digits`, `p_digits` | digits of estimates and p values |
+| `format`, `file`, `title` | as reg_table1() |
 
 #### Tidy coefficient table
 

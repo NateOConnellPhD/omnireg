@@ -185,6 +185,10 @@
   : Joint model of longitudinal markers and a time to event
 - [`reg_plot_survival()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_survival.md)
   : Survival curves from a Cox model
+- [`reg_km_table()`](https://nateoconnellphd.github.io/omnireg/reference/reg_km_table.md)
+  : Kaplan-Meier summary table
+- [`reg_plot_km()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_km.md)
+  : Kaplan-Meier curves with the numbers at risk
 
 ## Causal inference and mediation
 
@@ -332,6 +336,11 @@
   : Write tables and plots to a Word document
 - [`reg_univariable()`](https://nateoconnellphd.github.io/omnireg/reference/reg_univariable.md)
   : Univariable (and multivariable) regression table
+- [`reg_table1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_table1.md)
+  : Descriptive table of characteristics by group ("Table 1")
+- [`reg_subgroups()`](https://nateoconnellphd.github.io/omnireg/reference/reg_subgroups.md)
+  : Treatment effect by subgroup, with interaction tests and a forest
+  plot
 - [`reg_tidy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tidy.md)
   : Tidy coefficient table
 - [`tidy.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)

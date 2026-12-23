@@ -2,7 +2,99 @@
 
 ## omnireg (development version)
 
+### Publication tables and figures
+
+- [`reg_table1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_table1.md):
+  the table of characteristics by group. Mean (SD) or median \[Q1, Q3\],
+  n (%) of the non-missing values per level, a missing row where values
+  are missing, an overall column, p values (Welch’s t test or one-way
+  ANOVA; Wilcoxon rank-sum or Kruskal-Wallis; chi-square, or Fisher’s
+  exact test where an expected count is below 5; none suppressed for
+  small groups) and standardized mean differences (Yang and Dalton’s for
+  categorical variables). With `weights` the summaries and SMDs are
+  weighted and the tests dropped (a balance table for weighting
+  methods).
+- [`reg_km_table()`](https://nateoconnellphd.github.io/omnireg/reference/reg_km_table.md):
+  per group N, events, median survival with its confidence interval and
+  survival at chosen times, with the log-rank test; the medians, limits
+  and probabilities equal
+  [`survival::survfit()`](https://rdrr.io/pkg/survival/man/survfit.html)’s
+  to 1e-10 (log, log-log and plain intervals).
+- [`reg_plot_km()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_km.md):
+  Kaplan-Meier curves or cumulative incidence with confidence bands,
+  censoring marks, the log-rank p value and the numbers at risk under
+  the time axis, as one ggplot (the table is a second panel on the same
+  axis).
+- [`reg_subgroups()`](https://nateoconnellphd.github.io/omnireg/reference/reg_subgroups.md):
+  the treatment effect within each level of each subgroup variable from
+  the model with the treatment-by-subgroup interaction, sizes and
+  events, and the Wald test of the interaction, for any model that
+  [`effects()`](https://rdrr.io/r/stats/effects.html) takes (odds, rate
+  and hazard ratios on the ratio scale);
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+  forest plot.
+- All three tables render through
+  [`reg_table()`](https://nateoconnellphd.github.io/omnireg/reference/reg_table.md)
+  (HTML, LaTeX, markdown, data frame) and go into Word with
+  [`reg_docx()`](https://nateoconnellphd.github.io/omnireg/reference/reg_docx.md).
+
 ### Speed
+
+- Multivariate-t multiplicity adjustments (`adjust = "dunnett"`, the
+  default of `contrast = "trt.vs.ctrl"`, and `"mvt"`) compute every p
+  value and the critical value in one call. When the contrasts’
+  correlation is a diagonal plus a matrix of rank at most three (found
+  from its off-diagonal blocks; treatment versus control in a model
+  additive in the factor has rank 1 + the number of covariates), the
+  probabilities come from Gauss-Hermite quadrature over the common
+  factors on a grid of thresholds, with no Monte Carlo. Otherwise one
+  lattice rule with shared points serves all thresholds. Treatment
+  versus control among 10 levels with a covariate took 12.5 s and now
+  takes 0.07 s; among 20 levels it did not finish in 10 minutes and now
+  takes 0.13 s; 80 levels take 0.7 s. In a mixed model (no such
+  structure) 10 levels take 0.8 s.
+- Tukey adjustments compute the studentized-range quantile once per
+  distinct df (a spline in 1/df through 24 of them when every contrast
+  has its own Satterthwaite df). All pairwise comparisons of 80 means:
+  1.8 s to 0.2 s.
+- Type II hypotheses invert the information once instead of once per
+  term (the Schur complement of each term’s marginal block from the
+  inverse): 160 terms, 3.5 s to 0.3 s, identical tables.
+- Kenward-Roger df of single coefficients and contrasts are computed for
+  all rows at once, by the rank-one form of the adjustment:
+  `summary(fit, ddf = "KR")` with 160 coefficients, 0.73 s to 0.23 s,
+  identical to 1e-13.
+- Calibration plots and the loess smooths of diagnostic and
+  partial-residual plots use loess’s approximate trace (the curve is the
+  same; the exact trace is quadratic in n): 32,000 rows, 3.1 s to 0.01
+  s.
+
+### Bug fixes
+
+- `adjust = "mvt"` with linearly dependent contrasts (all pairwise
+  differences) failed (“f() values at end points not of opposite sign”):
+  the integrator now handles singular correlations, a dependent contrast
+  becoming a constraint on the variables before it (Genz and Bretz 2009,
+  section 2.3.3).
+
+- Small multivariate-t p values were computed to an absolute error of
+  1e-4, so p values below about 1e-3 carried little precision (and could
+  print as 0): they are now bracketed by exact bivariate bounds
+  (Hunter’s and Dawson and Sankoff’s) or computed term by term to 1%
+  relative accuracy.
+
+- Scheffe adjustments of `"eff"` and `"del.eff"` contrasts counted the
+  dependent contrasts as independent (rank k instead of k - 1), making p
+  values too large; the rank now comes from the singular values.
+  Multi-df Wald tests and Kenward-Roger tests use the same rank.
+
+- `contrast = "revpairwise"` lists the comparisons in emmeans’s order
+  (2 - 1, 3 - 1, 3 - 2, …).
+
+- [`reg_plot_spaghetti()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_spaghetti.md)
+  with a time variable that is not in the model stopped with “undefined
+  columns selected”; it now draws the observed trajectories without the
+  model’s mean curve, and says why.
 
 - Models without random effects that have parameters beyond the
   coefficients (ordinal thresholds, dispersion and shape parameters) use
@@ -22,6 +114,7 @@
   families 2-4x. Estimates are unchanged to 1e-13; standard errors move
   by at most 1e-10, now from the exact information rather than its
   differences.
+
 - Nonlinear mixed models: the PNLS step solves its least-squares problem
   group by group, each group’s block reduced by its own QR
   (src/nlmm.cpp), instead of one dense QR of n + Gq rows by p + Gq
@@ -29,6 +122,7 @@
   groups of 30 observations a fit takes 0.17 s instead of 10.9 s with
   one random effect (`nlme()` 0.16 s) and 0.27 s instead of 57 s with
   two. The step equals the dense one to 1e-15.
+
 - Tweedie: the Dunn-Smyth series is summed on a stride of a quarter of
   its width once that width passes 32 terms (power near 2, or y large
   against phi). By Poisson summation this changes the sum only at
@@ -42,6 +136,7 @@
   in an endless loop; it now ends with the optimizer’s warning, the
   likelihood being unbounded. The digamma recurrence returns NaN for an
   argument of -Inf instead of looping.
+
 - Data preparation: the complete-case and infinite-value checks read the
   data’s columns directly and try a sum before scanning values, and the
   list of omitted rows no longer comes from
@@ -50,6 +145,7 @@
   ([`lm()`](https://rdrr.io/r/stats/lm.html) 0.16-0.19 s), a logistic
   regression in 0.30 s instead of 0.45 s
   ([`glm()`](https://rdrr.io/r/stats/glm.html) 0.9-1.2 s).
+
 - [`summary()`](https://rdrr.io/r/base/summary.html) and `tidy()` build
   their tables without
   [`data.frame()`](https://rdrr.io/r/base/data.frame.html) and
