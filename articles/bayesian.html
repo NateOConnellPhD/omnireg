@@ -83,7 +83,7 @@ chains, 2,000 iterations) in practice.</p>
 <span><span class="va">b</span></span>
 <span><span class="co">#&gt; Bayesian linear mixed model [omnireg]</span></span>
 <span><span class="co">#&gt; Formula: y ~ x + (1 | g)</span></span>
-<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.0 s | fixed and random effects integrated out analytically, then drawn exactly</span></span>
+<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.1 s | fixed and random effects integrated out analytically, then drawn exactly</span></span>
 <span><span class="co">#&gt; Priors: b normal(0, 5) | SDs half_cauchy(0, 2) | sigma uniform | cor lkj(1)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Posterior summary (95% equal-tailed intervals)</span></span>
@@ -110,7 +110,7 @@ likelihood fit of these types, nonlinear models from
 <span><span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="fu"><a href="../reference/Surv.html">Surv</a></span><span class="op">(</span><span class="va">time</span>, <span class="va">status</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">lung</span>, method <span class="op">=</span> <span class="st">"bayes"</span>, chains <span class="op">=</span> <span class="fl">2</span>, iter <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Cox proportional hazards model (efron ties): Bayesian fit by NUTS [omnireg]</span></span>
 <span><span class="co">#&gt; Formula: Surv(time, status) ~ age + sex</span></span>
-<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.2 s | random effects sampled (non-centred)</span></span>
+<span><span class="co">#&gt; NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.3 s | random effects sampled (non-centred)</span></span>
 <span><span class="co">#&gt; Priors: b flat | SDs uniform | cor lkj(1)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Posterior summary (95% equal-tailed intervals)</span></span>
