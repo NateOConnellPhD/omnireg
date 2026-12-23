@@ -70,15 +70,16 @@ test_that("multilevel meta-analysis equals metafor's rma.mv(); the Woodbury path
   V <- diag(d$vi); for (i in seq_len(nrow(d))) for (j in seq_len(nrow(d))) if (i != j && d$district[i] == d$district[j]) V[i, j] <- 0.5 * sqrt(d$vi[i] * d$vi[j])
   f <- reg(yi ~ 1, d, family = meta_reg(V = V, random = ~ 1 | district/school)); r <- metafor::rma.mv(yi, V, random = ~ 1 | district/school, data = d)
   expect_gt(f$logLik, as.numeric(stats::logLik(r)) - 1e-9); expect_equal(unname(f$sigma2), r$sigma2, tolerance = 1e-5)
-  # Woodbury (diagonal V) against the dense path, values and gradients
+  # Woodbury (diagonal V) against the dense path, values and gradients: two factorizations of the same matrix agree to
+  # rounding, which differs by platform (Apple silicon's fused multiply-add, reference vs optimized BLAS) at about 1e-11
   levs <- omnireg:::meta_levels(~ 1 | district/school, d); X <- cbind(1, d$year)
   for (sg in list(c(0.05, 0.03), c(0, 0.02), c(0.1, 0))) {
     a <- omnireg:::meta_mv_eval(sg, d$yi, X, d$vi, NULL, levs, TRUE); b <- omnireg:::meta_mv_eval(sg, d$yi, X, d$vi, diag(d$vi), levs, TRUE)
-    expect_equal(a$ll, b$ll, tolerance = 1e-12); expect_equal(a$grad, b$grad, tolerance = 1e-9); expect_equal(a$b, b$b, tolerance = 1e-9)
+    expect_equal(a$ll, b$ll, tolerance = 1e-10); expect_equal(a$grad, b$grad, tolerance = 1e-9); expect_equal(a$b, b$b, tolerance = 1e-9)
   }
   levs3 <- list(district = levs[[1]], school = levs[[2]], extra = factor(rep(1:8, length.out = nrow(d))))
   a <- omnireg:::meta_mv_eval(c(0.05, 0.03, 0.01), d$yi, X, d$vi, NULL, levs3, TRUE); b <- omnireg:::meta_mv_eval(c(0.05, 0.03, 0.01), d$yi, X, d$vi, diag(d$vi), levs3, TRUE)
-  expect_equal(a$ll, b$ll, tolerance = 1e-12); expect_equal(a$grad, b$grad, tolerance = 1e-10)
+  expect_equal(a$ll, b$ll, tolerance = 1e-10); expect_equal(a$grad, b$grad, tolerance = 1e-9)
   expect_output(print(f), "Multilevel")
 })
 
