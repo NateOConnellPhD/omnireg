@@ -149,6 +149,15 @@ hurdle (zeros only from the zero model). Further families:
 [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md).
 Each has a help page in Part II.
 
+Factor responses. Binomial models take a two-level factor (the second
+level is the event), multinomial models an unordered factor, ordinal
+families an ordered factor. With the gaussian family an ordered factor
+is modeled as a continuous score on its level codes 1, …, K; when
+`family` is not given the fit warns, naming the coding and pointing to
+[`cumulative()`](https://nateoconnellphd.github.io/omnireg/reference/cumulative.md)
+for the ordinal model. An unordered factor or character response with
+the gaussian family has no numeric scale and stops.
+
 ### 3. Random effects and covariance structures
 
 Random-effects terms use lme4’s syntax: `(1 | g)`, `(1 + t | g)`,
@@ -284,6 +293,8 @@ log-rank tests
 ([`reg_logrank()`](https://nateoconnellphd.github.io/omnireg/reference/reg_logrank.md));
 curves
 ([`reg_survfit()`](https://nateoconnellphd.github.io/omnireg/reference/reg_survfit.md)).
+Kaplan-Meier summary tables and plots with the numbers at risk are in
+section 10.
 
 ### 8. Causal inference and mediation
 
@@ -407,7 +418,103 @@ Methods for the other result classes:
 | summary.reg_svymixed | print |
 | summary.regfit | print |
 
-### 10. Computation
+Estimated marginal means, contrasts and slopes come from
+`effects(fit, ~ a | b, contrast = , adjust = )`, on the link or response
+scale, with Satterthwaite or Kenward-Roger df for mixed models. The
+multiplicity adjustments are `"tukey"` (the studentized range),
+`"dunnett"` and `"mvt"` (the exact multivariate t of the contrasts),
+`"sidak"`, `"bonferroni"`, `"holm"`, `"hochberg"`, `"hommel"`, `"fdr"`,
+`"BY"` and `"scheffe"` (with the rank of the contrasts as its df), and
+the confidence intervals use the same critical values. The multivariate
+t is computed in one of three ways:
+
+- a correlation with one common factor (all contrasts of a balanced or
+  unbalanced one-way layout against one reference): two-dimensional
+  Gauss-Hermite quadrature;
+- a diagonal plus a matrix of rank two or three (treatment versus
+  control in a model additive in the factor, with one or two covariates;
+  the rank is found from the off-diagonal blocks of the correlation):
+  Gauss-Hermite quadrature over the common factors on a grid of
+  thresholds, integrated over the t’s scale, with no Monte Carlo;
+- any other correlation, singular ones included (all pairwise
+  differences): one randomized lattice rule with shared points for every
+  threshold (Genz and Bretz 2009), with each p value between the
+  unadjusted p and Sidak’s bound, and p values below 0.02 bracketed by
+  exact bivariate bounds (Hunter’s and Dawson and Sankoff’s) or, for up
+  to 30 contrasts, computed term by term to 1% relative accuracy.
+
+### 10. Publication tables and figures
+
+| Output | Function |
+|----|----|
+| Model tables (one or several models; effects, ANOVA, effect sizes, AMEs, pooled imputations) | [`reg_table()`](https://nateoconnellphd.github.io/omnireg/reference/reg_table.md) |
+| Unadjusted and adjusted estimates side by side | [`reg_univariable()`](https://nateoconnellphd.github.io/omnireg/reference/reg_univariable.md) |
+| Characteristics by group (“Table 1”), weighted balance tables | [`reg_table1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_table1.md) |
+| Kaplan-Meier summary: N, events, median with CI, survival at chosen times, log-rank test | [`reg_km_table()`](https://nateoconnellphd.github.io/omnireg/reference/reg_km_table.md) |
+| Kaplan-Meier curves or cumulative incidence with CI bands, censoring marks, log-rank p and numbers at risk | [`reg_plot_km()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_km.md) |
+| Treatment effect by subgroup with interaction tests, and its forest plot | [`reg_subgroups()`](https://nateoconnellphd.github.io/omnireg/reference/reg_subgroups.md), [`plot()`](https://rdrr.io/r/graphics/plot.default.html) |
+| Coefficient forest plot, random-effect caterpillar, diagnostics, effect and interaction plots | [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods, `reg_plot_*()` |
+| Word documents of any of these tables and plots | [`reg_docx()`](https://nateoconnellphd.github.io/omnireg/reference/reg_docx.md) |
+
+The tables render in HTML, LaTeX or markdown (kableExtra), as data
+frames, or into Word, with `reg_table(x, format = )`.
+[`reg_table1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_table1.md)
+gives mean (SD) or median \[Q1, Q3\] and n (%) of the non-missing values
+per level, a missing row where values are missing, p values (Welch’s t
+test or one-way ANOVA; Wilcoxon rank-sum or Kruskal-Wallis; chi-square,
+or Fisher’s exact test where an expected count is below 5) and
+standardized mean differences (Yang and Dalton’s for categorical
+variables); with `weights` it gives weighted summaries and SMDs without
+tests.
+[`reg_km_table()`](https://nateoconnellphd.github.io/omnireg/reference/reg_km_table.md)
+reproduces
+[`survival::survfit()`](https://rdrr.io/pkg/survival/man/survfit.html)’s
+medians, confidence limits and probabilities.
+[`reg_subgroups()`](https://nateoconnellphd.github.io/omnireg/reference/reg_subgroups.md)
+refits the model with each treatment-by-subgroup interaction and reports
+the effect within each subgroup (odds, rate or hazard ratios on the
+ratio scale) with the Wald test of the interaction.
+
+``` r
+
+set.seed(7); n <- 300
+tr <- data.frame(arm = factor(sample(c("Control", "Drug"), n, TRUE)), age = round(rnorm(n, 62, 10)),
+                 sex = factor(sample(c("F", "M"), n, TRUE)), stage = factor(sample(c("I", "II", "III"), n, TRUE)))
+ev <- rexp(n, 0.05 * exp(0.4 * (tr$arm == "Control"))); cens <- runif(n, 5, 40)
+tr$time <- pmin(ev, cens); tr$status <- as.integer(ev <= cens)
+tr$resp <- rbinom(n, 1, plogis(-0.3 + 0.6 * (tr$arm == "Drug")))
+reg_table(reg_table1(tr, by = "arm", vars = c("age", "sex", "stage"), labels = c(age = "Age, years")))
+```
+
+[TABLE]
+
+``` r
+
+reg_table(reg_km_table(Surv(time, status) ~ arm, tr, times = c(10, 20)))
+```
+
+| arm | N | Events | Median (95% CI) | S(10), % (95% CI) | S(20), % (95% CI) |
+|:---|:--:|:--:|:--:|:--:|:--:|
+| Control | 141 | 95 | 11.2 (9.5, 15.0) | 56.2 (48.4, 65.2) | 28.2 (20.7, 38.4) |
+| Drug | 159 | 101 | 13.5 (10.8, 16.6) | 60.5 (53.2, 68.8) | 38.9 (31.3, 48.5) |
+|  Kaplan-Meier estimates; 95% confidence intervals on the log survival scale; NR: not reached. |  |  |  |  |  |
+|  Log-rank test: chi-square = 1.18 on 1 df, p = 0.277. |  |  |  |  |  |
+
+``` r
+
+reg_plot_km(Surv(time, status) ~ arm, tr)
+```
+
+![](reference_files/figure-html/pubtables-1.png)
+
+``` r
+
+plot(reg_subgroups(reg(resp ~ arm + age, tr, family = binomial()), "arm", c("sex", "stage")))
+```
+
+![](reference_files/figure-html/pubtables-2.png)
+
+### 11. Computation
 
 The engines are C++ (Rcpp, RcppEigen, OpenMP;
 `options(omnireg.threads =)` sets the threads). Mixed models solve the
