@@ -51,6 +51,11 @@
 * `contrast = "revpairwise"` lists the comparisons in emmeans's order (2 - 1, 3 - 1, 3 - 2, ...).
 * `reg_plot_spaghetti()` with a time variable that is not in the model stopped with "undefined columns selected"; it
   now draws the observed trajectories without the model's mean curve, and says why.
+* A gaussian model of an ordered-factor response (the default family) fitted the level codes without saying so. It
+  still models the codes 1, ..., K as a continuous score, now with a warning that names the coding and points to
+  `family = cumulative()` for the ordinal model (no warning when `family = gaussian()` is given). An unordered factor
+  or character response with the gaussian family, which has no numeric scale, now stops with the families that fit
+  it instead of fitting arbitrary codes.
 
 * Models without random effects that have parameters beyond the coefficients (ordinal thresholds, dispersion and
   shape parameters) use the exact observed information in their Newton iterations. One pass over the data per

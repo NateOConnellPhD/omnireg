@@ -21,7 +21,9 @@
 #'   ns(), bs(), poly() and rcs() can be used as fixed terms.
 #' @param data data frame
 #' @param family gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(),
-#'   cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio)
+#'   cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an
+#'   ordered-factor response is modeled as continuous on its level codes 1, ..., K (with a warning when `family`
+#'   is not given, pointing to cumulative()); an unordered factor or character response stops.
 #' @param REML restricted maximum likelihood. The default (NULL) is TRUE for linear mixed models (profiled REML)
 #'   and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in
 #'   the Laplace approximation (flat prior), as glmmTMB's REML = TRUE.
@@ -120,6 +122,7 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   if (!is.null(nonlinear) || !is.null(multi) || !is.null(joint) || !is.null(causal))
     return(reg_special_fit(cl, list(nonlinear = nonlinear, multi = multi, joint = joint, causal = causal), parent.frame()))
   method <- match.arg(method)
+  if (!missing(data)) data <- gaussian_factor_response(formula, data, family, missing(family))
   # every argument that is given must act on the fit: a branch that cannot use one stops rather than ignore it
   data0 <- if (missing(data)) NULL else data; env0 <- parent.frame()
   only <- function(uses, what) reg_check_args(cl, data0, env0, uses, what, method)
@@ -297,6 +300,31 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   if (method == "likelihood") return(fit0)
   fit_bayes(fit0, prior, chains = chains, iter = iter, warmup = warmup, adapt_delta = adapt_delta, max_treedepth = max_treedepth,
             seed = seed, cl = cl)
+}
+
+# A gaussian model of a factor response. An ordered factor is modeled on its level codes 1, ..., K, as a continuous
+# score (with a warning when the family was left at its default, since cumulative() gives the ordinal model); an
+# unordered factor or a character response has no scale, so it stops with the families that fit it. Only a response
+# that is a column of data is checked.
+gaussian_factor_response <- function(formula, data, family, default_family) {
+  if (!inherits(formula, "formula") || length(formula) != 3 || !is.name(formula[[2]]) || !is.data.frame(data)) return(data)
+  nm <- as.character(formula[[2]]); y <- data[[nm]]
+  if (is.null(y) || !(is.factor(y) || is.character(y))) return(data)
+  gauss <- default_family || isTRUE(tryCatch({ f <- if (is.character(family)) family else if (is.function(family)) family()$family else family$family
+    identical(f, "gaussian") }, error = function(e) FALSE))
+  if (!gauss) return(data)
+  if (is.ordered(y)) {
+    if (default_family) {
+      codes <- paste(sprintf("%s = %d", utils::head(levels(y), 4), seq_len(min(4, nlevels(y)))), collapse = ", ")
+      if (nlevels(y) > 4) codes <- paste0(codes, ", ...")
+      warning(sprintf("the response '%s' is an ordered factor: it is modeled as continuous on its level codes 1 to %d (%s). For an ordinal model use family = cumulative().",
+                      nm, nlevels(y), codes), call. = FALSE)
+    }
+    data[[nm]] <- as.integer(y)
+    return(data)
+  }
+  stop(sprintf("the response '%s' is %s, which has no numeric scale for a gaussian model: use family = binomial() for two levels, multinomial() for more, or an ordered factor with cumulative()",
+               nm, if (is.factor(y)) "an unordered factor" else "character"), call. = FALSE)
 }
 
 fit_model <- function(formula, data, family, REML, weights, offset, correlation, cov, penalty, nAGQ, contrasts, control,

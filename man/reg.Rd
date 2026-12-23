@@ -60,7 +60,9 @@ ns(), bs(), poly() and rcs() can be used as fixed terms.}
 \item{data}{data frame}
 
 \item{family}{gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(),
-cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio)}
+cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an
+ordered-factor response is modeled as continuous on its level codes 1, ..., K (with a warning when \code{family}
+is not given, pointing to cumulative()); an unordered factor or character response stops.}
 
 \item{REML}{restricted maximum likelihood. The default (NULL) is TRUE for linear mixed models (profiled REML)
 and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in
