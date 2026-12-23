@@ -54,7 +54,7 @@ reg_plot_partial <- function(fit, vars = NULL, span = 0.75) {
     pd <- data.frame(x = d[[v]], comp = comp, pres = comp + rw)
     ggplot2::ggplot(pd, ggplot2::aes(.data$x, .data$pres)) + ggplot2::geom_point(alpha = 0.4, size = 1) +
       ggplot2::geom_line(ggplot2::aes(y = .data$comp), data = pd[order(pd$x), ], colour = "#4C72B0", linewidth = 0.9) +
-      ggplot2::geom_smooth(method = "loess", formula = y ~ x, span = span, se = FALSE, colour = "#C44E52", linetype = "dashed", linewidth = 0.7) +
+      ggplot2::geom_smooth(method = "loess", formula = y ~ x, method.args = list(control = stats::loess.control(trace.hat = "approximate")), span = span, se = FALSE, colour = "#C44E52", linetype = "dashed", linewidth = 0.7) +
       ggplot2::labs(x = v, y = "Component + residual", title = paste("Partial residuals:", v)) + reg_theme()
   })
   structure(plots, class = "reg_plots")
@@ -91,7 +91,7 @@ reg_plot_av <- function(fit, vars = NULL) {
 #' Spaghetti plot of longitudinal data
 #'
 #' Each cluster's observed trajectory over `time` (thin lines), with the model's population-level mean curve
-#' and confidence band over it (for numeric `time`), optionally by a factor.
+#' and confidence band over it (for a numeric `time` that is in the model), optionally by a factor.
 #' @param fit a fitted model with a grouping factor
 #' @param time the time (or other within-cluster) variable
 #' @param group the cluster variable (default the first grouping factor of the random effects)
@@ -102,13 +102,15 @@ reg_plot_av <- function(fit, vars = NULL) {
 reg_plot_spaghetti <- function(fit, time, group = NULL, by = NULL, max_clusters = 300, level = 0.95) {
   d <- fit$frame$data_orig[fit$frame$rows, , drop = FALSE]
   if (is.null(group)) { if (!length(fit$ngrps)) stop("give group = the cluster variable"); group <- all.vars(str2lang(names(fit$ngrps)[1]))[1] }
+  for (v in c(time, group, by)) if (is.null(d[[v]])) stop("'", v, "' is not a column of the model's data")
   yv <- if (is.numeric(fit$y)) fit$y / (if (!is.null(fit$trials) && max(fit$y) > 1) fit$trials else 1) else as.numeric(fit$y)
   pd <- data.frame(time = d[[time]], y = yv, cl = d[[group]]); if (!is.null(by)) pd$by <- d[[by]]
   lv <- unique(pd$cl); if (length(lv) > max_clusters) { keep <- lv[round(seq(1, length(lv), length.out = max_clusters))]; pd <- pd[pd$cl %in% keep, ] }
   pd <- pd[order(pd$cl, pd$time), ]
   g <- ggplot2::ggplot(pd, ggplot2::aes(.data$time, .data$y, group = .data$cl)) +
     (if (is.null(by)) ggplot2::geom_line(alpha = 0.25, colour = "grey35") else ggplot2::geom_line(ggplot2::aes(colour = .data$by), alpha = 0.25))
-  if (is.numeric(d[[time]])) {
+  in_model <- time %in% all.vars(stats::delete.response(fit$frame$terms))
+  if (is.numeric(d[[time]]) && in_model) {
     xr <- range(d[[time]], na.rm = TRUE); at <- list(); at[[time]] <- seq(xr[1], xr[2], length.out = 60)
     sp <- if (is.null(by)) stats::reformulate(time) else stats::reformulate(c(time, by))
     em <- as.data.frame(reg_means(fit, sp, at = at, type = if (fit$family$code != 0 && !fit$family$ordinal) "response" else "link", level = level))
@@ -119,7 +121,8 @@ reg_plot_spaghetti <- function(fit, time, group = NULL, by = NULL, max_clusters 
        else ggplot2::geom_line(data = em, ggplot2::aes(x = .data[[time]], y = .data$estimate, colour = .data[[by]]), inherit.aes = FALSE, linewidth = 1.1))
   }
   g + ggplot2::labs(x = time, y = deparse(fit$formula[[2]]), colour = by, fill = by,
-                    title = "Individual trajectories and population mean", subtitle = sprintf("%d clusters shown", length(unique(pd$cl)))) + reg_theme()
+                    title = if (in_model) "Individual trajectories and population mean" else "Individual trajectories",
+                    subtitle = sprintf("%d clusters shown%s", length(unique(pd$cl)), if (in_model || !is.numeric(d[[time]])) "" else sprintf("; no mean curve: '%s' is not in the model", time))) + reg_theme()
 }
 
 # ROC points and DeLong standard error of the AUC
@@ -195,7 +198,9 @@ reg_plot_calibration <- function(fit, newdata = NULL, re.form = NA, nbins = 10, 
     ci <- if (binary) stats::binom.test(sum(y[i]), m, conf.level = level)$conf.int else o + c(-1, 1) * stats::qt(1 - (1 - level) / 2, m - 1) * stats::sd(y[i]) / sqrt(m)
     data.frame(pred = mean(p[i]), obs = o, lo = ci[1], hi = ci[2]) }))
   idx <- perf_indices(y, p, binary)
-  sm <- stats::loess(y ~ p, span = span, degree = 2); pg <- seq(min(p), max(p), length.out = 100)
+  # the curve needs only the fitted surface: the approximate trace of the hat matrix (which the curve does not use)
+  # changes nothing in it and avoids the exact trace, quadratic in n (3 s at n = 32,000)
+  sm <- stats::loess(y ~ p, span = span, degree = 2, control = stats::loess.control(trace.hat = "approximate")); pg <- seq(min(p), max(p), length.out = 100)
   ld <- data.frame(pred = pg, obs = stats::predict(sm, data.frame(p = pg)))
   lim <- range(c(bd$lo, bd$hi, p, if (binary) c(0, 1)), na.rm = TRUE)
   ggplot2::ggplot(bd, ggplot2::aes(.data$pred, .data$obs)) + ggplot2::geom_abline(linetype = "dashed", colour = "grey55") +

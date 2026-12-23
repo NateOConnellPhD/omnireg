@@ -117,7 +117,7 @@ plot.regfit <- function(x, type = c("forest", "ranef", "diagnostics", "curve", "
     qgrid <- function(v, pr) { v <- sort(v); h <- (length(v) - 1) * pr + 1; lo <- floor(h); hi <- pmin(lo + 1, length(v))
       v[lo] + (h - lo) * (v[hi] - v[lo]) }
     smooth_layer <- function(x, y) if (big) ggplot2::geom_line(data = trend(x, y), ggplot2::aes(x = x, y = y), colour = "firebrick", linewidth = 0.7, inherit.aes = FALSE)
-                                   else ggplot2::geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "firebrick", linewidth = 0.7)
+                                   else ggplot2::geom_smooth(method = "loess", formula = y ~ x, method.args = list(control = stats::loess.control(trace.hat = "approximate")), se = FALSE, colour = "firebrick", linewidth = 0.7)
     qq_layers <- function(v) {
       if (!big) return(list(ggplot2::stat_qq(alpha = 0.4, size = 1), ggplot2::stat_qq_line(colour = "firebrick")))
       pr <- (seq_len(2000) - 0.5) / 2000; qq <- qgrid(v, c(pr, .25, .75)); qe <- qq[seq_along(pr)]; qt <- stats::qnorm(pr)

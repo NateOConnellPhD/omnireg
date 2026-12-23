@@ -414,7 +414,7 @@ type3_L <- function(fit) {
 wald_F <- function(fit, L, ddf, vtype = "model", cluster = NULL) {
   L <- rbind(L)
   if (identical(fit$type, "gee")) {
-    V <- beta_vcov(fit, ddf, vtype); q <- qr(L)$rank; d <- L %*% fit$beta
+    V <- beta_vcov(fit, ddf, vtype); q <- lrank(L); d <- L %*% fit$beta
     Fv <- drop(t(d) %*% pinv(L %*% V %*% t(L)) %*% d) / q
     return(c(F = Fv, numdf = q, dendf = if (ddf == "cluster") fit$gee$clusters - length(fit$beta) else Inf))
   }
@@ -423,7 +423,7 @@ wald_F <- function(fit, L, ddf, vtype = "model", cluster = NULL) {
   if (vtype == "model" && ddf == "satterthwaite") { s <- satt_F(fit, L); return(c(F = s$F, numdf = s$numdf, dendf = s$dendf)) }
   V <- beta_vcov(fit, ddf, vtype, cluster)
   if (vtype == "CR2") return(cr2_htz(fit$cache$cr2_last, L, fit$beta))
-  q <- qr(L)$rank
+  q <- lrank(L)
   d <- L %*% fit$beta
   VL <- L %*% V %*% t(L)
   Fv <- drop(t(d) %*% pinv(VL) %*% d) / q
@@ -495,14 +495,22 @@ type2_L <- function(fit) {
   nums <- lapply(vars, function(v) v[which(dcl[v] == "numeric")])
   contains <- function(big, small) all(vars[[small]] %in% vars[[big]]) && length(setdiff(vars[[big]], vars[[small]])) > 0 && setequal(nums[[small]], nums[[big]])
   out <- list()
+  A <- hyp_metric(fit, X)
+  # with A positive definite, the rows of term i in L are those of the Schur complement of A[c1, c1], which is the
+  # inverse of A^-1 on the columns B outside c1: one inversion of A instead of one of A[c1, c1] per term
+  Ai <- tryCatch(chol2inv(chol(A)), error = function(e) NULL)
   for (i in seq_along(labs)) {
     c2 <- which(asg == i); if (!length(c2)) next
     keep_terms <- c(0, which(!vapply(seq_along(labs), function(j) contains(labs[j], labs[i]), NA) & seq_along(labs) != i))
     c1 <- which(asg %in% keep_terms)
-    A <- hyp_metric(fit, X)
-    L <- A[c2, , drop = FALSE]
-    if (length(c1)) L <- L - A[c2, c1, drop = FALSE] %*% pinv(A[c1, c1, drop = FALSE]) %*% A[c1, , drop = FALSE]
-    L[, c1] <- 0
+    if (!is.null(Ai) && length(c1)) {
+      B <- setdiff(seq_len(ncol(X)), c1); SB <- solve(Ai[B, B, drop = FALSE])
+      L <- matrix(0, length(c2), ncol(X)); L[, B] <- SB[match(c2, B), , drop = FALSE]
+    } else {
+      L <- A[c2, , drop = FALSE]
+      if (length(c1)) L <- L - A[c2, c1, drop = FALSE] %*% pinv(A[c1, c1, drop = FALSE]) %*% A[c1, , drop = FALSE]
+      L[, c1] <- 0
+    }
     L <- zapsmall(L); colnames(L) <- colnames(X)
     out[[labs[i]]] <- L
   }

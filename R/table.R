@@ -110,6 +110,10 @@ reg_table <- function(..., ci = TRUE, se = FALSE, stat = FALSE, df = FALSE, p = 
   }
   if (length(objs) == 1 && inherits(objs[[1]], c("reg_anova", "reg_eta2", "reg_mfx", "reg_mi", "reg_power", "reg_equiv", "reg_drop1")))
     return(reg_result_table(objs[[1]], digits = digits, p_digits = p_digits, title = title, format = format, file = file))
+  if (length(objs) == 1 && inherits(objs[[1]], "reg_pubtab")) {
+    if (format == "docx") return(reg_docx(stats::setNames(list(objs[[1]]), title %||% attr(objs[[1]], "title") %||% ""), file = file))
+    return(pubtab_render(objs[[1]], format, title))
+  }
   if (length(objs) == 1 && inherits(objs[[1]], "reg_uv")) {
     if (format == "docx") return(reg_docx(stats::setNames(list(objs[[1]]), title %||% ""), file = file))
     return(uv_render(objs[[1]], format, title))

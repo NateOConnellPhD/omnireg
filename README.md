@@ -424,6 +424,19 @@ Giving `reg()` an `id` fits GEE instead of a likelihood model (the formula then 
 - **Univariable screening:** `reg_univariable(data, outcome, predictors, adjust, random, multivariable = TRUE)` fits one
   model per predictor (any family, Cox included) and sets the multivariable model beside it: factor levels against their
   reference with a joint test per factor.
+- **Table 1:** `reg_table1(data, by = "arm", vars, nonnormal = , labels = )` describes the sample by group: mean (SD) or
+  median [Q1, Q3], n (%) per level with a missing row where values are missing, an overall column, p values (Welch's t
+  or ANOVA, Wilcoxon or Kruskal-Wallis, chi-square or Fisher's exact test) and standardized mean differences. With
+  `weights =` (inverse probability weights) it shows weighted summaries and SMDs, a balance table.
+- **Survival:** `reg_km_table(Surv(time, status) ~ arm, data, times = c(12, 24))` gives N, events, median survival with
+  its CI and survival at the chosen times, with the log-rank test in a note (the same numbers as `survfit()`);
+  `reg_plot_km()` draws the Kaplan-Meier curves (or cumulative incidence) with confidence bands, censoring marks, the
+  log-rank p value and the numbers at risk below, as one ggplot.
+- **Subgroups:** `reg_subgroups(fit, "arm", c("sex", "stage"))` refits the model with each treatment-by-subgroup
+  interaction and tabulates the effect within every subgroup (odds, rate or hazard ratios), its size and events, and
+  the interaction p value; `plot()` gives the forest plot.
+- These tables print in the viewer, and `reg_table(x, format = "latex")`, `"markdown"`, `"data.frame"` or `"docx"` and
+  `reg_docx()` take them as they take model tables.
 - **broom:** `tidy()`, `glance()` and `augment()` methods (broom.mixed's column names: `effects = "fixed"`, `"ran_pars"`,
   `"ran_vals"`), also for effects, ANOVA, marginal-effects and pooled-MI results.
 
@@ -461,6 +474,11 @@ Further options:
 
 - `contrast` sets the method: `"pairwise"`, `"revpairwise"`, `"trt.vs.ctrl"` (with `ref =`), `"consec"`, `"poly"`, `"eff"`, `"del.eff"`, or a list or matrix of coefficients.
 - `adjust` sets the multiplicity adjustment: `"tukey"`, `"dunnett"` (exact, the multivariate t of the contrasts), `"mvt"`, `"sidak"`, `"bonferroni"`, `"holm"`, `"hochberg"`, `"hommel"`, `"fdr"`, `"BY"`, `"scheffe"`, `"none"`. CIs are adjusted to match.
+  - The multivariate t is computed without Monte Carlo when the contrasts' correlation is diagonal plus a matrix of rank
+    three or less, as for treatment-versus-control contrasts in a model additive in the factor (one common factor for
+    the control mean, one for each covariate): quadrature over the common factors. Other correlations, singular ones
+    (all pairwise differences) included, use randomized lattice rules with shared points; p values below 0.02 are
+    bracketed by exact bivariate bounds or, for up to 30 contrasts, computed to 1% relative accuracy.
 - `type = "response"` back-transforms the means and reports contrasts as ratios (log link) or odds ratios (logit).
 - `at = list(...)` sets covariate values. `weights = "proportional"` averages over the other factors in proportion to the data.
 - For ordinal models, means are on the latent scale (the linear predictor minus the mean threshold) or `type = "prob"` gives category probabilities.

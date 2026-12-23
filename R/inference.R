@@ -1,3 +1,15 @@
+# Rank of a hypothesis matrix and an orthonormal basis of its row space, from the singular values. qr()'s rank uses
+# LINPACK's limited pivoting, which can count a row that is a combination of the others when the columns differ in
+# scale (the effect contrasts of k means, whose rows sum to zero, came out with rank k).
+lrank <- function(L, tol = 1e-10) {
+  L <- rbind(L); if (!length(L) || !any(L != 0)) return(0L)
+  d <- svd(L, 0, 0)$d; sum(d > tol * d[1])
+}
+row_basis <- function(L, tol = 1e-10) {
+  L <- rbind(L); if (!length(L) || !any(L != 0)) return(L)
+  s <- svd(L, 0, ncol(L)); r <- sum(s$d > tol * s$d[1]); t(s$v[, seq_len(r), drop = FALSE])
+}
+
 # ---------------------------------------------------------------------------------------------
 # Inference for fixed effects: Satterthwaite and Kenward-Roger denominator degrees of freedom,
 # between-within (containment) df, cluster-robust (sandwich) covariance.
@@ -147,7 +159,7 @@ satt_df <- function(fit, L) {
 # own rows are orthonormal (as for a treatment-coded term)
 satt_F <- function(fit, L, V = fit$vcov) {
   vp <- lmm_vp(fit)
-  L <- rbind(L); qrl <- qr(t(L)); if (qrl$rank) L <- t(qr.Q(qrl)[, seq_len(qrl$rank), drop = FALSE])
+  L <- row_basis(L)
   VL <- L %*% V %*% t(L); e <- eigen((VL + t(VL)) / 2, symmetric = TRUE)
   tol <- max(sqrt(.Machine$double.eps) * e$values[1], 0); pos <- e$values > tol; q <- sum(pos)
   PtL <- crossprod(e$vectors, L)[seq_len(q), , drop = FALSE]
@@ -509,16 +521,31 @@ rs_cov_dense <- function(rs, r, n) {
 # adjusted covariance PhiA, scaled by lambda and referred to F(ell, m) (kr_scale_cpp)
 kr_test <- function(fit, L, beta0 = 0, info = "expected") {
   kp <- kr_pieces(fit, info = info)
-  L <- rbind(L); Lfull <- L; if (!is.null(kp$Ab)) L <- L %*% kp$Ab        # map$beta: the test in the free coefficients
+  L <- rbind(L); if (all(beta0 == 0) && lrank(L) < nrow(L)) L <- row_basis(L)   # dependent rows: the same hypothesis
+  Lfull <- L; if (!is.null(kp$Ab)) L <- L %*% kp$Ab        # map$beta: the test in the free coefficients
   if (all(abs(L) < 1e-14)) return(list(F = NA_real_, Funscaled = NA_real_, numdf = nrow(L), dendf = NA_real_, scale = NA_real_))
-  ell <- qr(L)$rank
+  ell <- lrank(L)
   ks <- kr_scale_cpp(as.matrix(kp$Phi), as.matrix(L), lapply(kp$P, as.matrix), as.matrix(kp$W), as.integer(ell))
   d <- Lfull %*% fit$beta - beta0
   Wald <- drop(t(d) %*% solve(L %*% kp$PhiA %*% t(L), d))
   list(F = ks$scale * Wald / ell, Funscaled = Wald / ell, numdf = ell, dendf = ks$df, scale = ks$scale)
 }
 
-kr_df1 <- function(fit, L, info = "expected") apply(rbind(L), 1, function(l) kr_test(fit, matrix(l, 1), info = info)$dendf)
+# Kenward-Roger df of single-row hypotheses, all rows at once. With one row l the matrix Theta = l l' / (l' Phi l) has
+# rank one, so tr(U_i) = q' P_i q / (l' Phi l) with q = Phi l, tr(U_i U_j) = tr(U_i) tr(U_j) and A1 = A2: the df need
+# one product Phi l per row and no p x p products per variance parameter (the same formulas as kr_test with ell = 1)
+kr_df1 <- function(fit, L, info = "expected") {
+  L <- rbind(L); kp <- kr_pieces(fit, info = info)
+  Lf <- if (!is.null(kp$Ab)) L %*% kp$Ab else L
+  zero <- apply(abs(Lf) < 1e-14, 1, all)
+  Phi <- as.matrix(kp$Phi); Q <- Phi %*% t(Lf); s <- colSums(t(Lf) * Q)
+  a <- matrix(vapply(kp$P, function(Pi) colSums(Q * (as.matrix(Pi) %*% Q)), numeric(nrow(L))), nrow(L))
+  tr <- a / s; A <- rowSums((tr %*% as.matrix(kp$W)) * tr)
+  B <- 3.5 * A; Es <- 1 / (1 - A); Vs <- 2 * (1 - B / 7) / ((1 - 2 * B / 7)^2 * (1 - 4 * B / 7))
+  m <- 4 + 3 / (Vs / (2 * Es^2) - 1)
+  out <- ifelse(A > 0 & is.finite(A) & is.finite(m) & m > 2, m, Inf); out[zero] <- NA_real_
+  out
+}
 
 # ---- between-within (containment) df, nlme style --------------------------------------------
 bw_df <- function(fit) {

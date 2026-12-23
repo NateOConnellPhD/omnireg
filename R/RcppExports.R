@@ -373,6 +373,14 @@ pmvt_cpp <- function(lower, upper, corr, df, abseps = 1e-4, maxpts = 20000000L) 
     .Call(`_omnireg_pmvt_cpp`, lower, upper, corr, df, abseps, maxpts)
 }
 
+mvt_adjust_cpp <- function(tabs, corr, df, level, abseps = 1e-4, maxpts = 20000000L, lam = NULL, psi = NULL) {
+    .Call(`_omnireg_mvt_adjust_cpp`, tabs, corr, df, level, abseps, maxpts, lam, psi)
+}
+
+factor_grid_cpp <- function(xs, lam, psi, zs, ws) {
+    .Call(`_omnireg_factor_grid_cpp`, xs, lam, psi, zs, ws)
+}
+
 pnls_step_cpp <- function(X, ZT, codes, G, r, U) {
     .Call(`_omnireg_pnls_step_cpp`, X, ZT, codes, G, r, U)
 }

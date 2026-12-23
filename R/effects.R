@@ -212,11 +212,11 @@ contrast_matrix <- function(levs, method = "pairwise", ref = 1) {
   if (is.na(ref_i)) stop("reference level '", ref, "' not found")
   if (is.list(method)) { M <- do.call(rbind, method); colnames(M) <- levs; if (is.null(rownames(M))) rownames(M) <- names(method); return(M) }
   if (is.matrix(method)) { if (ncol(method) != k) method <- t(method); colnames(method) <- levs; return(method) }
+  # pairwise: 1 - 2, 1 - 3, ..., 2 - 3, ...; revpairwise: 2 - 1, 3 - 1, 3 - 2, 4 - 1, ... (emmeans' order)
   pairs <- function(rev = FALSE) {
     out <- list(); nm <- character(0)
-    for (i in seq_len(k - 1)) for (j in (i + 1):k) { v <- numeric(k)
-      if (rev) { v[j] <- 1; v[i] <- -1; nm <- c(nm, paste(levs[j], "-", levs[i])) } else { v[i] <- 1; v[j] <- -1; nm <- c(nm, paste(levs[i], "-", levs[j])) }
-      out[[length(out) + 1]] <- v }
+    if (rev) for (j in 2:k) for (i in seq_len(j - 1)) { v <- numeric(k); v[j] <- 1; v[i] <- -1; nm <- c(nm, paste(levs[j], "-", levs[i])); out[[length(out) + 1]] <- v }
+    else for (i in seq_len(k - 1)) for (j in (i + 1):k) { v <- numeric(k); v[i] <- 1; v[j] <- -1; nm <- c(nm, paste(levs[i], "-", levs[j])); out[[length(out) + 1]] <- v }
     M <- do.call(rbind, out); dimnames(M) <- list(nm, levs); M }
   M <- switch(method,
     pairwise = pairs(FALSE), revpairwise = pairs(TRUE),
@@ -248,18 +248,31 @@ adjust_family <- function(tstat, df, adjust, nmeans, Lc, V, level, pairwise_fami
   ci_adj <- adjust
   out <- switch(adjust,
     none = list(p = praw, crit = qn(1 - (1 - level) / 2)),
-    tukey = list(p = stats::ptukey(abs(tstat) * sqrt(2), nmeans, dfi, lower.tail = FALSE), crit = stats::qtukey(level, nmeans, dfi) / sqrt(2)),
+    tukey = list(p = stats::ptukey(abs(tstat) * sqrt(2), nmeans, dfi, lower.tail = FALSE), crit = qtukey_df(level, nmeans, dfi) / sqrt(2)),
     sidak = list(p = pmin(1, 1 - (1 - praw)^k), crit = qn((1 + level^(1 / k)) / 2)),
     bonferroni = list(p = pmin(1, praw * k), crit = qn(1 - (1 - level) / (2 * k))),
-    scheffe = { r <- qr(Lc)$rank; list(p = stats::pf(tstat^2 / r, r, dfi, lower.tail = FALSE), crit = sqrt(r * stats::qf(level, r, dfi))) },
+    scheffe = { r <- lrank(Lc); list(p = stats::pf(tstat^2 / r, r, dfi, lower.tail = FALSE), crit = sqrt(r * stats::qf(level, r, dfi))) },
     mvt = {
       S <- Lc %*% V %*% t(Lc); R <- stats::cov2cor(S); dfm <- if (all(!is.finite(df))) 0 else max(1, round(mean(df[is.finite(df)])))
-      pv <- vapply(abs(tstat), function(t) 1 - pmvt_sym(t, R, dfm), 0)
-      cr <- qmvt_two_sided(level, R, dfm)
+      if (!is.null(one_factor(R))) {
+        pv <- vapply(abs(tstat), function(t) 1 - pmvt_sym(t, R, dfm), 0); cr <- qmvt_two_sided(level, R, dfm)
+      } else { fr <- low_rank_factor(R)
+        r <- if (is.null(fr)) mvt_adjust_cpp(abs(tstat), R, dfm, level)
+             else if (ncol(fr$Lam) <= 3) mvt_factor_adjust(abs(tstat), R, fr, dfm, level)
+             else mvt_adjust_cpp(abs(tstat), R, dfm, level, lam = fr$Lam, psi = fr$psi)
+        pv <- r$p; cr <- r$crit }
       list(p = pmin(1, pmax(pv, 0)), crit = rep(cr, k)) },
     { ci_adj <- "bonferroni"; list(p = stats::p.adjust(praw, adjust), crit = qn(1 - (1 - level) / (2 * k))) })
   out$ci_adjust <- ci_adj; out$adjust <- adjust
   out
+}
+# the studentized range quantile for a vector of df: one qtukey() per distinct df, and with many distinct df (per-
+# contrast Satterthwaite df) a cubic spline in 1/df through 24 of them (qtukey itself is accurate to about 1e-4)
+qtukey_df <- function(level, nmeans, df) {
+  u <- unique(df); if (length(u) <= 24) return(stats::qtukey(level, nmeans, u)[match(df, u)])
+  iv <- 1 / range(u); nodes <- 1 / (iv[2] + (iv[1] - iv[2]) * (1 - cos(pi * (0:23) / 23)) / 2)
+  q <- stats::qtukey(level, nmeans, nodes)
+  stats::splinefun(1 / nodes, q, method = "natural")(1 / df)
 }
 # One-factor correlation R_ij = lambda_i lambda_j (i != j), as in treatment-versus-control comparisons of a one-way
 # layout: the lambdas, or NULL when R is not of that form
@@ -274,6 +287,66 @@ one_factor <- function(R, tol = 1e-10) {
   M <- outer(lam, lam); diag(M) <- 1
   if (max(abs(M - R)) > tol || any(abs(lam) >= 1 - 1e-12)) return(NULL)
   lam
+}
+# R = Lam Lam' + diag(psi), psi > 0, with Lam of small rank m (contrasts of a factor in a model additive in it: the
+# factor's own part is one common factor, each other column of the model adds one), or NULL. The off-diagonal blocks of
+# R have rank m, and the diagonal of Lam Lam' follows from them: (Lam Lam')_ii = R[i, B] R[A, B]^+ R[A, i] for disjoint
+# sets A, B without i (Anderson and Rubin 1956, section 5); the result is checked to reproduce R.
+low_rank_factor <- function(R, mmax = 6, tol = 1e-9) {
+  k <- nrow(R); mmax <- min(mmax, floor((k - 1) / 2) - 1); if (mmax < 1) return(NULL)
+  h <- seq_len(k %/% 2); d <- svd(R[h, -h, drop = FALSE], 0, 0)$d
+  if (!length(d) || d[1] <= 0) return(NULL)
+  m <- sum(d > tol * d[1]); if (m > mmax) return(NULL)
+  dg <- numeric(k)
+  for (i in seq_len(k)) { o <- seq_len(k)[-i]; A <- o[c(TRUE, FALSE)]; B <- o[c(FALSE, TRUE)]
+    s <- svd(R[A, B, drop = FALSE], m, m); if (sum(s$d > tol * s$d[1]) != m) return(NULL)
+    dg[i] <- sum((R[i, B] %*% s$v[, seq_len(m), drop = FALSE]) * (crossprod(s$u[, seq_len(m), drop = FALSE], R[A, i]) / s$d[seq_len(m)])[, 1]) }
+  psi <- diag(R) - dg; if (any(!is.finite(psi)) || any(psi <= 1e-8)) return(NULL)
+  M <- R; diag(M) <- dg; e <- eigen(M, symmetric = TRUE)
+  if (any(e$values[seq_len(m)] <= 0) || (m < k && max(abs(e$values[-seq_len(m)])) > 1e-8)) return(NULL)
+  Lam <- e$vectors[, seq_len(m), drop = FALSE] %*% diag(sqrt(e$values[seq_len(m)]), m)
+  if (max(abs(tcrossprod(Lam) + diag(psi, k) - R)) > 1e-8) return(NULL)
+  list(Lam = Lam, psi = psi)
+}
+# Gauss-Hermite nodes and weights on the normal score of the t's scale s = sqrt(chi2_df / df)
+t_scale_rule <- function(df, K = 64) {
+  g <- gh_normal(K); lp <- stats::pnorm(g$z, log.p = TRUE); lq <- stats::pnorm(g$z, lower.tail = FALSE, log.p = TRUE)
+  s <- sqrt(ifelse(g$z < 0, stats::qchisq(lp, df, log.p = TRUE), stats::qchisq(lq, df, lower.tail = FALSE, log.p = TRUE)) / df)
+  keep <- g$w > 1e-14 * max(g$w); list(s = s[keep], w = g$w[keep] / sum(g$w[keep]))
+}
+# Adjusted p values and the critical value of max |T_j| for R = Lam Lam' + diag(psi) with m <= 3 factors, without
+# Monte Carlo: the normal probability F(x) = P(max |X_j| <= x) on a grid of x by tensor Gauss-Hermite quadrature over
+# the factors (nodes increased until two rules agree to 1e-9), a cubic spline through it, and for the t the
+# expectation of F(c s) over the scale s by Gauss-Hermite on its normal score.
+mvt_factor_adjust <- function(tabs, R, fr, df, level) {
+  k <- nrow(R); m <- ncol(fr$Lam)
+  # nodes per factor in proportion to how fast the integrand can change along it (its largest standardized loading)
+  a <- apply(abs(fr$Lam) / sqrt(fr$psi), 2, max); a <- a / max(a)
+  rule <- function(base) { Kl <- pmax(6L, as.integer(ceiling(base * sqrt(a)))); g <- lapply(Kl, gh_normal); list(z = lapply(g, `[[`, "z"), w = lapply(g, `[[`, "w")) }
+  xmax <- stats::qnorm(1e-15 / (2 * k), lower.tail = FALSE)
+  # the range where F moves, from a coarse pass
+  base <- switch(m, 64, 24, 14); rl <- rule(base)
+  xc <- seq(0, xmax, length.out = 49); Fc <- factor_grid_cpp(xc, fr$Lam, fr$psi, rl$z, rl$w)
+  lo <- xc[max(1, which(Fc > 1e-15)[1] - 1)]; xs <- c(if (lo > 0) 0, seq(lo, xmax, length.out = 201))
+  chk <- xc[Fc > 1e-6 & Fc < 1 - 1e-9]; if (!length(chk)) chk <- xc[c(10, 20, 30)]
+  F0 <- factor_grid_cpp(chk, fr$Lam, fr$psi, rl$z, rl$w)
+  for (it in 1:3) { base <- ceiling(base * 1.5); r2 <- rule(base); F1 <- factor_grid_cpp(chk, fr$Lam, fr$psi, r2$z, r2$w)
+    done <- max(abs(F1 - F0)) < 1e-9; rl <- r2; F0 <- F1; if (done) break }
+  Fg <- factor_grid_cpp(xs, fr$Lam, fr$psi, rl$z, rl$w); Fg[1] <- 0
+  sp <- stats::splinefun(xs, cummax(pmin(Fg, 1)), method = "monoH.FC")
+  FN <- function(x) ifelse(x >= xmax, 1, sp(pmin(x, xmax)))
+  sr <- if (df > 0) t_scale_rule(df) else list(s = 1, w = 1)
+  Ft <- function(c) vapply(c, function(cc) sum(sr$w * FN(cc * sr$s)), 0)
+  praw <- if (df > 0) 2 * stats::pt(-tabs, df) else 2 * stats::pnorm(-tabs)
+  sidak <- -expm1(k * log1p(-pmin(praw, 1 - 1e-16)))
+  # p lies between the unadjusted p and Sidak's bound; below 1e-9, where 1 - F no longer carries the digits, Sidak's
+  # bound is used, the union of the tail events being asymptotically that of independent ones as the threshold grows
+  p <- pmin(sidak, pmax(praw, 1 - Ft(tabs)))
+  tiny <- is.finite(p) & p < 1e-9; p[tiny] <- sidak[tiny]
+  q1 <- if (df > 0) stats::qt((1 + level) / 2, df) else stats::qnorm((1 + level) / 2)
+  qs <- if (df > 0) stats::qt((1 + level^(1 / k)) / 2, df) else stats::qnorm((1 + level^(1 / k)) / 2)
+  crit <- if (is.finite(level)) stats::uniroot(function(c) Ft(c) - level, c(q1, qs + 1e-8), tol = 1e-10)$root else NA_real_
+  list(p = p, crit = crit)
 }
 # P(a <= T <= b) for a one-factor correlation: X_i = lambda_i Z + sqrt(1 - lambda_i^2) e_i, so the probability is a
 # two-dimensional integral (over Z and, for the t, the scale s = sqrt(chi2_df / df)) of a product of normal

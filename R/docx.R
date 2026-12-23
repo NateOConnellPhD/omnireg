@@ -72,6 +72,8 @@ docx_add_table <- function(doc, spec, size = 20, page_width = 9360) {
 # the table spec of any supported object
 docx_spec <- function(x, caption = NULL, ...) {
   if (inherits(x, "regfit")) x <- reg_table(x, format = "data.frame", ...)
+  if (inherits(x, "reg_pubtab")) { d <- pubtab_plain(x); ind <- attr(x, "indent"); if (length(ind)) d[ind, 1] <- paste0("    ", d[ind, 1])
+    return(list(data = d, header_groups = attr(x, "header"), caption = caption %||% attr(x, "title"), notes = attr(x, "notes"))) }
   if (inherits(x, "reg_uv")) return(list(data = attr(x, "display"), header_groups = attr(x, "header"), caption = caption %||% attr(x, "title"), notes = attr(x, "notes")))
   if (is.data.frame(x) && !is.null(attr(x, "header"))) {      # reg_table() data
     n_coef <- attr(x, "n_coef"); hdr <- attr(x, "header")

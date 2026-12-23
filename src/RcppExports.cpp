@@ -1446,6 +1446,39 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// mvt_adjust_cpp
+List mvt_adjust_cpp(NumericVector tabs, NumericMatrix corr, double df, double level, double abseps, int maxpts, Nullable<NumericMatrix> lam, Nullable<NumericVector> psi);
+RcppExport SEXP _omnireg_mvt_adjust_cpp(SEXP tabsSEXP, SEXP corrSEXP, SEXP dfSEXP, SEXP levelSEXP, SEXP absepsSEXP, SEXP maxptsSEXP, SEXP lamSEXP, SEXP psiSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type tabs(tabsSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type corr(corrSEXP);
+    Rcpp::traits::input_parameter< double >::type df(dfSEXP);
+    Rcpp::traits::input_parameter< double >::type level(levelSEXP);
+    Rcpp::traits::input_parameter< double >::type abseps(absepsSEXP);
+    Rcpp::traits::input_parameter< int >::type maxpts(maxptsSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericMatrix> >::type lam(lamSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type psi(psiSEXP);
+    rcpp_result_gen = Rcpp::wrap(mvt_adjust_cpp(tabs, corr, df, level, abseps, maxpts, lam, psi));
+    return rcpp_result_gen;
+END_RCPP
+}
+// factor_grid_cpp
+NumericVector factor_grid_cpp(NumericVector xs, NumericMatrix lam, NumericVector psi, List zs, List ws);
+RcppExport SEXP _omnireg_factor_grid_cpp(SEXP xsSEXP, SEXP lamSEXP, SEXP psiSEXP, SEXP zsSEXP, SEXP wsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type xs(xsSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type lam(lamSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type psi(psiSEXP);
+    Rcpp::traits::input_parameter< List >::type zs(zsSEXP);
+    Rcpp::traits::input_parameter< List >::type ws(wsSEXP);
+    rcpp_result_gen = Rcpp::wrap(factor_grid_cpp(xs, lam, psi, zs, ws));
+    return rcpp_result_gen;
+END_RCPP
+}
 // pnls_step_cpp
 Eigen::VectorXd pnls_step_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> ZT, Rcpp::IntegerVector codes, int G, const Eigen::Map<Eigen::VectorXd> r, const Eigen::Map<Eigen::MatrixXd> U);
 RcppExport SEXP _omnireg_pnls_step_cpp(SEXP XSEXP, SEXP ZTSEXP, SEXP codesSEXP, SEXP GSEXP, SEXP rSEXP, SEXP USEXP) {
@@ -2608,6 +2641,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_ms_simulate_cpp", (DL_FUNC) &_omnireg_ms_simulate_cpp, 15},
     {"_omnireg_aj_probtrans_cpp", (DL_FUNC) &_omnireg_aj_probtrans_cpp, 10},
     {"_omnireg_pmvt_cpp", (DL_FUNC) &_omnireg_pmvt_cpp, 6},
+    {"_omnireg_mvt_adjust_cpp", (DL_FUNC) &_omnireg_mvt_adjust_cpp, 8},
+    {"_omnireg_factor_grid_cpp", (DL_FUNC) &_omnireg_factor_grid_cpp, 5},
     {"_omnireg_pnls_step_cpp", (DL_FUNC) &_omnireg_pnls_step_cpp, 6},
     {"_omnireg_nuts_r_chain", (DL_FUNC) &_omnireg_nuts_r_chain, 8},
     {"_omnireg_ordgee_core", (DL_FUNC) &_omnireg_ordgee_core, 14},
