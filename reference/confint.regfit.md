@@ -38,7 +38,10 @@ confint(
 
   "Wald" (fixed effects, with the chosen df and covariance), "profile"
   (profile likelihood for fixed effects and variance parameters) or
-  "boot" (parametric bootstrap percentile)
+  "boot" (bootstrap intervals from
+  [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md):
+  rows, or clusters for mixed models and GEE, percentile unless `ci` is
+  given)
 
 - ddf, vcov, cluster:
 
@@ -50,4 +53,5 @@ confint(
 
 - ...:
 
-  unused
+  with method = "boot", further arguments to reg_boot() (type, ci,
+  cluster, statistic)

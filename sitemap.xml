@@ -1,10 +1,13 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://nateoconnellphd.github.io/omnireg/404.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/CONTRIBUTING.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/articles/bayesian.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/articles/developer-guide.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/articles/index.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/articles/omnireg.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/articles/reference.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/articles/survival-causal.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/articles/validation.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/authors.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/index.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/news/index.html</loc></url>
@@ -17,6 +20,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/augment.regfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/car1.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/clogistic.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/confint.reg_boot.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/confint.regfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/cox.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/cratio.html</loc></url>
@@ -61,6 +65,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_contrasts.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_cov.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_derivatives.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_design.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_docx.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_draws.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_egger.html</loc></url>
@@ -105,6 +110,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_plot_spaghetti.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_plot_survival.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_power.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_ppcheck.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_prior.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_probtrans.html</loc></url>
@@ -115,8 +121,11 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_ranef.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_rmst.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_roc.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_sampling_law.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_simres.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_simtests.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_singular.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_slopes.html</loc></url>

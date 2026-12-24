@@ -19,7 +19,7 @@ b <- reg(y ~ x + (1 | g), d, method = "bayes", chains = 2, iter = 1000, seed = 1
 b
 #> Bayesian linear mixed model [omnireg]
 #> Formula: y ~ x + (1 | g)
-#> NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.0 s | fixed and random effects integrated out analytically, then drawn exactly
+#> NUTS: 2 chains x 1000 iterations (500 warmup), 1000 draws | 0.1 s | fixed and random effects integrated out analytically, then drawn exactly
 #> Priors: b normal(0, 5) | SDs half_cauchy(0, 2) | sigma uniform | cor lkj(1)
 #> 
 #> Posterior summary (95% equal-tailed intervals)

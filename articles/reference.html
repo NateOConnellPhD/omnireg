@@ -34,8 +34,10 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/bayesian.html">Bayesian fits</a></li>
+    <li><a class="dropdown-item" href="../articles/developer-guide.html">Developer guide</a></li>
     <li><a class="dropdown-item" href="../articles/reference.html">omnireg reference manual</a></li>
     <li><a class="dropdown-item" href="../articles/survival-causal.html">Survival, causal inference and mediation</a></li>
+    <li><a class="dropdown-item" href="../articles/validation.html">Validation report</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -879,7 +881,7 @@ is.na, length, print</td>
 </tr>
 <tr class="odd">
 <td align="left">reg_boot</td>
-<td align="left">print</td>
+<td align="left">confint, plot, print, tidy</td>
 </tr>
 <tr class="even">
 <td align="left">reg_cif</td>
@@ -1045,27 +1047,35 @@ ranef, residuals, VarCorr</td>
 <td align="left">plot, print</td>
 </tr>
 <tr class="even">
+<td align="left">reg_power_sim</td>
+<td align="left">plot, print</td>
+</tr>
+<tr class="odd">
 <td align="left">reg_prior</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_probtrans</td>
 <td align="left">plot, print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_pubtab</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_quantiles</td>
 <td align="left">plot, print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_rmst</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_roc</td>
+<td align="left">plot, print</td>
+</tr>
+<tr class="odd">
+<td align="left">reg_sample_size</td>
 <td align="left">plot, print</td>
 </tr>
 <tr class="even">
@@ -1075,6 +1085,14 @@ ranef, residuals, VarCorr</td>
 <tr class="odd">
 <td align="left">reg_simres</td>
 <td align="left">plot, print</td>
+</tr>
+<tr class="even">
+<td align="left">reg_simstudy</td>
+<td align="left">plot, print, summary</td>
+</tr>
+<tr class="odd">
+<td align="left">reg_simsummary</td>
+<td align="left">print</td>
 </tr>
 <tr class="even">
 <td align="left">reg_stdcoef</td>
@@ -1254,22 +1272,22 @@ arm
 </th>
 </tr>
 <tr>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Characteristic
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 Overall (N = 300)
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 Control (N = 141)
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 Drug (N = 159)
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 p
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 SMD
 </th>
 </tr>
@@ -1430,22 +1448,22 @@ III
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/reg_table.html">reg_table</a></span><span class="op">(</span><span class="fu"><a href="../reference/reg_km_table.html">reg_km_table</a></span><span class="op">(</span><span class="fu"><a href="../reference/Surv.html">Surv</a></span><span class="op">(</span><span class="va">time</span>, <span class="va">status</span><span class="op">)</span> <span class="op">~</span> <span class="va">arm</span>, <span class="va">tr</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <table class="table table table-condensed" style="width: auto !important; border-bottom: 0;">
 <thead><tr>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 arm
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 N
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 Events
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 Median (95% CI)
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 S(10), % (95% CI)
 </th>
-<th style="text-align:center;">
+<th scope="col" style="text-align:center;">
 S(20), % (95% CI)
 </th>
 </tr></thead>
@@ -1513,7 +1531,71 @@ survival scale; NR: not reached.
 <p><img src="reference_files/figure-html/pubtables-2.png" class="r-plt" alt="" width="672"></p>
 </div>
 <div class="section level3">
-<h3 id="computation">11. Computation<a class="anchor" aria-label="anchor" href="#computation"></a>
+<h3 id="bootstrap-simulation-studies-power-and-sample-size">11. Bootstrap, simulation studies, power and sample size<a class="anchor" aria-label="anchor" href="#bootstrap-simulation-studies-power-and-sample-size"></a>
+</h3>
+<p><code><a href="../reference/reg_boot.html">reg_boot()</a></code> bootstraps any fit of <code><a href="../reference/reg.html">reg()</a></code> and
+any quantity computed from it: the default is the fixed effects, the
+random-effect SDs and correlations and the residual SD, and
+<code>statistic</code> takes any function of the refit (contrasts from
+<code><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects()</a></code>, predictions, an AUC, an ICC, survival at a time
+point). Given a data frame and a function of the data, it bootstraps a
+whole analysis. Rows are resampled for models without random effects and
+whole clusters for mixed models and GEE (<code>type = "cluster"</code>,
+with nested grouping variables relabeled); <code>type</code> also takes
+<code>"parametric"</code>, <code>"residual"</code> and
+<code>"wild"</code> (with <code>cluster</code>, the wild cluster
+bootstrap). The intervals are percentile, BCa, basic and normal, with a
+bootstrap p value for each statistic, and
+<code>confint(fit, method = "boot")</code> uses the same machinery.</p>
+<p>Power and sample size by simulation start from a data-generating
+function. <code><a href="../reference/reg_design.html">reg_design()</a></code> lays out a study (subjects, clusters
+of fixed or variable size, repeated measures with dropout, arms
+randomized by subject or by cluster in a given ratio, covariates at each
+level) and <code><a href="../reference/reg_simdata.html">reg_simdata()</a></code> draws an outcome from a model
+written as it is fitted, with the fixed effects named by their
+model-matrix columns, random effects given by SDs and correlations or by
+ICCs, and gaussian, binomial, Poisson, negative binomial, ordinal or
+Weibull survival outcomes. Any function that returns a data set can
+stand in for them. <code><a href="../reference/reg_power_sim.html">reg_power_sim()</a></code> runs the generator and
+the model over a grid of parameters (numbers of clusters, cluster sizes,
+ICCs, effects) and reports power at each alpha with Monte Carlo
+intervals; a grid point without an effect gives the type I error.
+<code><a href="../reference/reg_sample_size.html">reg_sample_size()</a></code> solves for the number of subjects or
+clusters, the cluster size or the detectable effect: it simulates a few
+values over a range, fits a probit curve of power to the rejections and
+puts further simulations where the curve crosses the target, then checks
+the answer by a final simulation. <code><a href="../reference/reg_simstudy.html">reg_simstudy()</a></code> compares
+estimators over conditions with the performance measures of Morris,
+White and Crowther (2019): bias, empirical and model SEs, MSE, coverage
+and rejection rates, each with its Monte Carlo SE.</p>
+<p>Each replicate after the first in a chunk is refitted on the first
+one’s design when only the response and the variables of the fixed
+effects change (re-randomized arms, freshly drawn covariates): the
+random-effects design, covariance structures and model frame are reused.
+Replicates run in chunks with their own seeds, in parallel under
+<code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>, and the results depend on the seed
+alone.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dgm</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">k</span>, cluster_size <span class="op">=</span> <span class="fl">10</span>, arms <span class="op">=</span> <span class="fl">2</span>, allocation <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, coef <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"(Intercept)"</span> <span class="op">=</span> <span class="fl">0</span>, armtreatment <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span>, icc <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">icc</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">pw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_power_sim.html">reg_power_sim</a></span><span class="op">(</span><span class="va">dgm</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, test <span class="op">=</span> <span class="st">"armtreatment"</span>,</span>
+<span>                    grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span>, icc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span>, nsim <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">pw</span></span>
+<span><span class="co">#&gt; Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals</span></span>
+<span><span class="co">#&gt;   k  icc power conf.low conf.high n_ok failed</span></span>
+<span><span class="co">#&gt;  10 0.02  0.47    0.369     0.572  100      0</span></span>
+<span><span class="co">#&gt;  20 0.02  0.68    0.579     0.770  100      0</span></span>
+<span><span class="co">#&gt;  30 0.02  0.85    0.765     0.914  100      0</span></span>
+<span><span class="co">#&gt;  10 0.10  0.25    0.169     0.347  100      0</span></span>
+<span><span class="co">#&gt;  20 0.10  0.48    0.379     0.582  100      0</span></span>
+<span><span class="co">#&gt;  30 0.10  0.64    0.538     0.734  100      0</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">pw</span><span class="op">)</span></span></code></pre></div>
+<p><img src="reference_files/figure-html/simulation-1.png" class="r-plt" alt="" width="672"></p>
+</div>
+<div class="section level3">
+<h3 id="computation">12. Computation<a class="anchor" aria-label="anchor" href="#computation"></a>
 </h3>
 <p>The engines are C++ (Rcpp, RcppEigen, OpenMP;
 <code>options(omnireg.threads =)</code> sets the threads). Mixed models
@@ -10132,7 +10214,8 @@ confidence level
 <p>
 "Wald" (fixed effects, with the chosen df and covariance), "profile"
 (profile likelihood for fixed effects and variance parameters) or "boot"
-(parametric bootstrap percentile)
+(bootstrap intervals from <code><a href="../reference/reg_boot.html">reg_boot()</a></code>: rows, or clusters for
+mixed models and GEE, percentile unless <code>ci</code> is given)
 </p>
 </td>
 </tr>
@@ -10163,7 +10246,8 @@ bootstrap settings
 </td>
 <td>
 <p>
-unused
+with method = "boot", further arguments to reg_boot() (type, ci,
+cluster, statistic)
 </p>
 </td>
 </tr>
@@ -10225,7 +10309,8 @@ confidence level
 </table>
 </div>
 <div class="section level4">
-<h4 id="reg-boot">Parametric bootstrap<a class="anchor" aria-label="anchor" href="#reg-boot"></a>
+<h4 id="reg-boot">Bootstrap any model, any quantity computed from it, or any
+analysis<a class="anchor" aria-label="anchor" href="#reg-boot"></a>
 </h4>
 <p>Topics: <code>reg_boot</code></p>
 <h5 id="reg-boot-1">
@@ -10233,17 +10318,32 @@ Description
 <a class="anchor" aria-label="anchor" href="#reg-boot-1"></a>
 </h5>
 <p>
-Simulates responses from the fitted model (new random effects each
-time), refits through the engine with the original design, and returns
-percentile intervals for the fixed effects, random-effect SDs and
-correlations, and the residual SD. Runs in parallel with future.apply
-when a future plan is set.
+Resamples, refits and recomputes, giving bootstrap standard errors,
+bias, confidence intervals and p values for any statistic.
+<code>x</code> is a model fitted by <code><a href="../reference/reg.html">reg()</a></code> (any family or
+model type: linear, generalized, mixed, ordinal, multinomial, GEE, Cox
+and other survival models, quantile, robust, …), whose call is refitted
+to each bootstrap sample; or a data frame, with <code>statistic</code>
+the whole analysis from the data to the numbers of interest.
 </p>
 <h5 id="reg-boot-2">
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-boot-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">fit</span>, nsim <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="cn">NULL</span>, level <span class="op">=</span> <span class="fl">0.95</span>, FUN <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  nsim <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  FUN <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  type <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  statistic <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  ci <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"percentile"</span>, <span class="st">"bca"</span>, <span class="st">"basic"</span>, <span class="st">"normal"</span><span class="op">)</span>,</span>
+<span>  cluster <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rademacher"</span>, <span class="st">"mammen"</span>, <span class="st">"webb"</span><span class="op">)</span>,</span>
+<span>  null <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  parallel <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span></code></pre>
 <h5 id="reg-boot-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#reg-boot-3"></a>
@@ -10251,11 +10351,11 @@ Arguments
 <table role="presentation" class="table">
 <tr>
 <td>
-<code id="fit">fit</code>
+<code id="x">x</code>
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg(), or a data frame
 </p>
 </td>
 </tr>
@@ -10265,7 +10365,7 @@ an regfit
 </td>
 <td>
 <p>
-number of bootstrap samples
+number of bootstrap replicates
 </p>
 </td>
 </tr>
@@ -10285,7 +10385,7 @@ random seed
 </td>
 <td>
 <p>
-interval level
+confidence level
 </p>
 </td>
 </tr>
@@ -10295,8 +10395,261 @@ interval level
 </td>
 <td>
 <p>
-optional function of a refit summary list(beta, sigma, varcor) returning
-a numeric vector
+optional function of list(beta, sigma, varcor) of each refit (fast with
+the parametric bootstrap of mixed models); use <code>statistic</code>
+for anything else
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="type">type</code>
+</td>
+<td>
+<p>
+resampling: "case", "cluster", "parametric", "residual" or "wild"
+(default: "cluster" for mixed models and GEE, "case" otherwise)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="statistic">statistic</code>
+</td>
+<td>
+<p>
+function of the refit (or of the refit and its data; of the data when
+<code>x</code> is a data frame) returning a numeric vector
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="ci">ci</code>
+</td>
+<td>
+<p>
+interval type: "percentile", "bca", "basic" or "normal"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="cluster">cluster</code>
+</td>
+<td>
+<p>
+name of the cluster variable for "cluster" and "wild" resampling
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="weights">weights</code>
+</td>
+<td>
+<p>
+wild bootstrap weights: "rademacher", "mammen" or "webb"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="null">null</code>
+</td>
+<td>
+<p>
+null value(s) for the p values (one per statistic, or one for all)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="parallel">parallel</code>
+</td>
+<td>
+<p>
+use future.apply under the current plan when it is installed
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-boot-4">
+Details
+<a class="anchor" aria-label="anchor" href="#reg-boot-4"></a>
+</h5>
+<p>
+The statistic is any function of the refitted model returning a numeric
+vector (named, ideally): estimated marginal means or contrasts from
+<code><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects()</a></code>, marginal effects, predictions at given covariate
+values, the AUC, R-squared, an ICC, survival or RMST at a time point,
+mediation effects, a ratio of two coefficients, and so on. A function of
+two arguments gets the refit and the resampled data. The default is the
+fixed effects, the thresholds of ordinal models, the random-effect
+standard deviations and correlations, and the residual SD.
+</p>
+<p>
+Resampling (<code>type</code>):
+</p>
+<ul>
+<li>
+<p>
+<code>“case”</code>: rows with replacement (Efron 1979). The default for
+models without random effects or clusters.
+</p>
+</li>
+<li>
+<p>
+<code>“cluster”</code>: whole clusters with replacement (Davison and
+Hinkley 1997, section 3.8; Field and Welsh 2007), each copy of a
+cluster, and of grouping variables nested in it, relabeled so that it is
+a cluster of its own in the refit. The default for mixed models (the
+cluster is the grouping variable in which the others are nested; crossed
+grouping variables keep their labels) and GEE (the id);
+<code>cluster</code> names another.
+</p>
+</li>
+<li>
+<p>
+<code>“parametric”</code>: responses simulated from the fitted model
+(new random effects each time), refitted with the same design (as lme4’s
+bootMer). Mixed models with the default statistic refit through the
+engine directly.
+</p>
+</li>
+<li>
+<p>
+<code>“residual”</code>: linear models; fitted values plus resampled
+leverage-adjusted, centered residuals (Davison and Hinkley 1997,
+algorithm 6.3).
+</p>
+</li>
+<li>
+<p>
+<code>“wild”</code>: linear models; fitted values plus residuals times
+random weights (Rademacher, Mammen or Webb), with the residuals scaled
+by 1 / sqrt(1 - h) (Davidson and Flachaire 2008); with
+<code>cluster</code>, one weight per cluster and the raw residuals (the
+wild cluster bootstrap of Cameron, Gelbach and Miller 2008), for few or
+unequal clusters.
+</p>
+</li>
+</ul>
+<p>
+Intervals (<code>ci</code>): <code>“percentile”</code>;
+<code>“bca”</code> (bias-corrected and accelerated, Efron 1987, with the
+acceleration from the jackknife over the resampling units, grouped into
+300 blocks when there are more); <code>“basic”</code>;
+<code>“normal”</code> (bias-corrected, with the bootstrap SE). The p
+value of each term is the two-sided symmetric bootstrap p value for the
+null value <code>null</code>, from the bootstrap distribution centered
+at the estimate (Davison and Hinkley 1997, section 4.4): one plus the
+number of replicates with |t* - t| &gt;= |t - null|, over B + 1.
+</p>
+<p>
+Replicates run in chunks with their own seeds, in parallel under the
+current future::plan() when future.apply is installed; the results
+depend on <code>seed</code>, not on the number of workers. Refits that
+fail are dropped and counted; refits with warnings are counted.
+Variables used in the model’s call (weights, offsets) must be columns of
+the data, so that they are resampled with it.
+</p>
+<h5 id="reg-boot-5">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-boot-5"></a>
+</h5>
+<p>
+an object of class "reg_boot": <code>ci</code> (term, estimate, boot.se,
+bias, conf.low, conf.high, p.value), <code>replicates</code> (nsim x
+statistics; failed refits are NA rows), <code>estimate</code>, and the
+settings
+</p>
+<h5 id="reg-boot-6">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-boot-6"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>g <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">20</span>, each <span class="op">=</span> <span class="fl">6</span><span class="op">)</span><span class="op">)</span>, trt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a"</span>, <span class="st">"b"</span><span class="op">)</span>, <span class="fl">60</span><span class="op">)</span>, x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">d</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">20</span><span class="op">)</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">g</span><span class="op">]</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">trt</span> <span class="op">==</span> <span class="st">"b"</span><span class="op">)</span> <span class="op">+</span> <span class="va">d</span><span class="op">$</span><span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span></span>
+<span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">g</span><span class="op">)</span>, <span class="va">d</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">f</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>                          <span class="co"># clusters resampled</span></span>
+<span><span class="co"># any quantity: the contrast of the two arms</span></span>
+<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">f</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, ci <span class="op">=</span> <span class="st">"bca"</span>,</span>
+<span>         statistic <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects</a></span><span class="op">(</span><span class="va">m</span>, <span class="op">~</span> <span class="va">trt</span>, adjust <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span><span class="op">$</span><span class="va">contrasts</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span></span>
+<span><span class="co"># any analysis of the data</span></span>
+<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">d</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, cluster <span class="op">=</span> <span class="st">"g"</span>,</span>
+<span>         statistic <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">dd</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">dd</span><span class="op">$</span><span class="va">y</span>, <span class="va">dd</span><span class="op">$</span><span class="va">trt</span>, <span class="va">median</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre>
+</div>
+<div class="section level4">
+<h4 id="confint-reg-boot">Intervals of a bootstrap<a class="anchor" aria-label="anchor" href="#confint-reg-boot"></a>
+</h4>
+<p>Topics: <code>confint.reg_boot</code></p>
+<h5 id="confint-reg-boot-1">
+Description
+<a class="anchor" aria-label="anchor" href="#confint-reg-boot-1"></a>
+</h5>
+<p>
+Intervals of a bootstrap
+</p>
+<h5 id="confint-reg-boot-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#confint-reg-boot-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="co">## S3 method for class 'reg_boot'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">parm</span>, level <span class="op">=</span> <span class="va">object</span><span class="op">$</span><span class="va">level</span>, type <span class="op">=</span> <span class="va">object</span><span class="op">$</span><span class="va">ci_type</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
+<h5 id="confint-reg-boot-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#confint-reg-boot-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="object">object</code>
+</td>
+<td>
+<p>
+a reg_boot object
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="parm">parm</code>
+</td>
+<td>
+<p>
+statistics (names or positions)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="level">level</code>
+</td>
+<td>
+<p>
+confidence level
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="type">type</code>
+</td>
+<td>
+<p>
+interval type; "bca" needs the jackknife, so a bootstrap run with ci =
+"bca"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="...">…</code>
+</td>
+<td>
+<p>
+unused
 </p>
 </td>
 </tr>
@@ -11640,7 +11993,7 @@ basis coefficients)
 </div>
 </div>
 <div class="section level3">
-<h3 id="effect-sizes-power-and-imputation">Effect sizes, power and imputation<a class="anchor" aria-label="anchor" href="#effect-sizes-power-and-imputation"></a>
+<h3 id="effect-sizes-and-imputation">Effect sizes and imputation<a class="anchor" aria-label="anchor" href="#effect-sizes-and-imputation"></a>
 </h3>
 <div class="section level4">
 <h4 id="reg-eta2">Effect sizes for model terms<a class="anchor" aria-label="anchor" href="#reg-eta2"></a>
@@ -11887,6 +12240,1288 @@ an regfit
 </tr></table>
 </div>
 <div class="section level4">
+<h4 id="reg-mi">Fit to multiply imputed data and pool<a class="anchor" aria-label="anchor" href="#reg-mi"></a>
+</h4>
+<p>Topics: <code>reg_mi</code>, <code>reg_mi_effects</code></p>
+<h5 id="reg-mi-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-mi-1"></a>
+</h5>
+<p>
+<code>reg_mi(y ~ x + (1 | g), imp)</code> fits <code><a href="../reference/reg.html">reg()</a></code> to
+every completed data set of a mice <code>mids</code> object (or a list
+of data frames) and pools the fixed effects by Rubin’s rules: total
+variance T = U + (1 + 1/m) B, Barnard-Rubin degrees of freedom with the
+complete-data df <code>dfcom</code> (residual df for models without
+random effects, the model’s df rule otherwise), relative increase in
+variance, and fraction of missing information.
+<code><a href="../reference/reg_mi.html">reg_mi_effects()</a></code> pools marginal means and contrasts of
+effects() the same way.
+</p>
+<h5 id="reg-mi-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-mi-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_mi.html">reg_mi</a></span><span class="op">(</span><span class="va">formula</span>, <span class="va">data</span>, <span class="va">...</span>, dfcom <span class="op">=</span> <span class="cn">NULL</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/reg_mi.html">reg_mi_effects</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">specs</span>, <span class="va">...</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span></code></pre>
+<h5 id="reg-mi-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-mi-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="formula">formula</code>
+</td>
+<td>
+<p>
+model formula, passed to reg()
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="data">data</code>
+</td>
+<td>
+<p>
+a mids object or a list of completed data frames
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="...">…</code>
+</td>
+<td>
+<p>
+further arguments to reg() (reg_mi) or effects() (reg_mi_effects)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="dfcom">dfcom</code>
+</td>
+<td>
+<p>
+complete-data degrees of freedom (default from the fits)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="level">level</code>
+</td>
+<td>
+<p>
+confidence level
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="x">x</code>
+</td>
+<td>
+<p>
+a reg_mi result
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="specs">specs</code>
+</td>
+<td>
+<p>
+passed to effects()
+</p>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="section level3">
+<h3 id="simulation-studies-power-and-sample-size">Simulation studies, power and sample size<a class="anchor" aria-label="anchor" href="#simulation-studies-power-and-sample-size"></a>
+</h3>
+<div class="section level4">
+<h4 id="reg-design">Simulated study design<a class="anchor" aria-label="anchor" href="#reg-design"></a>
+</h4>
+<p>Topics: <code>reg_design</code></p>
+<h5 id="reg-design-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-design-1"></a>
+</h5>
+<p>
+Builds the rows of a simulated study: subjects, optionally within
+clusters and measured at several times, with randomized arms (by subject
+or by cluster, in a given ratio, exactly balanced), covariates at the
+cluster, subject and observation levels, and monotone dropout. The
+outcome is then added by <code><a href="../reference/reg_simdata.html">reg_simdata()</a></code>. Every random part
+is drawn anew at each call, so a design inside a data-generating
+function is re-randomized at every replicate of a simulation; drawn once
+outside, it stays fixed. Either way <code><a href="../reference/reg_power_sim.html">reg_power_sim()</a></code> refits
+each replicate on the first one’s design when only the response and
+fixed-effect variables change (the same clusters, subjects and times).
+</p>
+<h5 id="reg-design-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-design-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span></span>
+<span>  n <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  clusters <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  cluster_size <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  times <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  arms <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  allocation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"individual"</span>, <span class="st">"cluster"</span><span class="op">)</span>,</span>
+<span>  ratio <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  cluster_covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  time_covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  dropout <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>cluster <span class="op">=</span> <span class="st">"cluster"</span>, id <span class="op">=</span> <span class="st">"id"</span>, time <span class="op">=</span> <span class="st">"time"</span>, arm <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-design-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-design-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="n">n</code>
+</td>
+<td>
+<p>
+number of subjects (with <code>clusters</code>, the total, spread evenly
+when <code>cluster_size</code> is not given)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="clusters">clusters</code>
+</td>
+<td>
+<p>
+number of clusters
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="cluster_size">cluster_size</code>
+</td>
+<td>
+<p>
+subjects per cluster: a number, a vector (one per cluster), or a
+function of the number of clusters returning the sizes
+(e.g. <code>function(k) 1 + rpois(k, 19)</code>)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="times">times</code>
+</td>
+<td>
+<p>
+measurement times of each subject (repeated measures)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="arms">arms</code>
+</td>
+<td>
+<p>
+number of arms (2: "control", "treatment") or their labels, the first
+being the reference
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="allocation">allocation</code>
+</td>
+<td>
+<p>
+randomize "individual" subjects or whole "cluster"s
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="ratio">ratio</code>
+</td>
+<td>
+<p>
+allocation ratio of the arms (default equal)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="covariates">covariates</code>
+</td>
+<td>
+<p>
+named list of subject-level covariates: functions of the number of
+subjects (or, when the first argument is named <code>d</code>, of the
+subjects’ data so far, e.g. to depend on the arm), constants or vectors
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="cluster_covariates">cluster_covariates</code>
+</td>
+<td>
+<p>
+named list of cluster-level covariates (functions of the number of
+clusters)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="time_covariates">time_covariates</code>
+</td>
+<td>
+<p>
+named list of observation-level covariates (functions of the number of
+rows, or of the rows’ data)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="dropout">dropout</code>
+</td>
+<td>
+<p>
+probability of dropping out after each time (one value, or one per time
+after the first); dropout is monotone and completely at random; for
+other missingness, remove rows in your own generator
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="names">names</code>
+</td>
+<td>
+<p>
+names of the cluster, subject, time and arm columns
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-design-4">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-design-4"></a>
+</h5>
+<p>
+a data frame, one row per observation
+</p>
+<h5 id="reg-design-5">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-design-5"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="co"># a cluster-randomized trial: 20 clinics of about 15 patients, randomized 1:1, baseline age</span></span>
+<span><span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="fl">20</span>, cluster_size <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">k</span><span class="op">)</span> <span class="fl">10</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="va">k</span>, <span class="fl">5</span><span class="op">)</span>, arms <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>           allocation <span class="op">=</span> <span class="st">"cluster"</span>, covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>age <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">60</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># a longitudinal trial: 100 patients randomized 2:1, four visits, 10% dropout per visit</span></span>
+<span><span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">100</span>, times <span class="op">=</span> <span class="fl">0</span><span class="op">:</span><span class="fl">3</span>, arms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"placebo"</span>, <span class="st">"drug"</span><span class="op">)</span>, ratio <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, dropout <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span></code></pre>
+</div>
+<div class="section level4">
+<h4 id="reg-simdata">Simulate an outcome from a model<a class="anchor" aria-label="anchor" href="#reg-simdata"></a>
+</h4>
+<p>Topics: <code>reg_simdata</code></p>
+<h5 id="reg-simdata-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-simdata-1"></a>
+</h5>
+<p>
+Adds a response drawn from the model <code>formula</code> to
+<code>data</code> (typically from <code><a href="../reference/reg_design.html">reg_design()</a></code>), the model
+written as it would be fitted: fixed effects, and random effects in
+lme4’s syntax (<code>(1 | cluster)</code>, <code>(1 + time | id)</code>,
+<code>(1 | site/clinic)</code>). The linear predictor is X beta + Z b (+
+offsets), with b normal with the given SDs and correlations; the
+response is drawn from the family.
+</p>
+<h5 id="reg-simdata-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-simdata-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span></span>
+<span>  <span class="va">data</span>,</span>
+<span>  <span class="va">formula</span>,</span>
+<span>  <span class="va">coef</span>,</span>
+<span>  sd <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  cor <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  icc <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  sigma <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  family <span class="op">=</span> <span class="st">"gaussian"</span>,</span>
+<span>  link <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  trials <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  theta <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  thresholds <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  rate <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  shape <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  followup <span class="op">=</span> <span class="cn">Inf</span>,</span>
+<span>  censor_rate <span class="op">=</span> <span class="fl">0</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-simdata-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-simdata-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="data">data</code>
+</td>
+<td>
+<p>
+data frame of the design (or a design from reg_design())
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="formula">formula</code>
+</td>
+<td>
+<p>
+model of the outcome, left side the response name(s)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="coef">coef</code>
+</td>
+<td>
+<p>
+fixed effects, named by model-matrix columns
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="sd">sd</code>
+</td>
+<td>
+<p>
+random-effect SDs, a named list by grouping factor
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="cor">cor</code>
+</td>
+<td>
+<p>
+random-effect correlations, a named list by grouping factor
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="icc">icc</code>
+</td>
+<td>
+<p>
+intraclass correlations of random intercepts (instead of their sd)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="sigma">sigma</code>
+</td>
+<td>
+<p>
+residual SD (gaussian)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="family">family</code>
+</td>
+<td>
+<p>
+"gaussian", "binomial", "poisson", "nbinom2", "ordinal" or "survival",
+or a family object
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="link">link</code>
+</td>
+<td>
+<p>
+link function (default the family’s)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="trials">trials</code>
+</td>
+<td>
+<p>
+binomial trials (a number, a vector or a column name)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="theta">theta</code>
+</td>
+<td>
+<p>
+negative binomial shape
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="thresholds">thresholds</code>
+</td>
+<td>
+<p>
+ordinal thresholds (increasing); the categories are 1, …, K
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="rate">rate</code>, <code id="shape">shape</code>
+</td>
+<td>
+<p>
+Weibull baseline hazard of survival outcomes
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="followup">followup</code>
+</td>
+<td>
+<p>
+administrative censoring time
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="censor_rate">censor_rate</code>
+</td>
+<td>
+<p>
+rate of exponential random censoring
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-simdata-4">
+Details
+<a class="anchor" aria-label="anchor" href="#reg-simdata-4"></a>
+</h5>
+<p>
+Families: <code>“gaussian”</code> (sd <code>sigma</code>);
+<code>“binomial”</code> (logit, probit or cloglog; <code>trials</code>,
+a number, vector or column name, with the formula’s left side
+<code>cbind(successes, failures)</code> when it exceeds 1);
+<code>“poisson”</code>; <code>“nbinom2”</code> (negative binomial,
+variance mu + mu^2 / theta); <code>“ordinal”</code> (cumulative logit or
+probit: a latent response cut at <code>thresholds</code>, an ordered
+factor); <code>“survival”</code> (left side <code>Surv(time,
+status)</code>: Weibull event times with baseline hazard <code>rate *
+shape * t^(shape - 1)</code> and hazard ratio exp(eta), i.e. a
+proportional-hazards model, the intercept being the baseline; censored
+at <code>followup</code> and by exponential drop-out at
+<code>censor_rate</code>). Family objects
+(<code>binomial(“probit”)</code>, <code><a href="../reference/reg_families.html">nbinom2()</a></code>,
+<code><a href="../reference/cumulative.html">cumulative()</a></code>) are accepted.
+</p>
+<p>
+<code>coef</code> gives the fixed effects by the names of the
+model-matrix columns (an unnamed vector in column order also works);
+every column must be given, and an error lists the names expected.
+Random effects: <code>sd</code> is a named list by grouping factor
+(<code>list(cluster = 0.5, id = c(1, 0.2))</code>, one SD per column of
+the term) and <code>cor</code> the correlations (one value for all
+pairs, or a matrix). Alternatively <code>icc</code> sets
+random-intercept SDs from intraclass correlations on the latent scale,
+icc_g = tau_g^2 / (sum of tau^2 + residual variance), the residual
+variance being sigma^2 (gaussian), pi^2 / 3 (logit), 1 (probit) or pi^2
+/ 6 (cloglog, survival); one number for a single term, or a named list.
+</p>
+<h5 id="reg-simdata-5">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-simdata-5"></a>
+</h5>
+<p>
+<code>data</code> with the response column(s) added
+</p>
+<h5 id="reg-simdata-6">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-simdata-6"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="fl">20</span>, cluster_size <span class="op">=</span> <span class="fl">15</span>, arms <span class="op">=</span> <span class="fl">2</span>, allocation <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, coef <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"(Intercept)"</span> <span class="op">=</span> <span class="fl">0</span>, armtreatment <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span>,</span>
+<span>                 icc <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, <span class="va">d</span><span class="op">)</span></span>
+<span><span class="co"># a binary outcome with a random intercept and slope over time</span></span>
+<span><span class="va">dl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">200</span>, times <span class="op">=</span> <span class="fl">0</span><span class="op">:</span><span class="fl">3</span>, arms <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">dl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span><span class="va">dl</span>, <span class="va">yb</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">*</span> <span class="va">time</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="va">time</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>, family <span class="op">=</span> <span class="st">"binomial"</span>,</span>
+<span>                  coef <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">0.2</span>, <span class="fl">0.3</span><span class="op">)</span>, sd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.3</span><span class="op">)</span><span class="op">)</span>, cor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="op">-</span><span class="fl">0.2</span><span class="op">)</span><span class="op">)</span></span></code></pre>
+</div>
+<div class="section level4">
+<h4 id="reg-power-sim">Power by simulation over a grid of design parameters<a class="anchor" aria-label="anchor" href="#reg-power-sim"></a>
+</h4>
+<p>Topics: <code>reg_power_sim</code>,
+<code>plot.reg_power_sim</code></p>
+<h5 id="reg-power-sim-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-power-sim-1"></a>
+</h5>
+<p>
+For each combination of the parameters in <code>grid</code> (numbers of
+subjects or clusters, cluster sizes, ICCs, effect sizes, dropout, …),
+simulates <code>nsim</code> data sets from <code>dgm</code>, fits
+<code>model</code> to each and tests; the power of each test is the
+share of replicates with p &lt;= alpha, with a Clopper-Pearson interval
+for its Monte Carlo error, at every alpha in <code>alpha</code> (from
+the same replicates). A grid point with no effect gives the type I
+error. With several tests, the power to reject all of them (co-primary
+endpoints) and any of them is added. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws power
+against any parameter (power by sample size, by ICC, by effect, by
+alpha), and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> adds bias and coverage of tested
+coefficients when <code>truth</code> is given.
+</p>
+<h5 id="reg-power-sim-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-power-sim-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_power_sim.html">reg_power_sim</a></span><span class="op">(</span></span>
+<span>  <span class="va">dgm</span>,</span>
+<span>  <span class="va">model</span>,</span>
+<span>  test <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  grid <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  nsim <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  truth <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  parallel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  packages <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co">## S3 method for class 'reg_power_sim'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  x_var <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  colour <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  facet <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  alpha <span class="op">=</span> <span class="va">x</span><span class="op">$</span><span class="va">alpha</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>,</span>
+<span>  target <span class="op">=</span> <span class="fl">0.8</span>,</span>
+<span>  test <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-power-sim-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-power-sim-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="dgm">dgm</code>
+</td>
+<td>
+<p>
+function of the parameters returning a data set
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="model">model</code>
+</td>
+<td>
+<p>
+formula (fitted by reg() with <code>…</code>) or function of the data
+returning a fit
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="test">test</code>
+</td>
+<td>
+<p>
+terms (tested by Type III ANOVA), coefficients (Wald tests), or a
+function of a fit returning named p values; default the model’s last
+term
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="grid">grid</code>
+</td>
+<td>
+<p>
+data frame or named list of parameter values
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="nsim">nsim</code>
+</td>
+<td>
+<p>
+replicates per grid point
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="alpha">alpha</code>
+</td>
+<td>
+<p>
+significance level(s)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="truth">truth</code>
+</td>
+<td>
+<p>
+true values of tested coefficients (a named vector or a function of the
+parameters), for bias and coverage
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="seed">seed</code>
+</td>
+<td>
+<p>
+random seed
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="parallel">parallel</code>
+</td>
+<td>
+<p>
+run in parallel under the current future plan
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="packages">packages</code>
+</td>
+<td>
+<p>
+packages the generator needs in parallel workers
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="...">…</code>
+</td>
+<td>
+<p>
+arguments to reg() when <code>model</code> is a formula
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="x">x</code>
+</td>
+<td>
+<p>
+a reg_power_sim object
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="x_var">x_var</code>, <code id="colour">colour</code>,
+<code id="facet">facet</code>
+</td>
+<td>
+<p>
+for <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>: the grid parameter (or "test", or "alpha" for
+power by alpha) along the x axis, by colour and by panel; by default the
+parameters that vary, in their order. <code>alpha</code> picks the level
+plotted and <code>test</code> the tests
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="target">target</code>
+</td>
+<td>
+<p>
+power drawn as a reference line
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-power-sim-4">
+Details
+<a class="anchor" aria-label="anchor" href="#reg-power-sim-4"></a>
+</h5>
+<p>
+<code>dgm(p)</code> returns a simulated data set for the parameters
+<code>p</code> (a list:
+<code>p<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>&lt;</mo><mi>/</mi><mi>c</mi><mi>o</mi><mi>d</mi><mi>e</mi><mo>&gt;</mo><mo>,</mo><mo>&lt;</mo><mi>c</mi><mi>o</mi><mi>d</mi><mi>e</mi><mo>&gt;</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">n&lt;/code&gt;, &lt;code&gt;p</annotation></semantics></math>icc</code>,
+…); <code><a href="../reference/reg_design.html">reg_design()</a></code> and <code><a href="../reference/reg_simdata.html">reg_simdata()</a></code> build one,
+or write your own. <code>model</code> is a formula fitted by
+<code><a href="../reference/reg.html">reg()</a></code> with the arguments in <code>…</code>, or a function
+of the data (and <code>p</code>) returning a fit. When replicates share
+their design (only the response is drawn anew), refits reuse the first
+replicate’s model frame and design.
+</p>
+<h5 id="reg-power-sim-5">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-power-sim-5"></a>
+</h5>
+<p>
+an object of class "reg_power_sim" (and "reg_simstudy"):
+<code>power</code> (grid point, test, alpha, power, conf.low, conf.high,
+n_ok, failed), <code>results</code> and the settings
+</p>
+<h5 id="reg-power-sim-6">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-power-sim-6"></a>
+</h5>
+<pre><code class="language-R"><span><span class="va">dgm</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">k</span>, cluster_size <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">m</span>, arms <span class="op">=</span> <span class="fl">2</span>, allocation <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, coef <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">p</span><span class="op">$</span><span class="va">delta</span><span class="op">)</span>, icc <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">icc</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">pw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_power_sim.html">reg_power_sim</a></span><span class="op">(</span><span class="va">dgm</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, test <span class="op">=</span> <span class="st">"armtreatment"</span>,</span>
+<span>                    grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span>, m <span class="op">=</span> <span class="fl">10</span>, icc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.1</span><span class="op">)</span>, delta <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span>,</span>
+<span>                    nsim <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">pw</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">pw</span><span class="op">)</span>                      <span class="co"># power by number of clusters, one curve per ICC</span></span></code></pre>
+</div>
+<div class="section level4">
+<h4 id="reg-sample-size">Sample size (or detectable effect) for a target power, by adaptive
+simulation<a class="anchor" aria-label="anchor" href="#reg-sample-size"></a>
+</h4>
+<p>Topics: <code>reg_sample_size</code>,
+<code>plot.reg_sample_size</code></p>
+<h5 id="reg-sample-size-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-sample-size-1"></a>
+</h5>
+<p>
+Finds the value of the parameter <code>solve_for</code> (the number of
+subjects or clusters, the cluster size, the number of visits, or the
+effect size) at which the power of <code>test</code> reaches
+<code>target</code>, by simulation: power is first simulated at a few
+values spread over <code>range</code>, a probit curve of power against
+the parameter (on the square-root scale for counts, linear for effects)
+is fitted to the rejections, and further simulations go where the curve
+crosses the target, until the solution is known to within
+<code>precision</code> (relative half-width of its 95% interval) or the
+budget <code>nsim</code> is spent. The answer (rounded up for counts) is
+then checked by a final simulation at that value. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>
+shows the simulated points, the fitted curve and the solution;
+<code>plot(x, “sample_size”)</code> the value needed for each target
+power.
+</p>
+<h5 id="reg-sample-size-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-sample-size-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_sample_size.html">reg_sample_size</a></span><span class="op">(</span></span>
+<span>  <span class="va">dgm</span>,</span>
+<span>  <span class="va">model</span>,</span>
+<span>  test <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  solve_for <span class="op">=</span> <span class="st">"n"</span>,</span>
+<span>  <span class="va">range</span>,</span>
+<span>  target <span class="op">=</span> <span class="fl">0.8</span>,</span>
+<span>  alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  fixed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  nsim <span class="op">=</span> <span class="fl">3000</span>,</span>
+<span>  precision <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  integer <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  combine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"all"</span>, <span class="st">"any"</span><span class="op">)</span>,</span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  parallel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  packages <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co">## S3 method for class 'reg_sample_size'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"power"</span>, <span class="st">"sample_size"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
+<h5 id="reg-sample-size-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-sample-size-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="dgm">dgm</code>, <code id="model">model</code>,
+<code id="test">test</code>, <code id="packages">packages</code>,
+<code id="...">…</code>
+</td>
+<td>
+<p>
+as reg_power_sim()
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="solve_for">solve_for</code>
+</td>
+<td>
+<p>
+the parameter of <code>dgm</code> to solve for
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="range">range</code>
+</td>
+<td>
+<p>
+search interval of <code>solve_for</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="target">target</code>
+</td>
+<td>
+<p>
+target power
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="alpha">alpha</code>
+</td>
+<td>
+<p>
+significance level
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="fixed">fixed</code>
+</td>
+<td>
+<p>
+named list of the other parameters of <code>dgm</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="nsim">nsim</code>
+</td>
+<td>
+<p>
+total simulation budget
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="precision">precision</code>
+</td>
+<td>
+<p>
+stop when the 95% interval of the solution is within this relative
+half-width
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="integer">integer</code>
+</td>
+<td>
+<p>
+round the solution up to a whole number (counts)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="combine">combine</code>
+</td>
+<td>
+<p>
+with several tests: power to reject "all" of them (co-primary endpoints)
+or "any"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="seed">seed</code>
+</td>
+<td>
+<p>
+random seed
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="parallel">parallel</code>
+</td>
+<td>
+<p>
+run in parallel under the current future plan
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="x">x</code>
+</td>
+<td>
+<p>
+a reg_sample_size object
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="type">type</code>
+</td>
+<td>
+<p>
+for <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>: "power" (simulated power against the parameter,
+the fitted curve and the solution) or "sample_size" (the value needed
+for each target power, from the fitted curve)
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-sample-size-4">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-sample-size-4"></a>
+</h5>
+<p>
+an object of class "reg_sample_size": the solution, its interval, the
+simulated points, the fitted curve and the check
+</p>
+<h5 id="reg-sample-size-5">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-sample-size-5"></a>
+</h5>
+<pre><code class="language-R"><span><span class="va">dgm</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span> <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>n <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">n</span>, arms <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>; <span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span>, coef <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span> <span class="op">}</span></span>
+<span><span class="va">ss</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_sample_size.html">reg_sample_size</a></span><span class="op">(</span><span class="va">dgm</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span>, test <span class="op">=</span> <span class="st">"armtreatment"</span>, solve_for <span class="op">=</span> <span class="st">"n"</span>, range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">300</span><span class="op">)</span>,</span>
+<span>                      nsim <span class="op">=</span> <span class="fl">1500</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">ss</span>                            <span class="co"># about 128 (two-sample t test, d = 0.5, power 0.80)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">ss</span><span class="op">)</span></span></code></pre>
+</div>
+<div class="section level4">
+<h4 id="reg-simstudy">Simulation study<a class="anchor" aria-label="anchor" href="#reg-simstudy"></a>
+</h4>
+<p>Topics: <code>reg_simstudy</code>, <code>summary.reg_simstudy</code>,
+<code>plot.reg_simstudy</code></p>
+<h5 id="reg-simstudy-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-1"></a>
+</h5>
+<p>
+Runs a simulation study: for each condition of <code>conditions</code>
+and each of <code>nsim</code> replicates, <code>generate</code> draws a
+data set and <code>analyze</code> estimates; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>
+gives the performance of every estimator (bias, empirical and model SEs,
+MSE, coverage, rejection rate) with Monte Carlo SEs, and
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws any of them against the conditions.
+</p>
+<h5 id="reg-simstudy-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_simstudy.html">reg_simstudy</a></span><span class="op">(</span></span>
+<span>  <span class="va">generate</span>,</span>
+<span>  <span class="va">analyze</span>,</span>
+<span>  conditions <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  nsim <span class="op">=</span> <span class="fl">1000</span>,</span>
+<span>  truth <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  parallel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  packages <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co">## S3 method for class 'reg_simstudy'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, alpha <span class="op">=</span> <span class="fl">0.05</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co">## S3 method for class 'reg_simstudy'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  measure <span class="op">=</span> <span class="st">"bias"</span>,</span>
+<span>  x_var <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  colour <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  facet <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-simstudy-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="generate">generate</code>
+</td>
+<td>
+<p>
+function of the condition (a list) returning a data set
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="analyze">analyze</code>
+</td>
+<td>
+<p>
+function of the data set and the condition returning estimates (see
+Details)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="conditions">conditions</code>
+</td>
+<td>
+<p>
+data frame of conditions, or a named list of values crossed into one
+(NULL: one condition)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="nsim">nsim</code>
+</td>
+<td>
+<p>
+replicates per condition
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="truth">truth</code>
+</td>
+<td>
+<p>
+true values: a named vector by term, or a function of the condition
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="level">level</code>
+</td>
+<td>
+<p>
+confidence level of the intervals extracted from fits
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="seed">seed</code>
+</td>
+<td>
+<p>
+random seed
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="parallel">parallel</code>
+</td>
+<td>
+<p>
+run in parallel under the current future plan
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="packages">packages</code>
+</td>
+<td>
+<p>
+packages the generator and analysis need in parallel workers
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="object">object</code>, <code id="x">x</code>
+</td>
+<td>
+<p>
+a reg_simstudy object
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="alpha">alpha</code>
+</td>
+<td>
+<p>
+significance level of the rejection rates
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="...">…</code>
+</td>
+<td>
+<p>
+unused
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="measure">measure</code>
+</td>
+<td>
+<p>
+for <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>: "bias", "rel_bias", "emp_se", "mod_se",
+"rel_se_error", "mse", "coverage", "be_coverage", "rejection" or "time"
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="x_var">x_var</code>, <code id="colour">colour</code>,
+<code id="facet">facet</code>
+</td>
+<td>
+<p>
+for <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>: the condition (or "method", "term") along the x
+axis, by colour and by panel; by default the conditions that vary, in
+their order
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-simstudy-4">
+Details
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-4"></a>
+</h5>
+<p>
+<code>generate(p)</code> gets the condition as a list
+(<code>p<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>&lt;</mo><mi>/</mi><mi>c</mi><mi>o</mi><mi>d</mi><mi>e</mi><mo>&gt;</mo><mo>,</mo><mo>&lt;</mo><mi>c</mi><mi>o</mi><mi>d</mi><mi>e</mi><mo>&gt;</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">n&lt;/code&gt;, &lt;code&gt;p</annotation></semantics></math>icc</code>,
+…) and returns a data set; <code><a href="../reference/reg_design.html">reg_design()</a></code> and
+<code><a href="../reference/reg_simdata.html">reg_simdata()</a></code> build one from a model. <code>analyze(data,
+p)</code> returns a fit from <code><a href="../reference/reg.html">reg()</a></code> (its fixed effects are
+taken, with model SEs, intervals and p values), a named list of fits or
+results (the names label the methods compared), a data frame with
+columns <code>estimate</code> and optionally <code>term</code>,
+<code>std.error</code>, <code>conf.low</code>, <code>conf.high</code>,
+<code>p.value</code>, <code>method</code>, or a named numeric vector of
+estimates. Replicates whose analysis fails are kept as failures (with
+the error message); those with warnings are flagged.
+</p>
+<p>
+<code>truth</code> gives the true values by term: a named vector, or a
+function of the condition returning one. Replicates run in chunks with
+their own seeds (in parallel under the current future::plan() when
+future.apply is installed), so the results depend on <code>seed</code>
+only.
+</p>
+<h5 id="reg-simstudy-5">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-5"></a>
+</h5>
+<p>
+an object of class "reg_simstudy": <code>results</code> (one row per
+replicate, method and term), <code>conditions</code>, and the settings
+</p>
+<p>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>: one row per condition, method and term, with
+<code>n_ok</code> (analyses that gave the estimate),
+<code>failed</code>, <code>warned</code>, <code>mean</code>,
+<code>bias</code>, <code>rel_bias</code> (percent of the true value),
+<code>emp_se</code> (SD of the estimates), <code>mod_se</code> (root
+mean of the squared model SEs), <code>rel_se_error</code> (percent error
+of the model SE), <code>mse</code>, <code>coverage</code>,
+<code>be_coverage</code> (bias-eliminated coverage, the intervals’
+coverage of the mean estimate), <code>rejection</code> (share of p &lt;=
+alpha) and <code>time</code> (seconds per replicate), each measure with
+its Monte Carlo SE (<code style="white-space: pre;">⁠*_mcse⁠</code>) as
+given by Morris et al. (2019)
+</p>
+<h5 id="reg-simstudy-6">
+References
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-6"></a>
+</h5>
+<p>
+Morris TP, White IR, Crowther MJ (2019). Using simulation studies to
+evaluate statistical methods. Statistics in Medicine 38, 2074-2102.
+</p>
+<h5 id="reg-simstudy-7">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-7"></a>
+</h5>
+<pre><code class="language-R"><span><span class="va">gen</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">k</span>, cluster_size <span class="op">=</span> <span class="fl">10</span>, arms <span class="op">=</span> <span class="fl">2</span>, allocation <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, coef <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.3</span><span class="op">)</span>, icc <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">icc</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">ana</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span>, <span class="va">p</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>mixed <span class="op">=</span> <span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, <span class="va">d</span><span class="op">)</span>, naive <span class="op">=</span> <span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">arm</span>, <span class="va">d</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_simstudy.html">reg_simstudy</a></span><span class="op">(</span><span class="va">gen</span>, <span class="va">ana</span>, conditions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">30</span><span class="op">)</span>, icc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span>, nsim <span class="op">=</span> <span class="fl">50</span>,</span>
+<span>                  truth <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>armtreatment <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">s</span>, <span class="st">"coverage"</span>, x_var <span class="op">=</span> <span class="st">"k"</span>, colour <span class="op">=</span> <span class="st">"method"</span>, facet <span class="op">=</span> <span class="st">"icc"</span><span class="op">)</span></span></code></pre>
+</div>
+<div class="section level4">
 <h4 id="reg-power">Power by simulation<a class="anchor" aria-label="anchor" href="#reg-power"></a>
 </h4>
 <p>Topics: <code>reg_power</code></p>
@@ -12038,109 +13673,6 @@ random seed
 <td>
 <p>
 use future.apply when installed
-</p>
-</td>
-</tr>
-</table>
-</div>
-<div class="section level4">
-<h4 id="reg-mi">Fit to multiply imputed data and pool<a class="anchor" aria-label="anchor" href="#reg-mi"></a>
-</h4>
-<p>Topics: <code>reg_mi</code>, <code>reg_mi_effects</code></p>
-<h5 id="reg-mi-1">
-Description
-<a class="anchor" aria-label="anchor" href="#reg-mi-1"></a>
-</h5>
-<p>
-<code>reg_mi(y ~ x + (1 | g), imp)</code> fits <code><a href="../reference/reg.html">reg()</a></code> to
-every completed data set of a mice <code>mids</code> object (or a list
-of data frames) and pools the fixed effects by Rubin’s rules: total
-variance T = U + (1 + 1/m) B, Barnard-Rubin degrees of freedom with the
-complete-data df <code>dfcom</code> (residual df for models without
-random effects, the model’s df rule otherwise), relative increase in
-variance, and fraction of missing information.
-<code><a href="../reference/reg_mi.html">reg_mi_effects()</a></code> pools marginal means and contrasts of
-effects() the same way.
-</p>
-<h5 id="reg-mi-2">
-Usage
-<a class="anchor" aria-label="anchor" href="#reg-mi-2"></a>
-</h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_mi.html">reg_mi</a></span><span class="op">(</span><span class="va">formula</span>, <span class="va">data</span>, <span class="va">...</span>, dfcom <span class="op">=</span> <span class="cn">NULL</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="../reference/reg_mi.html">reg_mi_effects</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">specs</span>, <span class="va">...</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span></code></pre>
-<h5 id="reg-mi-3">
-Arguments
-<a class="anchor" aria-label="anchor" href="#reg-mi-3"></a>
-</h5>
-<table role="presentation" class="table">
-<tr>
-<td>
-<code id="formula">formula</code>
-</td>
-<td>
-<p>
-model formula, passed to reg()
-</p>
-</td>
-</tr>
-<tr>
-<td>
-<code id="data">data</code>
-</td>
-<td>
-<p>
-a mids object or a list of completed data frames
-</p>
-</td>
-</tr>
-<tr>
-<td>
-<code id="...">…</code>
-</td>
-<td>
-<p>
-further arguments to reg() (reg_mi) or effects() (reg_mi_effects)
-</p>
-</td>
-</tr>
-<tr>
-<td>
-<code id="dfcom">dfcom</code>
-</td>
-<td>
-<p>
-complete-data degrees of freedom (default from the fits)
-</p>
-</td>
-</tr>
-<tr>
-<td>
-<code id="level">level</code>
-</td>
-<td>
-<p>
-confidence level
-</p>
-</td>
-</tr>
-<tr>
-<td>
-<code id="x">x</code>
-</td>
-<td>
-<p>
-a reg_mi result
-</p>
-</td>
-</tr>
-<tr>
-<td>
-<code id="specs">specs</code>
-</td>
-<td>
-<p>
-passed to effects()
 </p>
 </td>
 </tr>

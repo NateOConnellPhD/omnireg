@@ -20,8 +20,10 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesian.html">Bayesian fits</a></li>
+    <li><a class="dropdown-item" href="../articles/developer-guide.html">Developer guide</a></li>
     <li><a class="dropdown-item" href="../articles/reference.html">omnireg reference manual</a></li>
     <li><a class="dropdown-item" href="../articles/survival-causal.html">Survival, causal inference and mediation</a></li>
+    <li><a class="dropdown-item" href="../articles/validation.html">Validation report</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -41,6 +43,34 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="omnireg-development-version">omnireg (development version)<a class="anchor" aria-label="anchor" href="#omnireg-development-version"></a></h2>
+<div class="section level3">
+<h3 id="bootstrap-simulation-studies-power-and-sample-size-development-version">Bootstrap, simulation studies, power and sample size<a class="anchor" aria-label="anchor" href="#bootstrap-simulation-studies-power-and-sample-size-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/reg_boot.html">reg_boot()</a></code> bootstraps any model fitted by <code><a href="../reference/reg.html">reg()</a></code> (linear, generalized, mixed, ordinal, multinomial, GEE, Cox and other survival models, quantile, robust) and any quantity computed from the refit (<code>statistic</code>, a function of the refit or of the refit and its data), or a whole analysis given a data frame and a function of the data. The default resampling is nonparametric: rows, or whole clusters for mixed models and GEE (each copy of a cluster and of the grouping variables nested in it relabeled). <code>type = "parametric"</code>, <code>"residual"</code> and <code>"wild"</code> (Rademacher, Mammen or Webb weights; the wild cluster bootstrap with <code>cluster</code>) are the alternatives. Percentile, BCa (acceleration from the jackknife over the resampling units), basic and normal intervals, a bootstrap p value per statistic, <code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> and <code>tidy()</code> methods. The percentile, basic and normal intervals equal <code><a href="https://rdrr.io/pkg/boot/man/boot.ci.html" class="external-link">boot::boot.ci()</a></code>’s on the same replicates to 1e-8 and BCa to 1e-4. <code>confint(fit, method = "boot")</code> uses it, with the same default. Replicates run in chunks with their own seeds (in parallel under <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>), so the results depend on the seed and not on the number of workers. This replaces the parametric-only <code><a href="../reference/reg_boot.html">reg_boot()</a></code>.</li>
+<li>
+<code><a href="../reference/reg_design.html">reg_design()</a></code> lays out a simulated study: subjects, clusters of fixed, given or random sizes, repeated measures with monotone dropout, arms randomized by subject or by cluster in a given ratio with exact balance, and covariates at the cluster, subject and observation levels (functions of the number of units or of the data so far).</li>
+<li>
+<code><a href="../reference/reg_simdata.html">reg_simdata()</a></code> draws an outcome from a model written as it is fitted: fixed effects named by their model-matrix columns (an error lists them), random effects in lme4’s syntax with SDs and correlations or with ICCs on the latent scale, and gaussian, binomial (with trials), Poisson, negative binomial, ordinal (latent logit or probit, thresholds) or Weibull proportional-hazards survival outcomes with administrative and random censoring.</li>
+<li>
+<code><a href="../reference/reg_power_sim.html">reg_power_sim()</a></code> runs a data-generating function and a model over a grid of parameters and gives the power of each test (coefficients by Wald tests, terms by Type III tests, or any function of the fit returning p values) at every alpha, with Clopper-Pearson intervals for the Monte Carlo error, the power to reject all or any of several tests, and the failed and warned fits. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws power against any parameter (sample size, clusters, ICC, effect, alpha). A two-sample t test’s simulated power covers <code><a href="https://rdrr.io/r/stats/power.t.test.html" class="external-link">power.t.test()</a></code>’s at every point checked.</li>
+<li>
+<code><a href="../reference/reg_sample_size.html">reg_sample_size()</a></code> solves for the sample size, number of clusters, cluster size or detectable effect at a target power: power at a few values over a range, a probit curve of power fitted on the square-root scale for counts, further simulations where the curve crosses the target until the solution’s interval is narrow enough, and a final simulation at the answer. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows the power curve or the sample size for each target power. For the two-sample t test with d = 0.5 it gives 130 (exact 128; interval 124 to 136).</li>
+<li>
+<code><a href="../reference/reg_simstudy.html">reg_simstudy()</a></code> runs simulation studies over conditions and estimators and reports bias, relative bias, empirical and model SEs, the relative error of the model SE, MSE, coverage, bias-eliminated coverage and rejection rates, each with its Monte Carlo SE (Morris, White and Crowther 2019), with failed analyses kept and counted.</li>
+<li>Refits in these loops reuse the first replicate’s design when only the response and the fixed-effect variables change: the random-effects codes and design, covariance structures and parsed model, with the fixed-effects matrix rebuilt directly (checked against <code><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix()</a></code> and used only where it reproduces it exactly). The refits equal fits from scratch to 1e-6. A cluster-randomized power simulation (12 grid points, 3,600 fits) went from 29 s to 11 s on one core; data generation takes about 0.1 ms for a design and 0.3 ms for an outcome.</li>
+<li>Refits to a new response (<code><a href="../reference/reg_power.html">reg_power()</a></code>, the parametric bootstrap) keep the family, covariance structures, zero-inflation and dispersion designs and identifiability checks of the fit they start from, which halves their time (1.3 ms to 0.7 ms for a random-intercept model with 300 rows).</li>
+<li>
+<code>confint(fit, method = "boot")</code> passes further arguments to <code><a href="../reference/reg_boot.html">reg_boot()</a></code> (<code>type</code>, <code>ci</code>, <code>cluster</code>, <code>statistic</code>) and works for GEE fits (cluster bootstrap over the id).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="benchmarks-validation-and-documentation-development-version">Benchmarks, validation and documentation<a class="anchor" aria-label="anchor" href="#benchmarks-validation-and-documentation-development-version"></a></h3>
+<ul><li>
+<code>tools/benchmarks</code>: <code>bench_fits.R</code> (single fits) and <code>bench_simulation.R</code> (many small cluster-randomized trials: time per fit, failures, warnings, boundary fits, bias, empirical SE, coverage and rejection rates with Monte Carlo SEs) against lme4, lmerTest and glmmTMB, with one thread everywhere, shared data, the same requested output (the fit and its coefficient table with p values) and each fit’s log-likelihood printed beside its time. Results are in the README’s Speed section.</li>
+<li>A weekly GitHub Actions run (<code>.github/workflows/validation.yaml</code>) of the validation scripts and benchmarks, reported in the job summary, and a log of known differences from reference packages with their causes (<code>tools/validation/DISCREPANCIES.md</code>).</li>
+<li>Maturity labels (stable, experimental) for each part of the package in the README, with the criteria.</li>
+<li>A validation report and a developer guide among the site’s articles; <code>inst/CITATION</code> and <code>CITATION.cff</code>; contributing guidelines and issue templates.</li>
+<li>The vignettes that use the survival package’s data skip those chunks when it is not installed.</li>
+</ul></div>
 <div class="section level3">
 <h3 id="publication-tables-and-figures-development-version">Publication tables and figures<a class="anchor" aria-label="anchor" href="#publication-tables-and-figures-development-version"></a></h3>
 <ul><li>

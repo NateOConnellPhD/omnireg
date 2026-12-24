@@ -20,8 +20,10 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesian.html">Bayesian fits</a></li>
+    <li><a class="dropdown-item" href="../articles/developer-guide.html">Developer guide</a></li>
     <li><a class="dropdown-item" href="../articles/reference.html">omnireg reference manual</a></li>
     <li><a class="dropdown-item" href="../articles/survival-causal.html">Survival, causal inference and mediation</a></li>
+    <li><a class="dropdown-item" href="../articles/validation.html">Validation report</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -79,7 +81,8 @@
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
 <dd><p>"Wald" (fixed effects, with the chosen df and covariance), "profile" (profile
-likelihood for fixed effects and variance parameters) or "boot" (parametric bootstrap percentile)</p></dd>
+likelihood for fixed effects and variance parameters) or "boot" (bootstrap intervals from <code><a href="reg_boot.html">reg_boot()</a></code>: rows, or
+clusters for mixed models and GEE, percentile unless <code>ci</code> is given)</p></dd>
 
 
 <dt id="arg-ddf-vcov-cluster">ddf, vcov, cluster<a class="anchor" aria-label="anchor" href="#arg-ddf-vcov-cluster"></a></dt>
@@ -91,7 +94,7 @@ likelihood for fixed effects and variance parameters) or "boot" (parametric boot
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>unused</p></dd>
+<dd><p>with method = "boot", further arguments to reg_boot() (type, ci, cluster, statistic)</p></dd>
 
 </dl></div>
 

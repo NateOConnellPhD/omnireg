@@ -226,7 +226,9 @@
 - [`reg_profile()`](https://nateoconnellphd.github.io/omnireg/reference/reg_profile.md)
   : Profile-likelihood confidence intervals
 - [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md)
-  : Parametric bootstrap
+  : Bootstrap any model, any quantity computed from it, or any analysis
+- [`confint(`*`<reg_boot>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/confint.reg_boot.md)
+  : Intervals of a bootstrap
 - [`reg_hypothesis()`](https://nateoconnellphd.github.io/omnireg/reference/reg_hypothesis.md)
   : Delta-method inference for functions of the coefficients
 - [`reg_equivalence()`](https://nateoconnellphd.github.io/omnireg/reference/reg_equivalence.md)
@@ -260,7 +262,7 @@
 - [`reg_vcov_smooth()`](https://nateoconnellphd.github.io/omnireg/reference/reg_vcov_smooth.md)
   : Joint covariance of the fixed effects and smooth coefficients
 
-## Effect sizes, power and imputation
+## Effect sizes and imputation
 
 - [`reg_eta2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_eta2.md)
   : Effect sizes for model terms
@@ -270,11 +272,29 @@
   : Standardized coefficients
 - [`reg_r2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_r2.md)
   : Marginal and conditional R-squared and intraclass correlations
-- [`reg_power()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power.md)
-  : Power by simulation
 - [`reg_mi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md)
   [`reg_mi_effects()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md)
   : Fit to multiply imputed data and pool
+
+## Simulation studies, power and sample size
+
+- [`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)
+  : Simulated study design
+- [`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md)
+  : Simulate an outcome from a model
+- [`reg_power_sim()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md)
+  [`plot(`*`<reg_power_sim>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md)
+  : Power by simulation over a grid of design parameters
+- [`reg_sample_size()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md)
+  [`plot(`*`<reg_sample_size>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md)
+  : Sample size (or detectable effect) for a target power, by adaptive
+  simulation
+- [`reg_simstudy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  [`summary(`*`<reg_simstudy>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  [`plot(`*`<reg_simstudy>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  : Simulation study
+- [`reg_power()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power.md)
+  : Power by simulation
 
 ## Diagnostics and performance
 

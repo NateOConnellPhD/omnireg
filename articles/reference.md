@@ -354,7 +354,7 @@ Methods for the other result classes:
 | reg_aipw | print |
 | reg_anova | print, tidy |
 | reg_binned | plot |
-| reg_boot | print |
+| reg_boot | confint, plot, print, tidy |
 | reg_cif | plot, print |
 | reg_cohens_d | print |
 | reg_contrasts | plot, print |
@@ -395,14 +395,18 @@ Methods for the other result classes:
 | reg_performance | print |
 | reg_plots | print |
 | reg_power | plot, print |
+| reg_power_sim | plot, print |
 | reg_prior | print |
 | reg_probtrans | plot, print |
 | reg_pubtab | print |
 | reg_quantiles | plot, print |
 | reg_rmst | print |
 | reg_roc | plot, print |
+| reg_sample_size | plot, print |
 | reg_sampling_law | print |
 | reg_simres | plot, print |
+| reg_simstudy | plot, print, summary |
+| reg_simsummary | print |
 | reg_stdcoef | print |
 | reg_subgroups | plot |
 | reg_surv_ate | print |
@@ -514,7 +518,82 @@ plot(reg_subgroups(reg(resp ~ arm + age, tr, family = binomial()), "arm", c("sex
 
 ![](reference_files/figure-html/pubtables-2.png)
 
-### 11. Computation
+### 11. Bootstrap, simulation studies, power and sample size
+
+[`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md)
+bootstraps any fit of
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+and any quantity computed from it: the default is the fixed effects, the
+random-effect SDs and correlations and the residual SD, and `statistic`
+takes any function of the refit (contrasts from
+[`effects()`](https://rdrr.io/r/stats/effects.html), predictions, an
+AUC, an ICC, survival at a time point). Given a data frame and a
+function of the data, it bootstraps a whole analysis. Rows are resampled
+for models without random effects and whole clusters for mixed models
+and GEE (`type = "cluster"`, with nested grouping variables relabeled);
+`type` also takes `"parametric"`, `"residual"` and `"wild"` (with
+`cluster`, the wild cluster bootstrap). The intervals are percentile,
+BCa, basic and normal, with a bootstrap p value for each statistic, and
+`confint(fit, method = "boot")` uses the same machinery.
+
+Power and sample size by simulation start from a data-generating
+function.
+[`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)
+lays out a study (subjects, clusters of fixed or variable size, repeated
+measures with dropout, arms randomized by subject or by cluster in a
+given ratio, covariates at each level) and
+[`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md)
+draws an outcome from a model written as it is fitted, with the fixed
+effects named by their model-matrix columns, random effects given by SDs
+and correlations or by ICCs, and gaussian, binomial, Poisson, negative
+binomial, ordinal or Weibull survival outcomes. Any function that
+returns a data set can stand in for them.
+[`reg_power_sim()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md)
+runs the generator and the model over a grid of parameters (numbers of
+clusters, cluster sizes, ICCs, effects) and reports power at each alpha
+with Monte Carlo intervals; a grid point without an effect gives the
+type I error.
+[`reg_sample_size()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md)
+solves for the number of subjects or clusters, the cluster size or the
+detectable effect: it simulates a few values over a range, fits a probit
+curve of power to the rejections and puts further simulations where the
+curve crosses the target, then checks the answer by a final simulation.
+[`reg_simstudy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+compares estimators over conditions with the performance measures of
+Morris, White and Crowther (2019): bias, empirical and model SEs, MSE,
+coverage and rejection rates, each with its Monte Carlo SE.
+
+Each replicate after the first in a chunk is refitted on the first one’s
+design when only the response and the variables of the fixed effects
+change (re-randomized arms, freshly drawn covariates): the
+random-effects design, covariance structures and model frame are reused.
+Replicates run in chunks with their own seeds, in parallel under
+[`future::plan()`](https://future.futureverse.org/reference/plan.html),
+and the results depend on the seed alone.
+
+``` r
+
+dgm <- function(p) {
+  d <- reg_design(clusters = p$k, cluster_size = 10, arms = 2, allocation = "cluster")
+  reg_simdata(d, y ~ arm + (1 | cluster), coef = c("(Intercept)" = 0, armtreatment = 0.4), icc = p$icc)
+}
+pw <- reg_power_sim(dgm, y ~ arm + (1 | cluster), test = "armtreatment",
+                    grid = list(k = c(10, 20, 30), icc = c(0.02, 0.1)), nsim = 100, seed = 1)
+pw
+#> Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals
+#>   k  icc power conf.low conf.high n_ok failed
+#>  10 0.02  0.47    0.369     0.572  100      0
+#>  20 0.02  0.68    0.579     0.770  100      0
+#>  30 0.02  0.85    0.765     0.914  100      0
+#>  10 0.10  0.25    0.169     0.347  100      0
+#>  20 0.10  0.48    0.379     0.582  100      0
+#>  30 0.10  0.64    0.538     0.734  100      0
+plot(pw)
+```
+
+![](reference_files/figure-html/simulation-1.png)
+
+### 12. Computation
 
 The engines are C++ (Rcpp, RcppEigen, OpenMP;
 `options(omnireg.threads =)` sets the threads). Mixed models solve the
@@ -4413,10 +4492,10 @@ confint(
 | `object` | an regfit |
 | `parm` | optional subset of parameter names |
 | `level` | confidence level |
-| `method` | "Wald" (fixed effects, with the chosen df and covariance), "profile" (profile likelihood for fixed effects and variance parameters) or "boot" (parametric bootstrap percentile) |
+| `method` | "Wald" (fixed effects, with the chosen df and covariance), "profile" (profile likelihood for fixed effects and variance parameters) or "boot" (bootstrap intervals from [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md): rows, or clusters for mixed models and GEE, percentile unless `ci` is given) |
 | `ddf`, `vcov`, `cluster` | settings for Wald intervals (see summary.regfit) |
 | `nsim`, `seed` | bootstrap settings |
-| `…` | unused |
+| `…` | with method = "boot", further arguments to reg_boot() (type, ci, cluster, statistic) |
 
 #### Profile-likelihood confidence intervals
 
@@ -4442,33 +4521,159 @@ reg_profile(fit, level = 0.95, which = c("all", "fixed", "random"))
 | `level` | confidence level           |
 | `which` | "all", "fixed" or "random" |
 
-#### Parametric bootstrap
+#### Bootstrap any model, any quantity computed from it, or any analysis
 
 Topics: `reg_boot`
 
 ##### Description
 
-Simulates responses from the fitted model (new random effects each
-time), refits through the engine with the original design, and returns
-percentile intervals for the fixed effects, random-effect SDs and
-correlations, and the residual SD. Runs in parallel with future.apply
-when a future plan is set.
+Resamples, refits and recomputes, giving bootstrap standard errors,
+bias, confidence intervals and p values for any statistic. `x` is a
+model fitted by
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+(any family or model type: linear, generalized, mixed, ordinal,
+multinomial, GEE, Cox and other survival models, quantile, robust, …),
+whose call is refitted to each bootstrap sample; or a data frame, with
+`statistic` the whole analysis from the data to the numbers of interest.
 
 ##### Usage
 
 ``` R
-reg_boot(fit, nsim = 500, seed = NULL, level = 0.95, FUN = NULL)
+reg_boot(
+  x,
+  nsim = 500,
+  seed = NULL,
+  level = 0.95,
+  FUN = NULL,
+  type = NULL,
+  statistic = NULL,
+  ci = c("percentile", "bca", "basic", "normal"),
+  cluster = NULL,
+  weights = c("rademacher", "mammen", "webb"),
+  null = 0,
+  parallel = TRUE
+)
 ```
 
 ##### Arguments
 
 |  |  |
 |----|----|
-| `fit` | an regfit |
-| `nsim` | number of bootstrap samples |
+| `x` | a model fitted by reg(), or a data frame |
+| `nsim` | number of bootstrap replicates |
 | `seed` | random seed |
-| `level` | interval level |
-| `FUN` | optional function of a refit summary list(beta, sigma, varcor) returning a numeric vector |
+| `level` | confidence level |
+| `FUN` | optional function of list(beta, sigma, varcor) of each refit (fast with the parametric bootstrap of mixed models); use `statistic` for anything else |
+| `type` | resampling: "case", "cluster", "parametric", "residual" or "wild" (default: "cluster" for mixed models and GEE, "case" otherwise) |
+| `statistic` | function of the refit (or of the refit and its data; of the data when `x` is a data frame) returning a numeric vector |
+| `ci` | interval type: "percentile", "bca", "basic" or "normal" |
+| `cluster` | name of the cluster variable for "cluster" and "wild" resampling |
+| `weights` | wild bootstrap weights: "rademacher", "mammen" or "webb" |
+| `null` | null value(s) for the p values (one per statistic, or one for all) |
+| `parallel` | use future.apply under the current plan when it is installed |
+
+##### Details
+
+The statistic is any function of the refitted model returning a numeric
+vector (named, ideally): estimated marginal means or contrasts from
+[`effects()`](https://rdrr.io/r/stats/effects.html), marginal effects,
+predictions at given covariate values, the AUC, R-squared, an ICC,
+survival or RMST at a time point, mediation effects, a ratio of two
+coefficients, and so on. A function of two arguments gets the refit and
+the resampled data. The default is the fixed effects, the thresholds of
+ordinal models, the random-effect standard deviations and correlations,
+and the residual SD.
+
+Resampling (`type`):
+
+- `“case”`: rows with replacement (Efron 1979). The default for models
+  without random effects or clusters.
+
+- `“cluster”`: whole clusters with replacement (Davison and Hinkley
+  1997, section 3.8; Field and Welsh 2007), each copy of a cluster, and
+  of grouping variables nested in it, relabeled so that it is a cluster
+  of its own in the refit. The default for mixed models (the cluster is
+  the grouping variable in which the others are nested; crossed grouping
+  variables keep their labels) and GEE (the id); `cluster` names
+  another.
+
+- `“parametric”`: responses simulated from the fitted model (new random
+  effects each time), refitted with the same design (as lme4’s bootMer).
+  Mixed models with the default statistic refit through the engine
+  directly.
+
+- `“residual”`: linear models; fitted values plus resampled
+  leverage-adjusted, centered residuals (Davison and Hinkley 1997,
+  algorithm 6.3).
+
+- `“wild”`: linear models; fitted values plus residuals times random
+  weights (Rademacher, Mammen or Webb), with the residuals scaled by 1 /
+  sqrt(1 - h) (Davidson and Flachaire 2008); with `cluster`, one weight
+  per cluster and the raw residuals (the wild cluster bootstrap of
+  Cameron, Gelbach and Miller 2008), for few or unequal clusters.
+
+Intervals (`ci`): `“percentile”`; `“bca”` (bias-corrected and
+accelerated, Efron 1987, with the acceleration from the jackknife over
+the resampling units, grouped into 300 blocks when there are more);
+`“basic”`; `“normal”` (bias-corrected, with the bootstrap SE). The p
+value of each term is the two-sided symmetric bootstrap p value for the
+null value `null`, from the bootstrap distribution centered at the
+estimate (Davison and Hinkley 1997, section 4.4): one plus the number of
+replicates with \|t\* - t\| \>= \|t - null\|, over B + 1.
+
+Replicates run in chunks with their own seeds, in parallel under the
+current future::plan() when future.apply is installed; the results
+depend on `seed`, not on the number of workers. Refits that fail are
+dropped and counted; refits with warnings are counted. Variables used in
+the model’s call (weights, offsets) must be columns of the data, so that
+they are resampled with it.
+
+##### Value
+
+an object of class "reg_boot": `ci` (term, estimate, boot.se, bias,
+conf.low, conf.high, p.value), `replicates` (nsim x statistics; failed
+refits are NA rows), `estimate`, and the settings
+
+##### Examples
+
+``` R
+set.seed(1)
+d <- data.frame(g = factor(rep(1:20, each = 6)), trt = rep(c("a", "b"), 60), x = rnorm(120))
+d$y <- rnorm(20)[d$g] + 0.5 * (d$trt == "b") + d$x + rnorm(120)
+f <- reg(y ~ trt + x + (1 | g), d)
+reg_boot(f, nsim = 200, seed = 1)                          # clusters resampled
+# any quantity: the contrast of the two arms
+reg_boot(f, nsim = 200, seed = 1, ci = "bca",
+         statistic = function(m) effects(m, ~ trt, adjust = "none")$contrasts$estimate)
+# any analysis of the data
+reg_boot(d, nsim = 200, seed = 1, cluster = "g",
+         statistic = function(dd) diff(tapply(dd$y, dd$trt, median)))
+```
+
+#### Intervals of a bootstrap
+
+Topics: `confint.reg_boot`
+
+##### Description
+
+Intervals of a bootstrap
+
+##### Usage
+
+``` R
+## S3 method for class 'reg_boot'
+confint(object, parm, level = object$level, type = object$ci_type, ...)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `object` | a reg_boot object |
+| `parm` | statistics (names or positions) |
+| `level` | confidence level |
+| `type` | interval type; "bca" needs the jackknife, so a bootstrap run with ci = "bca" |
+| `…` | unused |
 
 #### Delta-method inference for functions of the coefficients
 
@@ -4977,7 +5182,7 @@ reg_vcov_smooth(fit, unconditional = FALSE)
 a covariance matrix named by coefficient (fixed effects, then smooth
 basis coefficients)
 
-### Effect sizes, power and imputation
+### Effect sizes and imputation
 
 #### Effect sizes for model terms
 
@@ -5091,6 +5296,517 @@ reg_r2(fit)
 |-------|-----------|
 | `fit` | an regfit |
 
+#### Fit to multiply imputed data and pool
+
+Topics: `reg_mi`, `reg_mi_effects`
+
+##### Description
+
+`reg_mi(y ~ x + (1 | g), imp)` fits
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) to
+every completed data set of a mice `mids` object (or a list of data
+frames) and pools the fixed effects by Rubin’s rules: total variance T =
+U + (1 + 1/m) B, Barnard-Rubin degrees of freedom with the complete-data
+df `dfcom` (residual df for models without random effects, the model’s
+df rule otherwise), relative increase in variance, and fraction of
+missing information.
+[`reg_mi_effects()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md)
+pools marginal means and contrasts of effects() the same way.
+
+##### Usage
+
+``` R
+reg_mi(formula, data, ..., dfcom = NULL, level = 0.95)
+
+reg_mi_effects(x, specs, ..., level = 0.95)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `formula` | model formula, passed to reg() |
+| `data` | a mids object or a list of completed data frames |
+| `…` | further arguments to reg() (reg_mi) or effects() (reg_mi_effects) |
+| `dfcom` | complete-data degrees of freedom (default from the fits) |
+| `level` | confidence level |
+| `x` | a reg_mi result |
+| `specs` | passed to effects() |
+
+### Simulation studies, power and sample size
+
+#### Simulated study design
+
+Topics: `reg_design`
+
+##### Description
+
+Builds the rows of a simulated study: subjects, optionally within
+clusters and measured at several times, with randomized arms (by subject
+or by cluster, in a given ratio, exactly balanced), covariates at the
+cluster, subject and observation levels, and monotone dropout. The
+outcome is then added by
+[`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md).
+Every random part is drawn anew at each call, so a design inside a
+data-generating function is re-randomized at every replicate of a
+simulation; drawn once outside, it stays fixed. Either way
+[`reg_power_sim()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md)
+refits each replicate on the first one’s design when only the response
+and fixed-effect variables change (the same clusters, subjects and
+times).
+
+##### Usage
+
+``` R
+reg_design(
+  n = NULL,
+  clusters = NULL,
+  cluster_size = NULL,
+  times = NULL,
+  arms = NULL,
+  allocation = c("individual", "cluster"),
+  ratio = NULL,
+  covariates = list(),
+  cluster_covariates = list(),
+  time_covariates = list(),
+  dropout = NULL,
+  names = list(cluster = "cluster", id = "id", time = "time", arm = "arm")
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `n` | number of subjects (with `clusters`, the total, spread evenly when `cluster_size` is not given) |
+| `clusters` | number of clusters |
+| `cluster_size` | subjects per cluster: a number, a vector (one per cluster), or a function of the number of clusters returning the sizes (e.g. `function(k) 1 + rpois(k, 19)`) |
+| `times` | measurement times of each subject (repeated measures) |
+| `arms` | number of arms (2: "control", "treatment") or their labels, the first being the reference |
+| `allocation` | randomize "individual" subjects or whole "cluster"s |
+| `ratio` | allocation ratio of the arms (default equal) |
+| `covariates` | named list of subject-level covariates: functions of the number of subjects (or, when the first argument is named `d`, of the subjects’ data so far, e.g. to depend on the arm), constants or vectors |
+| `cluster_covariates` | named list of cluster-level covariates (functions of the number of clusters) |
+| `time_covariates` | named list of observation-level covariates (functions of the number of rows, or of the rows’ data) |
+| `dropout` | probability of dropping out after each time (one value, or one per time after the first); dropout is monotone and completely at random; for other missingness, remove rows in your own generator |
+| `names` | names of the cluster, subject, time and arm columns |
+
+##### Value
+
+a data frame, one row per observation
+
+##### Examples
+
+``` R
+set.seed(1)
+# a cluster-randomized trial: 20 clinics of about 15 patients, randomized 1:1, baseline age
+reg_design(clusters = 20, cluster_size = function(k) 10 + rpois(k, 5), arms = 2,
+           allocation = "cluster", covariates = list(age = function(n) round(rnorm(n, 60, 10))))
+# a longitudinal trial: 100 patients randomized 2:1, four visits, 10% dropout per visit
+reg_design(n = 100, times = 0:3, arms = c("placebo", "drug"), ratio = c(1, 2), dropout = 0.1)
+```
+
+#### Simulate an outcome from a model
+
+Topics: `reg_simdata`
+
+##### Description
+
+Adds a response drawn from the model `formula` to `data` (typically from
+[`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)),
+the model written as it would be fitted: fixed effects, and random
+effects in lme4’s syntax (`(1 | cluster)`, `(1 + time | id)`,
+`(1 | site/clinic)`). The linear predictor is X beta + Z b (+ offsets),
+with b normal with the given SDs and correlations; the response is drawn
+from the family.
+
+##### Usage
+
+``` R
+reg_simdata(
+  data,
+  formula,
+  coef,
+  sd = NULL,
+  cor = NULL,
+  icc = NULL,
+  sigma = 1,
+  family = "gaussian",
+  link = NULL,
+  trials = 1,
+  theta = 1,
+  thresholds = NULL,
+  rate = 0.1,
+  shape = 1,
+  followup = Inf,
+  censor_rate = 0
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `data` | data frame of the design (or a design from reg_design()) |
+| `formula` | model of the outcome, left side the response name(s) |
+| `coef` | fixed effects, named by model-matrix columns |
+| `sd` | random-effect SDs, a named list by grouping factor |
+| `cor` | random-effect correlations, a named list by grouping factor |
+| `icc` | intraclass correlations of random intercepts (instead of their sd) |
+| `sigma` | residual SD (gaussian) |
+| `family` | "gaussian", "binomial", "poisson", "nbinom2", "ordinal" or "survival", or a family object |
+| `link` | link function (default the family’s) |
+| `trials` | binomial trials (a number, a vector or a column name) |
+| `theta` | negative binomial shape |
+| `thresholds` | ordinal thresholds (increasing); the categories are 1, …, K |
+| `rate`, `shape` | Weibull baseline hazard of survival outcomes |
+| `followup` | administrative censoring time |
+| `censor_rate` | rate of exponential random censoring |
+
+##### Details
+
+Families: `“gaussian”` (sd `sigma`); `“binomial”` (logit, probit or
+cloglog; `trials`, a number, vector or column name, with the formula’s
+left side `cbind(successes, failures)` when it exceeds 1); `“poisson”`;
+`“nbinom2”` (negative binomial, variance mu + mu^2 / theta); `“ordinal”`
+(cumulative logit or probit: a latent response cut at `thresholds`, an
+ordered factor); `“survival”` (left side `Surv(time, status)`: Weibull
+event times with baseline hazard `rate * shape * t^(shape - 1)` and
+hazard ratio exp(eta), i.e. a proportional-hazards model, the intercept
+being the baseline; censored at `followup` and by exponential drop-out
+at `censor_rate`). Family objects (`binomial(“probit”)`,
+[`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md),
+[`cumulative()`](https://nateoconnellphd.github.io/omnireg/reference/cumulative.md))
+are accepted.
+
+`coef` gives the fixed effects by the names of the model-matrix columns
+(an unnamed vector in column order also works); every column must be
+given, and an error lists the names expected. Random effects: `sd` is a
+named list by grouping factor (`list(cluster = 0.5, id = c(1, 0.2))`,
+one SD per column of the term) and `cor` the correlations (one value for
+all pairs, or a matrix). Alternatively `icc` sets random-intercept SDs
+from intraclass correlations on the latent scale, icc_g = tau_g^2 / (sum
+of tau^2 + residual variance), the residual variance being sigma^2
+(gaussian), pi^2 / 3 (logit), 1 (probit) or pi^2 / 6 (cloglog,
+survival); one number for a single term, or a named list.
+
+##### Value
+
+`data` with the response column(s) added
+
+##### Examples
+
+``` R
+set.seed(1)
+d <- reg_design(clusters = 20, cluster_size = 15, arms = 2, allocation = "cluster")
+d <- reg_simdata(d, y ~ arm + (1 | cluster), coef = c("(Intercept)" = 0, armtreatment = 0.4),
+                 icc = 0.05)
+fit <- reg(y ~ arm + (1 | cluster), d)
+# a binary outcome with a random intercept and slope over time
+dl <- reg_design(n = 200, times = 0:3, arms = 2)
+dl <- reg_simdata(dl, yb ~ arm * time + (1 + time | id), family = "binomial",
+                  coef = c(-1, 0, 0.2, 0.3), sd = list(id = c(1, 0.3)), cor = list(id = -0.2))
+```
+
+#### Power by simulation over a grid of design parameters
+
+Topics: `reg_power_sim`, `plot.reg_power_sim`
+
+##### Description
+
+For each combination of the parameters in `grid` (numbers of subjects or
+clusters, cluster sizes, ICCs, effect sizes, dropout, …), simulates
+`nsim` data sets from `dgm`, fits `model` to each and tests; the power
+of each test is the share of replicates with p \<= alpha, with a
+Clopper-Pearson interval for its Monte Carlo error, at every alpha in
+`alpha` (from the same replicates). A grid point with no effect gives
+the type I error. With several tests, the power to reject all of them
+(co-primary endpoints) and any of them is added.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws power
+against any parameter (power by sample size, by ICC, by effect, by
+alpha), and [`summary()`](https://rdrr.io/r/base/summary.html) adds bias
+and coverage of tested coefficients when `truth` is given.
+
+##### Usage
+
+``` R
+reg_power_sim(
+  dgm,
+  model,
+  test = NULL,
+  grid = NULL,
+  nsim = 500,
+  alpha = 0.05,
+  truth = NULL,
+  seed = NULL,
+  parallel = TRUE,
+  packages = NULL,
+  ...
+)
+
+## S3 method for class 'reg_power_sim'
+plot(
+  x,
+  x_var = NULL,
+  colour = NULL,
+  facet = NULL,
+  alpha = x$alpha[1],
+  target = 0.8,
+  test = NULL,
+  ...
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `dgm` | function of the parameters returning a data set |
+| `model` | formula (fitted by reg() with `…`) or function of the data returning a fit |
+| `test` | terms (tested by Type III ANOVA), coefficients (Wald tests), or a function of a fit returning named p values; default the model’s last term |
+| `grid` | data frame or named list of parameter values |
+| `nsim` | replicates per grid point |
+| `alpha` | significance level(s) |
+| `truth` | true values of tested coefficients (a named vector or a function of the parameters), for bias and coverage |
+| `seed` | random seed |
+| `parallel` | run in parallel under the current future plan |
+| `packages` | packages the generator needs in parallel workers |
+| `…` | arguments to reg() when `model` is a formula |
+| `x` | a reg_power_sim object |
+| `x_var`, `colour`, `facet` | for [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the grid parameter (or "test", or "alpha" for power by alpha) along the x axis, by colour and by panel; by default the parameters that vary, in their order. `alpha` picks the level plotted and `test` the tests |
+| `target` | power drawn as a reference line |
+
+##### Details
+
+`dgm(p)` returns a simulated data set for the parameters `p` (a list:
+`p`$`n</code>, <code>p`$`icc`, …);
+[`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)
+and
+[`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md)
+build one, or write your own. `model` is a formula fitted by
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+with the arguments in `…`, or a function of the data (and `p`) returning
+a fit. When replicates share their design (only the response is drawn
+anew), refits reuse the first replicate’s model frame and design.
+
+##### Value
+
+an object of class "reg_power_sim" (and "reg_simstudy"): `power` (grid
+point, test, alpha, power, conf.low, conf.high, n_ok, failed), `results`
+and the settings
+
+##### Examples
+
+``` R
+dgm <- function(p) {
+  d <- reg_design(clusters = p$k, cluster_size = p$m, arms = 2, allocation = "cluster")
+  reg_simdata(d, y ~ arm + (1 | cluster), coef = c(0, p$delta), icc = p$icc)
+}
+pw <- reg_power_sim(dgm, y ~ arm + (1 | cluster), test = "armtreatment",
+                    grid = list(k = c(10, 20, 30), m = 10, icc = c(0.02, 0.1), delta = 0.4),
+                    nsim = 100, seed = 1)
+pw
+plot(pw)                      # power by number of clusters, one curve per ICC
+```
+
+#### Sample size (or detectable effect) for a target power, by adaptive simulation
+
+Topics: `reg_sample_size`, `plot.reg_sample_size`
+
+##### Description
+
+Finds the value of the parameter `solve_for` (the number of subjects or
+clusters, the cluster size, the number of visits, or the effect size) at
+which the power of `test` reaches `target`, by simulation: power is
+first simulated at a few values spread over `range`, a probit curve of
+power against the parameter (on the square-root scale for counts, linear
+for effects) is fitted to the rejections, and further simulations go
+where the curve crosses the target, until the solution is known to
+within `precision` (relative half-width of its 95% interval) or the
+budget `nsim` is spent. The answer (rounded up for counts) is then
+checked by a final simulation at that value.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows the
+simulated points, the fitted curve and the solution;
+`plot(x, “sample_size”)` the value needed for each target power.
+
+##### Usage
+
+``` R
+reg_sample_size(
+  dgm,
+  model,
+  test = NULL,
+  solve_for = "n",
+  range,
+  target = 0.8,
+  alpha = 0.05,
+  fixed = list(),
+  nsim = 3000,
+  precision = 0.05,
+  integer = NULL,
+  combine = c("all", "any"),
+  seed = NULL,
+  parallel = TRUE,
+  packages = NULL,
+  ...
+)
+
+## S3 method for class 'reg_sample_size'
+plot(x, type = c("power", "sample_size"), ...)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `dgm`, `model`, `test`, `packages`, `…` | as reg_power_sim() |
+| `solve_for` | the parameter of `dgm` to solve for |
+| `range` | search interval of `solve_for` |
+| `target` | target power |
+| `alpha` | significance level |
+| `fixed` | named list of the other parameters of `dgm` |
+| `nsim` | total simulation budget |
+| `precision` | stop when the 95% interval of the solution is within this relative half-width |
+| `integer` | round the solution up to a whole number (counts) |
+| `combine` | with several tests: power to reject "all" of them (co-primary endpoints) or "any" |
+| `seed` | random seed |
+| `parallel` | run in parallel under the current future plan |
+| `x` | a reg_sample_size object |
+| `type` | for [`plot()`](https://rdrr.io/r/graphics/plot.default.html): "power" (simulated power against the parameter, the fitted curve and the solution) or "sample_size" (the value needed for each target power, from the fitted curve) |
+
+##### Value
+
+an object of class "reg_sample_size": the solution, its interval, the
+simulated points, the fitted curve and the check
+
+##### Examples
+
+``` R
+dgm <- function(p) { d <- reg_design(n = p$n, arms = 2); reg_simdata(d, y ~ arm, coef = c(0, 0.5)) }
+ss <- reg_sample_size(dgm, y ~ arm, test = "armtreatment", solve_for = "n", range = c(20, 300),
+                      nsim = 1500, seed = 1)
+ss                            # about 128 (two-sample t test, d = 0.5, power 0.80)
+plot(ss)
+```
+
+#### Simulation study
+
+Topics: `reg_simstudy`, `summary.reg_simstudy`, `plot.reg_simstudy`
+
+##### Description
+
+Runs a simulation study: for each condition of `conditions` and each of
+`nsim` replicates, `generate` draws a data set and `analyze` estimates;
+[`summary()`](https://rdrr.io/r/base/summary.html) gives the performance
+of every estimator (bias, empirical and model SEs, MSE, coverage,
+rejection rate) with Monte Carlo SEs, and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws any of
+them against the conditions.
+
+##### Usage
+
+``` R
+reg_simstudy(
+  generate,
+  analyze,
+  conditions = NULL,
+  nsim = 1000,
+  truth = NULL,
+  level = 0.95,
+  seed = NULL,
+  parallel = TRUE,
+  packages = NULL
+)
+
+## S3 method for class 'reg_simstudy'
+summary(object, alpha = 0.05, ...)
+
+## S3 method for class 'reg_simstudy'
+plot(
+  x,
+  measure = "bias",
+  x_var = NULL,
+  colour = NULL,
+  facet = NULL,
+  alpha = 0.05,
+  ...
+)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `generate` | function of the condition (a list) returning a data set |
+| `analyze` | function of the data set and the condition returning estimates (see Details) |
+| `conditions` | data frame of conditions, or a named list of values crossed into one (NULL: one condition) |
+| `nsim` | replicates per condition |
+| `truth` | true values: a named vector by term, or a function of the condition |
+| `level` | confidence level of the intervals extracted from fits |
+| `seed` | random seed |
+| `parallel` | run in parallel under the current future plan |
+| `packages` | packages the generator and analysis need in parallel workers |
+| `object`, `x` | a reg_simstudy object |
+| `alpha` | significance level of the rejection rates |
+| `…` | unused |
+| `measure` | for [`plot()`](https://rdrr.io/r/graphics/plot.default.html): "bias", "rel_bias", "emp_se", "mod_se", "rel_se_error", "mse", "coverage", "be_coverage", "rejection" or "time" |
+| `x_var`, `colour`, `facet` | for [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the condition (or "method", "term") along the x axis, by colour and by panel; by default the conditions that vary, in their order |
+
+##### Details
+
+`generate(p)` gets the condition as a list
+(`p`$`n</code>, <code>p`$`icc`, …) and returns a data set;
+[`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)
+and
+[`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md)
+build one from a model. `analyze(data, p)` returns a fit from
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+(its fixed effects are taken, with model SEs, intervals and p values), a
+named list of fits or results (the names label the methods compared), a
+data frame with columns `estimate` and optionally `term`, `std.error`,
+`conf.low`, `conf.high`, `p.value`, `method`, or a named numeric vector
+of estimates. Replicates whose analysis fails are kept as failures (with
+the error message); those with warnings are flagged.
+
+`truth` gives the true values by term: a named vector, or a function of
+the condition returning one. Replicates run in chunks with their own
+seeds (in parallel under the current future::plan() when future.apply is
+installed), so the results depend on `seed` only.
+
+##### Value
+
+an object of class "reg_simstudy": `results` (one row per replicate,
+method and term), `conditions`, and the settings
+
+[`summary()`](https://rdrr.io/r/base/summary.html): one row per
+condition, method and term, with `n_ok` (analyses that gave the
+estimate), `failed`, `warned`, `mean`, `bias`, `rel_bias` (percent of
+the true value), `emp_se` (SD of the estimates), `mod_se` (root mean of
+the squared model SEs), `rel_se_error` (percent error of the model SE),
+`mse`, `coverage`, `be_coverage` (bias-eliminated coverage, the
+intervals’ coverage of the mean estimate), `rejection` (share of p \<=
+alpha) and `time` (seconds per replicate), each measure with its Monte
+Carlo SE (`⁠*_mcse⁠`) as given by Morris et al. (2019)
+
+##### References
+
+Morris TP, White IR, Crowther MJ (2019). Using simulation studies to
+evaluate statistical methods. Statistics in Medicine 38, 2074-2102.
+
+##### Examples
+
+``` R
+gen <- function(p) {
+  d <- reg_design(clusters = p$k, cluster_size = 10, arms = 2, allocation = "cluster")
+  reg_simdata(d, y ~ arm + (1 | cluster), coef = c(0, 0.3), icc = p$icc)
+}
+ana <- function(d, p) list(mixed = reg(y ~ arm + (1 | cluster), d), naive = reg(y ~ arm, d))
+s <- reg_simstudy(gen, ana, conditions = list(k = c(10, 30), icc = c(0.02, 0.1)), nsim = 50,
+                  truth = c(armtreatment = 0.3), seed = 1)
+summary(s)
+plot(s, "coverage", x_var = "k", colour = "method", facet = "icc")
+```
+
 #### Power by simulation
 
 Topics: `reg_power`
@@ -5140,43 +5856,6 @@ reg_power(
 | `ddf` | df rule for the tests (default the model’s) |
 | `seed` | random seed |
 | `parallel` | use future.apply when installed |
-
-#### Fit to multiply imputed data and pool
-
-Topics: `reg_mi`, `reg_mi_effects`
-
-##### Description
-
-`reg_mi(y ~ x + (1 | g), imp)` fits
-[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) to
-every completed data set of a mice `mids` object (or a list of data
-frames) and pools the fixed effects by Rubin’s rules: total variance T =
-U + (1 + 1/m) B, Barnard-Rubin degrees of freedom with the complete-data
-df `dfcom` (residual df for models without random effects, the model’s
-df rule otherwise), relative increase in variance, and fraction of
-missing information.
-[`reg_mi_effects()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md)
-pools marginal means and contrasts of effects() the same way.
-
-##### Usage
-
-``` R
-reg_mi(formula, data, ..., dfcom = NULL, level = 0.95)
-
-reg_mi_effects(x, specs, ..., level = 0.95)
-```
-
-##### Arguments
-
-|  |  |
-|----|----|
-| `formula` | model formula, passed to reg() |
-| `data` | a mids object or a list of completed data frames |
-| `…` | further arguments to reg() (reg_mi) or effects() (reg_mi_effects) |
-| `dfcom` | complete-data degrees of freedom (default from the fits) |
-| `level` | confidence level |
-| `x` | a reg_mi result |
-| `specs` | passed to effects() |
 
 ### Diagnostics and performance
 

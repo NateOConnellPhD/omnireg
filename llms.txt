@@ -77,7 +77,8 @@ remotes::install_github("NateOConnellPhD/omnireg", build_vignettes = TRUE)   # w
 
 Reference pages and articles:
 <https://nateoconnellphd.github.io/omnireg/>. Bugs and requests:
-<https://github.com/NateOConnellPhD/omnireg/issues>.
+<https://github.com/NateOConnellPhD/omnireg/issues>; how to contribute:
+`.github/CONTRIBUTING.md`. To cite the package, `citation("omnireg")`.
 
 ## Models
 
@@ -807,11 +808,14 @@ and correlations, structure parameters and σ. As in lme4, the ML
 deviance is profiled, so REML fits are refitted by ML first (also for
 non-gaussian REML fits). With `map`, fixed parameters are held and tied
 ones are profiled together. `confint(fit, method = "boot")` gives
-parametric-bootstrap percentile intervals.
-[`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md)
-runs a parametric bootstrap that refits through the engine (200 refits
-of sleepstudy take 0.35 s) and runs in parallel under a `future` plan;
-non-gaussian REML fits and fits with `map` are included.
+bootstrap intervals from
+[`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md),
+which bootstraps any fit and any quantity computed from it
+(`statistic =`), or a whole analysis of a data frame: rows by default,
+whole clusters for mixed models and GEE, or `type = "parametric"`,
+`"residual"` or `"wild"` (wild cluster with `cluster =`); percentile,
+BCa, basic and normal intervals and bootstrap p values, in parallel
+under a `future` plan with results that depend only on the seed.
 
 ## Effects and contrasts
 
@@ -892,10 +896,30 @@ and
   Barnard-Rubin df and the fraction of missing information;
   [`reg_mi_effects()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md)
   pools marginal means and contrasts.
-- **Power:** `reg_power(fit, test, coef = , along = , n = )` simulates
-  from the fitted (or modified) model, refits and counts rejections,
-  over a range of numbers of clusters or rows (simr’s design), in
-  parallel through future.apply.
+- **Power and sample size by simulation:**
+  [`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)
+  lays out a study (clusters of fixed or variable size, repeated
+  measures with dropout, arms randomized by subject or cluster,
+  covariates) and
+  [`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md)
+  draws an outcome from a model written as it is fitted (fixed effects,
+  random-effect SDs and correlations or ICCs; gaussian, binomial,
+  Poisson, negative binomial, ordinal or survival).
+  `reg_power_sim(dgm, model, test, grid = )` gives power over a grid of
+  any parameters at any alpha, with Monte Carlo intervals and the type I
+  error at null grid points, and plots power by sample size, clusters,
+  ICC, effect or alpha.
+  [`reg_sample_size()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md)
+  solves for the sample size, clusters, cluster size or detectable
+  effect by adaptive simulation around the target power.
+  [`reg_simstudy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  reports bias, SEs, coverage and rejection rates with Monte Carlo SEs
+  for simulation studies of several estimators. Replicates are refitted
+  on the first one’s design when only the response and fixed-effect
+  variables change, and run in parallel.
+  `reg_power(fit, test, coef = , along = , n = )` simulates from a
+  fitted (or modified) model instead, over a range of numbers of
+  clusters or rows (simr’s design).
 
 ## Diagnostics
 
@@ -984,6 +1008,37 @@ and
     effects objects directly; `plot(reg_jn(...))`,
     `plot(reg_power(...))`, `plot(reg_quantiles(...))` and
     `plot(reg_simres(...))` plot those results.
+
+## Maturity
+
+Each part of the package is labeled by how it has been validated:
+
+- **stable**: compared with an established package (or an exact result)
+  at a tight tolerance in `tests/testthat` and `tools/validation`,
+  across the model class; the interface is fixed for 1.x.
+- **experimental**: validated by simulation, by internal consistency
+  (limits, brute-force likelihoods, finite differences) or against a
+  reference for part of the model class; results are checked, but the
+  interface and some defaults may change.
+
+| Part | Label |
+|----|----|
+| Linear, generalized linear and ordinal models; linear and generalized linear mixed models (Laplace, adaptive quadrature), covariance structures, residual correlation and variance structures, MMRM | stable |
+| glmmTMB’s families, zero-inflation and dispersion models (with random effects) | stable |
+| Smooth terms (GAMs) | stable |
+| Inference: Satterthwaite, Kenward-Roger, cluster-robust covariances, profile intervals, Type I-III tests; marginal means, contrasts, multiplicity adjustments, marginal effects, effect sizes, multiple-imputation pooling | stable |
+| Diagnostics, influence, prediction performance, tables and tidiers | stable |
+| Cox models (strata, frailties, random effects), Fine-Gray, AFT and Tobit, interval-censored Cox, conditional logistic regression, RMST, cumulative incidence, multi-state, Royston-Parmar and relative survival | stable |
+| GEE, quantile regression, robust (M, MM) regression, survey designs, nonlinear mixed models, multi-response mixed models, meta-analysis | stable |
+| Penalized regression (lasso to group penalties, without random effects) and its tuning | stable |
+| IPW, E-values, mediation (natural effects) | stable |
+| Bootstrap ([`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md)) | stable (new interface in the development version) |
+| Simulation tools: [`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md), [`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md), [`reg_power_sim()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md), [`reg_sample_size()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md), [`reg_simstudy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md) | experimental (new) |
+| Bayesian fits (No-U-Turn sampler) | experimental |
+| Joint longitudinal-survival models, joint frailty models, cure models | experimental |
+| Linear quantile mixed models, robust mixed models, survey-weighted mixed models | experimental |
+| Penalized mixed models | experimental |
+| AIPW; interventional mediation effects | experimental |
 
 ## Validation
 
@@ -1258,6 +1313,43 @@ GLMMs (Laplace):
 | G1 binomial `(1 \| g)`     | 100,000 | 10.2  | 8.73    | 0.297   | 34.3x    | 29.4x      |
 | G2 binomial `(1 + x \| g)` | 100,000 | 34.4  | 12.2    | 0.535   | 64.3x    | 22.8x      |
 | G3 Poisson crossed         | 100,000 | 14.9  | 13.3    | 0.807   | 18.5x    | 16.5x      |
+
+Many small models, as in power analyses and simulation studies
+(`tools/benchmarks/bench_simulation.R`, 500 cluster-randomized trials
+per condition, each fitted by all three packages; one thread;
+milliseconds per fit, including the coefficient table with p values;
+coverage of the 95% interval of the treatment effect, Monte Carlo SE
+about 0.01; Satterthwaite intervals for omnireg and lmerTest, z
+intervals for glmmTMB and all binomial fits):
+
+| outcome | clusters x size | ICC | effect | omnireg ms | lme4 ms | glmmTMB ms | coverage omnireg / lme4 / glmmTMB |
+|----|----|----|----|----|----|----|----|
+| gaussian | 10 x 10 | 0.05 | 0 | 5.8 | 46 | 62 | 0.954 / 0.954 / 0.936 |
+| gaussian | 30 x 10 | 0.05 | 0 | 6.1 | 53 | 70 | 0.970 / 0.970 / 0.968 |
+| gaussian | 10 x 10 | 0.20 | 0 | 6.4 | 52 | 62 | 0.962 / 0.962 / 0.926 |
+| gaussian | 30 x 10 | 0.20 | 0 | 6.6 | 57 | 75 | 0.946 / 0.946 / 0.940 |
+| gaussian | 10 x 10 | 0.05 | 0.3 | 6.1 | 51 | 66 | 0.972 / 0.972 / 0.958 |
+| gaussian | 30 x 10 | 0.05 | 0.3 | 6.6 | 55 | 75 | 0.928 / 0.928 / 0.916 |
+| gaussian | 10 x 10 | 0.20 | 0.3 | 5.0 | 42 | 49 | 0.954 / 0.954 / 0.918 |
+| gaussian | 30 x 10 | 0.20 | 0.3 | 5.9 | 51 | 66 | 0.956 / 0.956 / 0.948 |
+| binomial | 10 x 20 | 0.10 | OR 1 | 6.2 | 60 | 55 | 0.884 / 0.884 / 0.884 |
+| binomial | 30 x 20 | 0.10 | OR 1 | 6.9 | 78 | 60 | 0.936 / 0.934 / 0.936 |
+| binomial | 10 x 20 | 0.10 | OR 1.5 | 6.7 | 62 | 59 | 0.908 / 0.908 / 0.908 |
+| binomial | 30 x 20 | 0.10 | OR 1.5 | 7.6 | 87 | 65 | 0.938 / 0.934 / 0.938 |
+
+No fit failed or warned in any package. omnireg and lme4 reach the same
+estimates: bias, empirical SE and coverage agree to the digits shown for
+the linear models and within 0.002 for the binomial ones. The z
+intervals cover less with 10 clusters, as do all the binomial fits,
+which use z tests. The full table, with the boundary fits, bias,
+empirical SEs and rejection rates, is printed by the script;
+`tools/benchmarks/README.md` lists what is held equal across packages.
+The single-fit benchmark (`bench_fits.R`, 10,000 rows) gives 18x to 25x
+over lmerTest and 64x to 97x over glmmTMB for the linear models and 27x
+and 31x over glmer and glmmTMB for a binomial GLMM. A crossed Poisson
+GLMM in which one variance is near zero runs only 3.8x and 2.5x faster:
+there the Newton iterations hand over to L-BFGS-B (0.34 s against 0.07 s
+when the variance is well away from zero).
 
 Inference is cheap on top of the fit. Satterthwaite reuses the analytic
 gradient. Kenward-Roger works in the q-dimensional random-effects space
@@ -1727,7 +1819,9 @@ own term.
 - [`reg_profile()`](https://nateoconnellphd.github.io/omnireg/reference/reg_profile.md)
   : Profile-likelihood confidence intervals
 - [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md)
-  : Parametric bootstrap
+  : Bootstrap any model, any quantity computed from it, or any analysis
+- [`confint(`*`<reg_boot>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/confint.reg_boot.md)
+  : Intervals of a bootstrap
 - [`reg_hypothesis()`](https://nateoconnellphd.github.io/omnireg/reference/reg_hypothesis.md)
   : Delta-method inference for functions of the coefficients
 - [`reg_equivalence()`](https://nateoconnellphd.github.io/omnireg/reference/reg_equivalence.md)
@@ -1761,7 +1855,7 @@ own term.
 - [`reg_vcov_smooth()`](https://nateoconnellphd.github.io/omnireg/reference/reg_vcov_smooth.md)
   : Joint covariance of the fixed effects and smooth coefficients
 
-## Effect sizes, power and imputation
+## Effect sizes and imputation
 
 - [`reg_eta2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_eta2.md)
   : Effect sizes for model terms
@@ -1771,11 +1865,29 @@ own term.
   : Standardized coefficients
 - [`reg_r2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_r2.md)
   : Marginal and conditional R-squared and intraclass correlations
-- [`reg_power()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power.md)
-  : Power by simulation
 - [`reg_mi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md)
   [`reg_mi_effects()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md)
   : Fit to multiply imputed data and pool
+
+## Simulation studies, power and sample size
+
+- [`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)
+  : Simulated study design
+- [`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md)
+  : Simulate an outcome from a model
+- [`reg_power_sim()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md)
+  [`plot(`*`<reg_power_sim>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md)
+  : Power by simulation over a grid of design parameters
+- [`reg_sample_size()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md)
+  [`plot(`*`<reg_sample_size>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md)
+  : Sample size (or detectable effect) for a target power, by adaptive
+  simulation
+- [`reg_simstudy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  [`summary(`*`<reg_simstudy>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  [`plot(`*`<reg_simstudy>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  : Simulation study
+- [`reg_power()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power.md)
+  : Power by simulation
 
 ## Diagnostics and performance
 
@@ -1880,9 +1992,13 @@ own term.
 
 - [Bayesian
   fits](https://nateoconnellphd.github.io/omnireg/articles/bayesian.md):
+- [Developer
+  guide](https://nateoconnellphd.github.io/omnireg/articles/developer-guide.md):
 - [Getting started with
   omnireg](https://nateoconnellphd.github.io/omnireg/articles/omnireg.md):
 - [omnireg reference
   manual](https://nateoconnellphd.github.io/omnireg/articles/reference.md):
 - [Survival, causal inference and
   mediation](https://nateoconnellphd.github.io/omnireg/articles/survival-causal.md):
+- [Validation
+  report](https://nateoconnellphd.github.io/omnireg/articles/validation.md):

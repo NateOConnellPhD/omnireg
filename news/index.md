@@ -2,6 +2,116 @@
 
 ## omnireg (development version)
 
+### Bootstrap, simulation studies, power and sample size
+
+- [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md)
+  bootstraps any model fitted by
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  (linear, generalized, mixed, ordinal, multinomial, GEE, Cox and other
+  survival models, quantile, robust) and any quantity computed from the
+  refit (`statistic`, a function of the refit or of the refit and its
+  data), or a whole analysis given a data frame and a function of the
+  data. The default resampling is nonparametric: rows, or whole clusters
+  for mixed models and GEE (each copy of a cluster and of the grouping
+  variables nested in it relabeled). `type = "parametric"`, `"residual"`
+  and `"wild"` (Rademacher, Mammen or Webb weights; the wild cluster
+  bootstrap with `cluster`) are the alternatives. Percentile, BCa
+  (acceleration from the jackknife over the resampling units), basic and
+  normal intervals, a bootstrap p value per statistic,
+  [`confint()`](https://rdrr.io/r/stats/confint.html),
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and `tidy()`
+  methods. The percentile, basic and normal intervals equal
+  [`boot::boot.ci()`](https://rdrr.io/pkg/boot/man/boot.ci.html)’s on
+  the same replicates to 1e-8 and BCa to 1e-4.
+  `confint(fit, method = "boot")` uses it, with the same default.
+  Replicates run in chunks with their own seeds (in parallel under
+  [`future::plan()`](https://future.futureverse.org/reference/plan.html)),
+  so the results depend on the seed and not on the number of workers.
+  This replaces the parametric-only
+  [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md).
+- [`reg_design()`](https://nateoconnellphd.github.io/omnireg/reference/reg_design.md)
+  lays out a simulated study: subjects, clusters of fixed, given or
+  random sizes, repeated measures with monotone dropout, arms randomized
+  by subject or by cluster in a given ratio with exact balance, and
+  covariates at the cluster, subject and observation levels (functions
+  of the number of units or of the data so far).
+- [`reg_simdata()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simdata.md)
+  draws an outcome from a model written as it is fitted: fixed effects
+  named by their model-matrix columns (an error lists them), random
+  effects in lme4’s syntax with SDs and correlations or with ICCs on the
+  latent scale, and gaussian, binomial (with trials), Poisson, negative
+  binomial, ordinal (latent logit or probit, thresholds) or Weibull
+  proportional-hazards survival outcomes with administrative and random
+  censoring.
+- [`reg_power_sim()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power_sim.md)
+  runs a data-generating function and a model over a grid of parameters
+  and gives the power of each test (coefficients by Wald tests, terms by
+  Type III tests, or any function of the fit returning p values) at
+  every alpha, with Clopper-Pearson intervals for the Monte Carlo error,
+  the power to reject all or any of several tests, and the failed and
+  warned fits. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  draws power against any parameter (sample size, clusters, ICC, effect,
+  alpha). A two-sample t test’s simulated power covers
+  [`power.t.test()`](https://rdrr.io/r/stats/power.t.test.html)’s at
+  every point checked.
+- [`reg_sample_size()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sample_size.md)
+  solves for the sample size, number of clusters, cluster size or
+  detectable effect at a target power: power at a few values over a
+  range, a probit curve of power fitted on the square-root scale for
+  counts, further simulations where the curve crosses the target until
+  the solution’s interval is narrow enough, and a final simulation at
+  the answer. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  shows the power curve or the sample size for each target power. For
+  the two-sample t test with d = 0.5 it gives 130 (exact 128; interval
+  124 to 136).
+- [`reg_simstudy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simstudy.md)
+  runs simulation studies over conditions and estimators and reports
+  bias, relative bias, empirical and model SEs, the relative error of
+  the model SE, MSE, coverage, bias-eliminated coverage and rejection
+  rates, each with its Monte Carlo SE (Morris, White and Crowther 2019),
+  with failed analyses kept and counted.
+- Refits in these loops reuse the first replicate’s design when only the
+  response and the fixed-effect variables change: the random-effects
+  codes and design, covariance structures and parsed model, with the
+  fixed-effects matrix rebuilt directly (checked against
+  [`model.matrix()`](https://rdrr.io/r/stats/model.matrix.html) and used
+  only where it reproduces it exactly). The refits equal fits from
+  scratch to 1e-6. A cluster-randomized power simulation (12 grid
+  points, 3,600 fits) went from 29 s to 11 s on one core; data
+  generation takes about 0.1 ms for a design and 0.3 ms for an outcome.
+- Refits to a new response
+  ([`reg_power()`](https://nateoconnellphd.github.io/omnireg/reference/reg_power.md),
+  the parametric bootstrap) keep the family, covariance structures,
+  zero-inflation and dispersion designs and identifiability checks of
+  the fit they start from, which halves their time (1.3 ms to 0.7 ms for
+  a random-intercept model with 300 rows).
+- `confint(fit, method = "boot")` passes further arguments to
+  [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md)
+  (`type`, `ci`, `cluster`, `statistic`) and works for GEE fits (cluster
+  bootstrap over the id).
+
+### Benchmarks, validation and documentation
+
+- `tools/benchmarks`: `bench_fits.R` (single fits) and
+  `bench_simulation.R` (many small cluster-randomized trials: time per
+  fit, failures, warnings, boundary fits, bias, empirical SE, coverage
+  and rejection rates with Monte Carlo SEs) against lme4, lmerTest and
+  glmmTMB, with one thread everywhere, shared data, the same requested
+  output (the fit and its coefficient table with p values) and each
+  fit’s log-likelihood printed beside its time. Results are in the
+  README’s Speed section.
+- A weekly GitHub Actions run (`.github/workflows/validation.yaml`) of
+  the validation scripts and benchmarks, reported in the job summary,
+  and a log of known differences from reference packages with their
+  causes (`tools/validation/DISCREPANCIES.md`).
+- Maturity labels (stable, experimental) for each part of the package in
+  the README, with the criteria.
+- A validation report and a developer guide among the site’s articles;
+  `inst/CITATION` and `CITATION.cff`; contributing guidelines and issue
+  templates.
+- The vignettes that use the survival package’s data skip those chunks
+  when it is not installed.
+
 ### Publication tables and figures
 
 - [`reg_table1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_table1.md):
