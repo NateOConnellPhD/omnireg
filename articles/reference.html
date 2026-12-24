@@ -139,7 +139,7 @@ another kind of model, so nothing needs a second fitting function:</p>
 <td>Robust and quantile regression</td>
 <td>
 <code>reg(y ~ x, d, family = robust())</code>,
-<code>reg(y ~ x + (1 \| g), d, family = quantile_reg(0.5))</code>
+<code>reg(y ~ x + (1 \| g), d, family = quantile_family(0.5))</code>
 </td>
 </tr>
 <tr class="even">
@@ -160,7 +160,7 @@ another kind of model, so nothing needs a second fitting function:</p>
 <tr class="even">
 <td>RMST regression, pseudo-observations, additive hazards</td>
 <td>
-<code>family = rmst_reg(tau)</code>, <code>pseudo_reg(...)</code>,
+<code>family = rmst(tau)</code>, <code>pseudo_obs(...)</code>,
 <code><a href="../reference/addhaz.html">addhaz()</a></code>
 </td>
 </tr>
@@ -190,7 +190,7 @@ another kind of model, so nothing needs a second fitting function:</p>
 </tr>
 <tr class="odd">
 <td>Causal mediation</td>
-<td><code>reg(y ~ a + m + x, d, mediation = reg_med(m ~ a + x, treatment = "a"))</code></td>
+<td><code>reg(y ~ a + m + x, d, mediation = reg_medspec(m ~ a + x, treatment = "a"))</code></td>
 </tr>
 </tbody>
 </table>
@@ -290,11 +290,11 @@ another kind of model, so nothing needs a second fitting function:</p>
 <td align="left">NULL</td>
 </tr>
 <tr class="odd">
-<td align="left">scale.fix</td>
+<td align="left">scale_fix</td>
 <td align="left">FALSE</td>
 </tr>
 <tr class="even">
-<td align="left">scale.value</td>
+<td align="left">scale_value</td>
 <td align="left">1</td>
 </tr>
 <tr class="odd">
@@ -584,10 +584,10 @@ package’s family table (<code>family_info()</code>) about each link:</p>
 families: <code><a href="../reference/multinomial.html">multinomial()</a></code>, <code><a href="../reference/acat.html">acat()</a></code> (adjacent
 category), <code>tobit(left, right)</code>,
 <code>fine_gray(cause)</code>, <code><a href="../reference/cox.html">cox()</a></code>, <code><a href="../reference/robust.html">robust()</a></code>
-(MM and Huber estimation), <code>quantile_reg(tau)</code>,
+(MM and Huber estimation), <code>quantile_family(tau)</code>,
 <code><a href="../reference/psurv.html">psurv()</a></code>, <code><a href="../reference/flexsurv_rp.html">flexsurv_rp()</a></code>, <code><a href="../reference/pw_exp.html">pw_exp()</a></code>,
-<code><a href="../reference/rmst_reg.html">rmst_reg()</a></code>, <code><a href="../reference/pseudo_reg.html">pseudo_reg()</a></code>,
-<code><a href="../reference/addhaz.html">addhaz()</a></code>. Each has a help page in Part II.</p>
+<code><a href="../reference/rmst.html">rmst()</a></code>, <code><a href="../reference/pseudo_obs.html">pseudo_obs()</a></code>, <code><a href="../reference/addhaz.html">addhaz()</a></code>.
+Each has a help page in Part II.</p>
 <p>Factor responses. Binomial models take a two-level factor (the second
 level is the event), multinomial models an unordered factor, ordinal
 families an ordered factor. With the gaussian family an ordered factor
@@ -713,7 +713,7 @@ so they combine with every other part of a model. Fixed-term splines:
 <code><a href="../reference/reg_penalties.html">ridge()</a></code>, <code><a href="../reference/reg_penalties.html">mcp()</a></code>, <code><a href="../reference/reg_penalties.html">scad()</a></code>,
 <code><a href="../reference/reg_penalties.html">group_lasso()</a></code>, <code><a href="../reference/reg_penalties.html">sparse_group_lasso()</a></code>,
 <code><a href="../reference/reg_penalties.html">adaptive_lasso()</a></code>, with shared arguments
-(<code>penalty.factor</code>, <code>lambda</code>, <code>nlambda</code>,
+(<code>penalty_factor</code>, <code>lambda</code>, <code>nlambda</code>,
 <code>standardize</code>, limits, <code>relax</code>).
 <code><a href="../reference/reg_tune.html">reg_tune()</a></code> chooses the penalty: O’Connell’s certified
 repeated K-fold procedure (default for the lasso and elastic net),
@@ -789,7 +789,7 @@ models for recurrent and terminal events
 (<code><a href="../reference/reg_joint_frailty.html">reg_joint_frailty()</a></code>). Fine-Gray models
 (<code><a href="../reference/fine_gray.html">fine_gray()</a></code>, delayed entry included; interval-censored
 competing risks with <code>event =</code>), cure models
-(<code><a href="../reference/cure_reg.html">cure_reg()</a></code>), relative survival (<code>bhazard =</code> in
+(<code><a href="../reference/cure.html">cure()</a></code>), relative survival (<code>bhazard =</code> in
 <code><a href="../reference/flexsurv_rp.html">flexsurv_rp()</a></code> and <code><a href="../reference/psurv.html">psurv()</a></code>), Markov multi-state
 models (<code><a href="../reference/reg_msprep.html">reg_msprep()</a></code>, <code><a href="../reference/reg_msfit.html">reg_msfit()</a></code>,
 <code><a href="../reference/reg_probtrans.html">reg_probtrans()</a></code>, <code><a href="../reference/reg_elos.html">reg_elos()</a></code>; semi-Markov
@@ -799,12 +799,11 @@ constrained Newton method. Parametric models: AFT families with left
 truncation, <code><a href="../reference/psurv.html">psurv()</a></code> (generalized gamma, generalized F,
 Gompertz), <code><a href="../reference/flexsurv_rp.html">flexsurv_rp()</a></code> (Royston-Parmar),
 <code><a href="../reference/pw_exp.html">pw_exp()</a></code>. Restricted means: <code><a href="../reference/reg_rmst.html">reg_rmst()</a></code>,
-<code><a href="../reference/rmst_reg.html">rmst_reg()</a></code>; pseudo-observations of survival, RMST,
-cumulative incidence and time lost (<code><a href="../reference/pseudo_reg.html">pseudo_reg()</a></code>); additive
-hazards (<code><a href="../reference/addhaz.html">addhaz()</a></code>); log-rank tests
-(<code><a href="../reference/reg_logrank.html">reg_logrank()</a></code>); curves (<code><a href="../reference/reg_survfit.html">reg_survfit()</a></code>).
-Kaplan-Meier summary tables and plots with the numbers at risk are in
-section 10.</p>
+<code><a href="../reference/rmst.html">rmst()</a></code>; pseudo-observations of survival, RMST, cumulative
+incidence and time lost (<code><a href="../reference/pseudo_obs.html">pseudo_obs()</a></code>); additive hazards
+(<code><a href="../reference/addhaz.html">addhaz()</a></code>); log-rank tests (<code><a href="../reference/reg_logrank.html">reg_logrank()</a></code>);
+curves (<code><a href="../reference/reg_survfit.html">reg_survfit()</a></code>). Kaplan-Meier summary tables and
+plots with the numbers at risk are in section 10.</p>
 </div>
 <div class="section level3">
 <h3 id="causal-inference-and-mediation">8. Causal inference and mediation<a class="anchor" aria-label="anchor" href="#causal-inference-and-mediation"></a>
@@ -1595,7 +1594,7 @@ alone.</p>
 <span><span class="va">pw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_power_sim.html">reg_power_sim</a></span><span class="op">(</span><span class="va">dgm</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, test <span class="op">=</span> <span class="st">"armtreatment"</span>,</span>
 <span>                    grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span>, icc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span>, nsim <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">pw</span></span>
-<span><span class="co">#&gt; Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals</span></span>
+<span><span class="co">#&gt; Simulation power: 6 grid points x 100 replicates (1.0 s); 95% Clopper-Pearson intervals</span></span>
 <span><span class="co">#&gt;   k  icc power conf.low conf.high n_ok failed</span></span>
 <span><span class="co">#&gt;  10 0.02  0.47    0.369     0.572  100      0</span></span>
 <span><span class="co">#&gt;  20 0.02  0.68    0.579     0.770  100      0</span></span>
@@ -1669,8 +1668,8 @@ Usage
 <span>  waves <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  Mv <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  R <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  scale.fix <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  scale.value <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  scale_fix <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scale_value <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  prior <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
 <span>  iter <span class="op">=</span> <span class="fl">2000</span>,</span>
@@ -1733,7 +1732,11 @@ beta_family(), cumulative(link) (ordinal cumulative link), cratio(link)
 (continuation ratio). With the gaussian family an ordered-factor
 response is modeled as continuous on its level codes 1, …, K (with a
 warning when <code>family</code> is not given, pointing to
-cumulative()); an unordered factor or character response stops.
+cumulative()); an unordered factor or character response stops. A family
+written as a call to its constructor, such as <code><a href="../reference/cox.html">cox()</a></code> or
+<code><a href="../reference/reg_families.html">nbinom2()</a></code>, is omnireg’s even where a package attached later
+(timereg, glmmTMB, VGAM) has a function of that name; so is a penalty
+such as <code><a href="../reference/reg_penalties.html">ridge()</a></code> (survival).
 </p>
 </td>
 </tr>
@@ -1972,12 +1975,12 @@ wave)
 </tr>
 <tr>
 <td>
-<code id="scale.fix">scale.fix</code>,
-<code id="scale.value">scale.value</code>
+<code id="scale_fix">scale_fix</code>,
+<code id="scale_value">scale_value</code>
 </td>
 <td>
 <p>
-GEE: fix the scale parameter at scale.value instead of estimating it
+GEE: fix the scale parameter at scale_value instead of estimating it
 </p>
 </td>
 </tr>
@@ -2131,7 +2134,7 @@ unit_weight)</code> and the design-based sandwich covariance
 </td>
 <td>
 <p>
-causal mediation: <code><a href="../reference/reg_med.html">reg_med()</a></code> with the mediator models;
+causal mediation: <code><a href="../reference/reg_medspec.html">reg_medspec()</a></code> with the mediator models;
 <code>formula</code> is then the outcome model, each mediator model is
 fitted with the same data, weights and other arguments, and the result
 is that of <code><a href="../reference/reg_mediate.html">reg_mediate()</a></code> on the fits
@@ -3110,15 +3113,15 @@ further arguments to <code><a href="../reference/reg.html">reg()</a></code>
 </table>
 </div>
 <div class="section level4">
-<h4 id="quantile-reg">Quantile regression family<a class="anchor" aria-label="anchor" href="#quantile-reg"></a>
+<h4 id="quantile-family">Quantile regression family<a class="anchor" aria-label="anchor" href="#quantile-family"></a>
 </h4>
-<p>Topics: <code>quantile_reg</code></p>
-<h5 id="quantile-reg-1">
+<p>Topics: <code>quantile_family</code></p>
+<h5 id="quantile-family-1">
 Description
-<a class="anchor" aria-label="anchor" href="#quantile-reg-1"></a>
+<a class="anchor" aria-label="anchor" href="#quantile-family-1"></a>
 </h5>
 <p>
-<code>reg(y ~ x, data, family = quantile_reg(0.5))</code> fits the
+<code>reg(y ~ x, data, family = quantile_family(0.5))</code> fits the
 conditional tau-quantile by minimizing the check loss, as quantreg’s
 rq(). <code>summary(fit, vcov = )</code> chooses the standard errors:
 "nid" (default; Hendricks- Koenker sandwich with a local sparsity
@@ -3126,14 +3129,14 @@ estimate), "iid", "ker" (Powell kernel), "boot" (xy-pairs bootstrap) or,
 with a cluster, the cluster bootstrap. <code><a href="../reference/reg_quantiles.html">reg_quantiles()</a></code> fits
 several quantiles and plots the coefficients across them.
 </p>
-<h5 id="quantile-reg-2">
+<h5 id="quantile-family-2">
 Usage
-<a class="anchor" aria-label="anchor" href="#quantile-reg-2"></a>
+<a class="anchor" aria-label="anchor" href="#quantile-family-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/quantile_reg.html">quantile_reg</a></span><span class="op">(</span>tau <span class="op">=</span> <span class="fl">0.5</span>, nK <span class="op">=</span> <span class="fl">9L</span><span class="op">)</span></span></code></pre>
-<h5 id="quantile-reg-3">
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/quantile_family.html">quantile_family</a></span><span class="op">(</span>tau <span class="op">=</span> <span class="fl">0.5</span>, nK <span class="op">=</span> <span class="fl">9L</span><span class="op">)</span></span></code></pre>
+<h5 id="quantile-family-3">
 Arguments
-<a class="anchor" aria-label="anchor" href="#quantile-reg-3"></a>
+<a class="anchor" aria-label="anchor" href="#quantile-family-3"></a>
 </h5>
 <table role="presentation" class="table">
 <tr>
@@ -3158,14 +3161,14 @@ with several random effects)
 </td>
 </tr>
 </table>
-<h5 id="quantile-reg-4">
+<h5 id="quantile-family-4">
 Details
-<a class="anchor" aria-label="anchor" href="#quantile-reg-4"></a>
+<a class="anchor" aria-label="anchor" href="#quantile-family-4"></a>
 </h5>
 <p>
 With one random-effects term, <code>reg(y ~ x + (1 | g), data, family =
-quantile_reg(tau))</code> fits a linear quantile mixed model (Geraci and
-Bottai 2014; lqmm): asymmetric Laplace errors at quantile tau and
+quantile_family(tau))</code> fits a linear quantile mixed model (Geraci
+and Bottai 2014; lqmm): asymmetric Laplace errors at quantile tau and
 Gaussian random effects, so the coefficients are conditional
 tau-quantile effects given the random effects. One random effect per
 group (a random intercept, or a single random slope) has an exact
@@ -3188,7 +3191,7 @@ Description
 <a class="anchor" aria-label="anchor" href="#reg-quantiles-1"></a>
 </h5>
 <p>
-Fits <code>reg(formula, data, family = quantile_reg(tau))</code> for
+Fits <code>reg(formula, data, family = quantile_family(tau))</code> for
 each tau and returns the fits with a table of the coefficients and their
 confidence intervals; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of the result draws each
 coefficient against tau (as quantreg’s plot of summary.rqs) with the
@@ -3974,9 +3977,9 @@ penalties are chosen by cross-validation over the grid (<code>tune =
 the sparse part on its support with the dense part held (the paper’s
 Section 3.4). <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code> and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> also take
 <code>lambda1</code> and <code>lambda2</code>, refitted exactly. Shared
-arguments used by lava: <code>penalty.factor</code> (of the sparse
+arguments used by lava: <code>penalty_factor</code> (of the sparse
 part), <code>standardize</code>, <code>thresh</code>,
-<code>maxit</code>, <code>nlambda</code>, <code>lambda.min.ratio</code>,
+<code>maxit</code>, <code>nlambda</code>, <code>lambda_min_ratio</code>,
 <code>lambda</code> (<code class="reqn">_1</code>: a value or a grid)
 and <code>relax</code>.
 </p>
@@ -3984,20 +3987,20 @@ and <code>relax</code>.
 </ul>
 <p>
 Arguments shared by all penalties (passed through <code>…</code>):
-<code>penalty.factor</code> (relative penalty of each column, rescaled
+<code>penalty_factor</code> (relative penalty of each column, rescaled
 to sum to the number of columns as in glmnet; 0 leaves a column
 unpenalized, <code>Inf</code> excludes it), <code>exclude</code>,
-<code>lower.limits</code>, <code>upper.limits</code>,
+<code>lower_limits</code>, <code>upper_limits</code>,
 <code>standardize</code> (default <code>TRUE</code>; coefficients are
 reported on the original scale), <code>thresh</code> (convergence
 threshold, default <code>1e-7</code>), <code>maxit</code>,
 <code>dfmax</code>, <code>pmax</code>, <code>nlambda</code> (default
-100), <code>lambda.min.ratio</code>, <code>lambda</code> (a penalty
-level, which fixes the fit, or a grid), <code>type.gaussian</code>
+100), <code>lambda_min_ratio</code>, <code>lambda</code> (a penalty
+level, which fixes the fit, or a grid), <code>type_gaussian</code>
 (<code>“covariance”</code> or <code>“naive”</code> updates for squared
 error) and <code>relax</code> (report the relaxed fit: the unpenalized
 refit on the selected support); for mixed models also <code>ranef</code>
-and <code>ranef.factor</code> (random-effect selection, below).
+and <code>ranef_factor</code> (random-effect selection, below).
 </p>
 <h5 id="reg-penalties-5">
 Value
@@ -4066,7 +4069,7 @@ independent random-effect components (terms <code>(1 | g)</code>,
 penalty <code class="reqn">n_k r_k_k</code> on <code class="reqn">_k
 </code> (relative variances for linear mixed models), with adaptive
 weights <code class="reqn">r_k = f / _k^{power}</code> from the
-unpenalized fit (<code>ranef.factor</code> =
+unpenalized fit (<code>ranef_factor</code> =
 <code class="reqn">f</code>, default 1). A variance is zero exactly when
 its one-sided score at zero is below its penalty, so the selection is a
 penalized boundary score test; the deviance is smooth in the variance on
@@ -4608,8 +4611,8 @@ Usage
 <a class="anchor" aria-label="anchor" href="#reg-grid-law-2"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_grid_law.html">reg_grid_law</a></span><span class="op">(</span></span>
-<span>  <span class="va">object</span>,</span>
-<span>  R <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">fit</span>,</span>
+<span>  nrep <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  newdata <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"link"</span>, <span class="st">"response"</span><span class="op">)</span>,</span>
 <span>  cov <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -4622,7 +4625,7 @@ Arguments
 <table role="presentation" class="table">
 <tr>
 <td>
-<code id="object">object</code>
+<code id="fit">fit</code>
 </td>
 <td>
 <p>
@@ -4632,7 +4635,7 @@ a <code><a href="../reference/reg.html">reg()</a></code> fit tuned by O’Connel
 </tr>
 <tr>
 <td>
-<code id="R">R</code>
+<code id="nrep">nrep</code>
 </td>
 <td>
 <p>
@@ -4720,7 +4723,7 @@ local fit at that target.
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-sampling-law-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_sampling_law.html">reg_sampling_law</a></span><span class="op">(</span><span class="va">object</span>, signals <span class="op">=</span> <span class="cn">NULL</span>, nsim <span class="op">=</span> <span class="fl">300</span>, ncopy <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_sampling_law.html">reg_sampling_law</a></span><span class="op">(</span><span class="va">fit</span>, signals <span class="op">=</span> <span class="cn">NULL</span>, nsim <span class="op">=</span> <span class="fl">300</span>, ncopy <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre>
 <h5 id="reg-sampling-law-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#reg-sampling-law-3"></a>
@@ -4728,7 +4731,7 @@ Arguments
 <table role="presentation" class="table">
 <tr>
 <td>
-<code id="object">object</code>
+<code id="fit">fit</code>
 </td>
 <td>
 <p>
@@ -4874,7 +4877,8 @@ Usage
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="../reference/plot.reg_pen.html">tidy.reg_pen</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
+<span><span class="co">## S3 method for class 'reg_pen'</span></span>
+<span><span class="fu">tidy</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
 <h5 id="plot-reg-pen-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#plot-reg-pen-3"></a>
@@ -5878,15 +5882,15 @@ flexsurv’s, so its estimates are directly comparable.
 </p>
 </div>
 <div class="section level4">
-<h4 id="rmst-reg">Restricted mean survival time regression<a class="anchor" aria-label="anchor" href="#rmst-reg"></a>
+<h4 id="rmst">Restricted mean survival time regression<a class="anchor" aria-label="anchor" href="#rmst"></a>
 </h4>
-<p>Topics: <code>rmst_reg</code></p>
-<h5 id="rmst-reg-1">
+<p>Topics: <code>rmst</code></p>
+<h5 id="rmst-1">
 Description
-<a class="anchor" aria-label="anchor" href="#rmst-reg-1"></a>
+<a class="anchor" aria-label="anchor" href="#rmst-1"></a>
 </h5>
 <p>
-<code>reg(Surv(time, status) ~ x, data, family = rmst_reg(tau))</code>
+<code>reg(Surv(time, status) ~ x, data, family = rmst(tau))</code>
 models the restricted mean survival time E[min(T, tau) | x] directly
 (Tian, Zhao and Wei 2014): g(E[min(T, tau) | x]) = x’beta with g the
 identity (differences in mean time) or log (ratios). The estimating
@@ -5897,14 +5901,14 @@ Standard errors are the sandwich of the estimating equation’s influence
 functions including the term for the estimated censoring distribution
 (so they are not conservative). Right-censored data; case weights.
 </p>
-<h5 id="rmst-reg-2">
+<h5 id="rmst-2">
 Usage
-<a class="anchor" aria-label="anchor" href="#rmst-reg-2"></a>
+<a class="anchor" aria-label="anchor" href="#rmst-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/rmst_reg.html">rmst_reg</a></span><span class="op">(</span><span class="va">tau</span>, link <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"identity"</span>, <span class="st">"log"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
-<h5 id="rmst-reg-3">
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/rmst.html">rmst</a></span><span class="op">(</span><span class="va">tau</span>, link <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"identity"</span>, <span class="st">"log"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
+<h5 id="rmst-3">
 Arguments
-<a class="anchor" aria-label="anchor" href="#rmst-reg-3"></a>
+<a class="anchor" aria-label="anchor" href="#rmst-3"></a>
 </h5>
 <table role="presentation" class="table">
 <tr>
@@ -5930,25 +5934,25 @@ restriction time
 </table>
 </div>
 <div class="section level4">
-<h4 id="pseudo-reg">Pseudo-observation regression for survival, restricted mean
-survival, cumulative incidence and time lost<a class="anchor" aria-label="anchor" href="#pseudo-reg"></a>
+<h4 id="pseudo-obs">Pseudo-observation regression for survival, restricted mean
+survival, cumulative incidence and time lost<a class="anchor" aria-label="anchor" href="#pseudo-obs"></a>
 </h4>
-<p>Topics: <code>pseudo_reg</code></p>
-<h5 id="pseudo-reg-1">
+<p>Topics: <code>pseudo_obs</code></p>
+<h5 id="pseudo-obs-1">
 Description
-<a class="anchor" aria-label="anchor" href="#pseudo-reg-1"></a>
+<a class="anchor" aria-label="anchor" href="#pseudo-obs-1"></a>
 </h5>
 <p>
-<code>reg(Surv(time, status) ~ x, data, family = pseudo_reg(“survival”,
+<code>reg(Surv(time, status) ~ x, data, family = pseudo_obs(“survival”,
 times = c(1, 2, 3)))</code> replaces each subject’s outcome by its
 jackknife pseudo-observation of the Kaplan-Meier estimate (Andersen,
 Hansen and Klein 2004): n S(t) - (n - 1) S_(-i)(t), at each time, or of
 the restricted mean (the integral of S from 0 to tau) with
-<code>pseudo_reg(“rmst”, tau =)</code>. With competing risks,
+<code>pseudo_obs(“rmst”, tau =)</code>. With competing risks,
 <code>Surv(time, cause)</code> (a factor whose first level is censoring)
-and <code>pseudo_reg(“cif”, times, cause =)</code> use the
+and <code>pseudo_obs(“cif”, times, cause =)</code> use the
 Aalen-Johansen cumulative incidence of the cause (Andersen, Klein and
-Rosthoj 2003; Klein and Andersen 2005), and <code>pseudo_reg(“rmtl”, tau
+Rosthoj 2003; Klein and Andersen 2005), and <code>pseudo_obs(“rmtl”, tau
 =, cause =)</code> the restricted mean time lost to the cause (the
 integral of its cumulative incidence to tau; Andersen 2013). The
 leave-one-out estimators are exact closed forms in O(n log n). The
@@ -5960,20 +5964,20 @@ intercept per time when several times are given. Links: "cloglog"
 "log". The leave-one-out estimates for all subjects take O(n log n) in
 all.
 </p>
-<h5 id="pseudo-reg-2">
+<h5 id="pseudo-obs-2">
 Usage
-<a class="anchor" aria-label="anchor" href="#pseudo-reg-2"></a>
+<a class="anchor" aria-label="anchor" href="#pseudo-obs-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/pseudo_reg.html">pseudo_reg</a></span><span class="op">(</span></span>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/pseudo_obs.html">pseudo_obs</a></span><span class="op">(</span></span>
 <span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"survival"</span>, <span class="st">"rmst"</span>, <span class="st">"cif"</span>, <span class="st">"rmtl"</span><span class="op">)</span>,</span>
 <span>  times <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tau <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  link <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  cause <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre>
-<h5 id="pseudo-reg-3">
+<h5 id="pseudo-obs-3">
 Arguments
-<a class="anchor" aria-label="anchor" href="#pseudo-reg-3"></a>
+<a class="anchor" aria-label="anchor" href="#pseudo-obs-3"></a>
 </h5>
 <table role="presentation" class="table">
 <tr>
@@ -6045,7 +6049,7 @@ instead of multiplying it. The estimator is in closed form (Lin and Ying
 (sandwich of the estimating-function residuals) by default, or
 model-based. Right-censored and counting-process (delayed entry,
 time-varying covariates) data. The cumulative baseline hazard is
-returned. timereg’s <code>aalen()</code> with <code>const()</code> terms
+returned. timereg’s <code><a href="../reference/aalen.html">aalen()</a></code> with <code>const()</code> terms
 fits the same model.
 </p>
 <h5 id="addhaz-2">
@@ -6069,40 +6073,39 @@ Arguments
 </tr></table>
 </div>
 <div class="section level4">
-<h4 id="aalen-reg">Aalen’s nonparametric additive hazards model<a class="anchor" aria-label="anchor" href="#aalen-reg"></a>
+<h4 id="aalen">Aalen’s nonparametric additive hazards model<a class="anchor" aria-label="anchor" href="#aalen"></a>
 </h4>
-<p>Topics: <code>aalen_reg</code></p>
-<h5 id="aalen-reg-1">
+<p>Topics: <code>aalen</code></p>
+<h5 id="aalen-1">
 Description
-<a class="anchor" aria-label="anchor" href="#aalen-reg-1"></a>
+<a class="anchor" aria-label="anchor" href="#aalen-1"></a>
 </h5>
 <p>
-<code>reg(Surv(time, status) ~ x, data, family = aalen_reg())</code>
-fits lambda(t | x) = b0(t) + x’b(t) with every coefficient an
-unspecified function of time (Aalen 1989): the estimates are the
-cumulative coefficients <code class="reqn">B(t) = _0^t b(s) ds</code>, a
-step function with steps <code class="reqn">(X’Y X)^{-1} X’ dN</code> at
-the event times, where the rows of X are the subjects at risk.
-Variances: model-based (Aalen’s, <code class="reqn">X^- (dN)
-X^{-}</code>) and robust (from each subject’s martingale-residual
-process), with pointwise intervals. Right-censored or counting-process
-(delayed entry) data with time-fixed covariates; the estimates stop at
-the last event time where the at-risk design has full rank. One sweep
-over the sorted entry and exit times maintains <code class="reqn">X’Y
-X</code>; each event time costs a factorization of a p x p matrix and
-the subjects at risk. Equal to timereg’s <code>aalen()</code>.
-<code>coef(fit, times)</code> gives B at times; <code>plot(fit)</code>
-the cumulative coefficients with bands. For constant effects use
-<code><a href="../reference/addhaz.html">addhaz()</a></code>.
+<code>reg(Surv(time, status) ~ x, data, family = aalen())</code> fits
+lambda(t | x) = b0(t) + x’b(t) with every coefficient an unspecified
+function of time (Aalen 1989): the estimates are the cumulative
+coefficients <code class="reqn">B(t) = _0^t b(s) ds</code>, a step
+function with steps <code class="reqn">(X’Y X)^{-1} X’ dN</code> at the
+event times, where the rows of X are the subjects at risk. Variances:
+model-based (Aalen’s, <code class="reqn">X^- (dN) X^{-}</code>) and
+robust (from each subject’s martingale-residual process), with pointwise
+intervals. Right-censored or counting-process (delayed entry) data with
+time-fixed covariates; the estimates stop at the last event time where
+the at-risk design has full rank. One sweep over the sorted entry and
+exit times maintains <code class="reqn">X’Y X</code>; each event time
+costs a factorization of a p x p matrix and the subjects at risk. Equal
+to timereg’s <code><a href="../reference/aalen.html">aalen()</a></code>. <code>coef(fit, times)</code> gives B
+at times; <code>plot(fit)</code> the cumulative coefficients with bands.
+For constant effects use <code><a href="../reference/addhaz.html">addhaz()</a></code>.
 </p>
-<h5 id="aalen-reg-2">
+<h5 id="aalen-2">
 Usage
-<a class="anchor" aria-label="anchor" href="#aalen-reg-2"></a>
+<a class="anchor" aria-label="anchor" href="#aalen-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/aalen_reg.html">aalen_reg</a></span><span class="op">(</span>vcov <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"robust"</span>, <span class="st">"model"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
-<h5 id="aalen-reg-3">
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/aalen.html">aalen</a></span><span class="op">(</span>vcov <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"robust"</span>, <span class="st">"model"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
+<h5 id="aalen-3">
 Arguments
-<a class="anchor" aria-label="anchor" href="#aalen-reg-3"></a>
+<a class="anchor" aria-label="anchor" href="#aalen-3"></a>
 </h5>
 <table role="presentation" class="table"><tr>
 <td>
@@ -6117,29 +6120,29 @@ intervals
 </tr></table>
 </div>
 <div class="section level4">
-<h4 id="cure-reg">Cure models<a class="anchor" aria-label="anchor" href="#cure-reg"></a>
+<h4 id="cure">Cure models<a class="anchor" aria-label="anchor" href="#cure"></a>
 </h4>
-<p>Topics: <code>cure_reg</code></p>
-<h5 id="cure-reg-1">
+<p>Topics: <code>cure</code></p>
+<h5 id="cure-1">
 Description
-<a class="anchor" aria-label="anchor" href="#cure-reg-1"></a>
+<a class="anchor" aria-label="anchor" href="#cure-1"></a>
 </h5>
 <p>
-<code>reg(Surv(time, status) ~ x, data, family = cure_reg(“weibull”,
-cure = ~ z))</code> fits a parametric cure model by maximum likelihood:
+<code>reg(Surv(time, status) ~ x, data, family = cure(“weibull”, cure =
+~ z))</code> fits a parametric cure model by maximum likelihood:
 </p>
-<h5 id="cure-reg-2">
+<h5 id="cure-2">
 Usage
-<a class="anchor" aria-label="anchor" href="#cure-reg-2"></a>
+<a class="anchor" aria-label="anchor" href="#cure-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/cure_reg.html">cure_reg</a></span><span class="op">(</span></span>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/cure.html">cure</a></span><span class="op">(</span></span>
 <span>  dist <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"weibull"</span>, <span class="st">"lognormal"</span>, <span class="st">"loglogistic"</span>, <span class="st">"exponential"</span><span class="op">)</span>,</span>
 <span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mixture"</span>, <span class="st">"nonmixture"</span><span class="op">)</span>,</span>
 <span>  cure <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre>
-<h5 id="cure-reg-3">
+<h5 id="cure-3">
 Arguments
-<a class="anchor" aria-label="anchor" href="#cure-reg-3"></a>
+<a class="anchor" aria-label="anchor" href="#cure-3"></a>
 </h5>
 <table role="presentation" class="table">
 <tr>
@@ -6175,9 +6178,9 @@ side)
 </td>
 </tr>
 </table>
-<h5 id="cure-reg-4">
+<h5 id="cure-4">
 Details
-<a class="anchor" aria-label="anchor" href="#cure-reg-4"></a>
+<a class="anchor" aria-label="anchor" href="#cure-4"></a>
 </h5>
 <ul>
 <li>
@@ -6215,9 +6218,9 @@ coefficients and log sigma; <code>predict(fit, newdata, type =
 its complement, and <code>reg_survfit(fit, newdata, times)</code> the
 population survival curve with delta-method intervals.
 </p>
-<h5 id="cure-reg-5">
+<h5 id="cure-5">
 Lifecycle
-<a class="anchor" aria-label="anchor" href="#cure-reg-5"></a>
+<a class="anchor" aria-label="anchor" href="#cure-5"></a>
 </h5>
 <p>
 Experimental: validated against direct maximization of the likelihood
@@ -6225,26 +6228,26 @@ and by simulation; the interface and some defaults may change.
 </p>
 </div>
 <div class="section level4">
-<h4 id="meta-reg">Meta-analysis and meta-regression<a class="anchor" aria-label="anchor" href="#meta-reg"></a>
+<h4 id="meta">Meta-analysis and meta-regression<a class="anchor" aria-label="anchor" href="#meta"></a>
 </h4>
-<p>Topics: <code>meta_reg</code></p>
-<h5 id="meta-reg-1">
+<p>Topics: <code>meta</code></p>
+<h5 id="meta-1">
 Description
-<a class="anchor" aria-label="anchor" href="#meta-reg-1"></a>
+<a class="anchor" aria-label="anchor" href="#meta-1"></a>
 </h5>
 <p>
-<code>reg(yi ~ mods, data, family = meta_reg(~ vi))</code> fits the
+<code>reg(yi ~ mods, data, family = meta(~ vi))</code> fits the
 random-effects (or fixed-effect) meta-analysis model y_i = x_i’beta +
 u_i + e_i, u_i ~ N(0, tau^2), e_i ~ N(0, v_i) with known sampling
 variances v_i (as metafor’s <code>rma()</code>). <code>yi ~ 1</code> is
 the meta-analysis of the average effect; covariates give a
 meta-regression.
 </p>
-<h5 id="meta-reg-2">
+<h5 id="meta-2">
 Usage
-<a class="anchor" aria-label="anchor" href="#meta-reg-2"></a>
+<a class="anchor" aria-label="anchor" href="#meta-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/meta_reg.html">meta_reg</a></span><span class="op">(</span></span>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/meta.html">meta</a></span><span class="op">(</span></span>
 <span>  vi <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"REML"</span>, <span class="st">"ML"</span>, <span class="st">"DL"</span>, <span class="st">"HE"</span>, <span class="st">"SJ"</span>, <span class="st">"PM"</span>, <span class="st">"EB"</span>, <span class="st">"HS"</span>, <span class="st">"FE"</span><span class="op">)</span>,</span>
 <span>  test <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"z"</span>, <span class="st">"knha"</span><span class="op">)</span>,</span>
@@ -6257,9 +6260,9 @@ Usage
 <span>  Rscale <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cor"</span>, <span class="st">"none"</span>, <span class="st">"cor0"</span>, <span class="st">"cov0"</span><span class="op">)</span>,</span>
 <span>  fix <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre>
-<h5 id="meta-reg-3">
+<h5 id="meta-3">
 Arguments
-<a class="anchor" aria-label="anchor" href="#meta-reg-3"></a>
+<a class="anchor" aria-label="anchor" href="#meta-3"></a>
 </h5>
 <table role="presentation" class="table">
 <tr>
@@ -6395,9 +6398,9 @@ correlations; CAR/spatial: tau^2 and rho)
 </td>
 </tr>
 </table>
-<h5 id="meta-reg-4">
+<h5 id="meta-4">
 Details
-<a class="anchor" aria-label="anchor" href="#meta-reg-4"></a>
+<a class="anchor" aria-label="anchor" href="#meta-4"></a>
 </h5>
 <p>
 Estimators of tau^2 (<code>method</code>): "REML" (default) and "ML" by
@@ -6524,7 +6527,7 @@ Arguments
 </td>
 <td>
 <p>
-a meta-analysis from <code>reg(…, family = meta_reg())</code>
+a meta-analysis from <code>reg(…, family = meta())</code>
 </p>
 </td>
 </tr>
@@ -6567,7 +6570,7 @@ Arguments
 </td>
 <td>
 <p>
-a meta-analysis from <code>reg(…, family = meta_reg())</code>
+a meta-analysis from <code>reg(…, family = meta())</code>
 </p>
 </td>
 </tr></table>
@@ -6609,8 +6612,7 @@ Arguments
 </td>
 <td>
 <p>
-a meta-analysis from <code>reg(yi ~ 1, data, family = meta_reg(~
-vi))</code>
+a meta-analysis from <code>reg(yi ~ 1, data, family = meta(~ vi))</code>
 </p>
 </td>
 </tr>
@@ -6664,8 +6666,7 @@ right-hand side, with the robust variance of Lawless and Nadeau (1995)
 (each subject’s residual process summed over its rows), pointwise
 intervals on the log scale, and each group’s difference from the first.
 It is Aalen’s additive model with an intercept only, clustered by
-subject, computed by the same one-sweep engine as
-<code><a href="../reference/aalen_reg.html">aalen_reg()</a></code>.
+subject, computed by the same one-sweep engine as <code><a href="../reference/aalen.html">aalen()</a></code>.
 </p>
 <h5 id="reg-mcf-2">
 Usage
@@ -8543,7 +8544,7 @@ Usage
 <span>  <span class="va">data</span>,</span>
 <span>  times <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
-<span>  conf.type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
+<span>  conf_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
 <span>  digits <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  pct_digits <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  format <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"html"</span>, <span class="st">"latex"</span>, <span class="st">"markdown"</span>, <span class="st">"docx"</span>, <span class="st">"data.frame"</span><span class="op">)</span>,</span>
@@ -8597,7 +8598,7 @@ confidence level
 </tr>
 <tr>
 <td>
-<code id="conf.type">conf.type</code>
+<code id="conf_type">conf_type</code>
 </td>
 <td>
 <p>
@@ -8662,10 +8663,10 @@ Usage
 <span>  <span class="va">formula</span>,</span>
 <span>  <span class="va">data</span>,</span>
 <span>  fun <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"surv"</span>, <span class="st">"event"</span><span class="op">)</span>,</span>
-<span>  conf.int <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  conf_int <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
-<span>  conf.type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
-<span>  risk.table <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  conf_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
+<span>  risk_table <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  censor <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  pval <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  breaks <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -8710,7 +8711,7 @@ data frame
 </tr>
 <tr>
 <td>
-<code id="conf.int">conf.int</code>
+<code id="conf_int">conf_int</code>
 </td>
 <td>
 <p>
@@ -8720,7 +8721,7 @@ draw confidence bands
 </tr>
 <tr>
 <td>
-<code id="level">level</code>, <code id="conf.type">conf.type</code>
+<code id="level">level</code>, <code id="conf_type">conf_type</code>
 </td>
 <td>
 <p>
@@ -8730,7 +8731,7 @@ confidence level and scale (as reg_km_table())
 </tr>
 <tr>
 <td>
-<code id="risk.table">risk.table</code>
+<code id="risk_table">risk_table</code>
 </td>
 <td>
 <p>
@@ -9705,26 +9706,32 @@ Examples
 <span><span class="fu"><a href="../reference/reg_mediate.html">reg_mediate</a></span><span class="op">(</span><span class="va">fm</span>, <span class="va">fy</span>, <span class="st">"t"</span>, scale <span class="op">=</span> <span class="st">"odds ratio"</span>, at <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>x <span class="op">=</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span>, compare <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
 </div>
 <div class="section level4">
-<h4 id="reg-med">Mediator models for reg()<a class="anchor" aria-label="anchor" href="#reg-med"></a>
+<h4 id="reg-medspec">Mediator models for reg()<a class="anchor" aria-label="anchor" href="#reg-medspec"></a>
 </h4>
-<p>Topics: <code>reg_med</code></p>
-<h5 id="reg-med-1">
+<p>Topics: <code>reg_medspec</code></p>
+<h5 id="reg-medspec-1">
 Description
-<a class="anchor" aria-label="anchor" href="#reg-med-1"></a>
+<a class="anchor" aria-label="anchor" href="#reg-medspec-1"></a>
 </h5>
 <p>
 The mediation specification for <code>reg(outcome_formula, data,
-mediation = reg_med(…))</code>: the mediator models in causal order, the
-treatment, and the options of <code><a href="../reference/reg_mediate.html">reg_mediate()</a></code>.
+mediation = reg_medspec(…))</code>: the mediator models in causal order,
+the treatment, and the options of <code><a href="../reference/reg_mediate.html">reg_mediate()</a></code>.
 </p>
-<h5 id="reg-med-2">
+<h5 id="reg-medspec-2">
 Usage
-<a class="anchor" aria-label="anchor" href="#reg-med-2"></a>
+<a class="anchor" aria-label="anchor" href="#reg-medspec-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_med.html">reg_med</a></span><span class="op">(</span><span class="va">...</span>, <span class="va">treatment</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian</a></span><span class="op">(</span><span class="op">)</span>, args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre>
-<h5 id="reg-med-3">
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_medspec.html">reg_medspec</a></span><span class="op">(</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  <span class="va">treatment</span>,</span>
+<span>  family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre>
+<h5 id="reg-medspec-3">
 Arguments
-<a class="anchor" aria-label="anchor" href="#reg-med-3"></a>
+<a class="anchor" aria-label="anchor" href="#reg-medspec-3"></a>
 </h5>
 <table role="presentation" class="table">
 <tr>
@@ -9783,21 +9790,21 @@ further arguments of <code><a href="../reference/reg_mediate.html">reg_mediate()
 </td>
 </tr>
 </table>
-<h5 id="reg-med-4">
+<h5 id="reg-medspec-4">
 Value
-<a class="anchor" aria-label="anchor" href="#reg-med-4"></a>
+<a class="anchor" aria-label="anchor" href="#reg-medspec-4"></a>
 </h5>
 <p>
 a specification of class <code>“reg_med”</code>
 </p>
-<h5 id="reg-med-5">
+<h5 id="reg-medspec-5">
 Examples
-<a class="anchor" aria-label="anchor" href="#reg-med-5"></a>
+<a class="anchor" aria-label="anchor" href="#reg-medspec-5"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span>; <span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">300</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>, t <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">d</span><span class="op">$</span><span class="va">t</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>; <span class="va">d</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">t</span> <span class="op">+</span> <span class="va">d</span><span class="op">$</span><span class="va">m</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">t</span> <span class="op">+</span> <span class="va">m</span> <span class="op">+</span> <span class="va">x</span>, <span class="va">d</span>, mediation <span class="op">=</span> <span class="fu"><a href="../reference/reg_med.html">reg_med</a></span><span class="op">(</span><span class="va">m</span> <span class="op">~</span> <span class="va">t</span> <span class="op">+</span> <span class="va">x</span>, treatment <span class="op">=</span> <span class="st">"t"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
+<span><span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">t</span> <span class="op">+</span> <span class="va">m</span> <span class="op">+</span> <span class="va">x</span>, <span class="va">d</span>, mediation <span class="op">=</span> <span class="fu"><a href="../reference/reg_medspec.html">reg_medspec</a></span><span class="op">(</span><span class="va">m</span> <span class="op">~</span> <span class="va">t</span> <span class="op">+</span> <span class="va">x</span>, treatment <span class="op">=</span> <span class="st">"t"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
 </div>
 <div class="section level4">
 <h4 id="reg-medsens">Sensitivity analysis for causal mediation<a class="anchor" aria-label="anchor" href="#reg-medsens"></a>
@@ -10142,7 +10149,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -10240,7 +10247,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -10359,7 +10366,7 @@ Usage
 <span>  ddf <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  vcov <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  cluster <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  nsim <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  B <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre>
@@ -10374,7 +10381,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -10424,11 +10431,11 @@ settings for Wald intervals (see summary.regfit)
 </tr>
 <tr>
 <td>
-<code id="nsim">nsim</code>, <code id="seed">seed</code>
+<code id="B">B</code>, <code id="seed">seed</code>
 </td>
 <td>
 <p>
-bootstrap settings
+bootstrap settings (replicates, seed)
 </p>
 </td>
 </tr>
@@ -10474,7 +10481,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -10523,8 +10530,8 @@ Usage
 <a class="anchor" aria-label="anchor" href="#reg-boot-2"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span></span>
-<span>  <span class="va">x</span>,</span>
-<span>  nsim <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  <span class="va">fit</span>,</span>
+<span>  B <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  FUN <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -10543,7 +10550,7 @@ Arguments
 <table role="presentation" class="table">
 <tr>
 <td>
-<code id="x">x</code>
+<code id="fit">fit</code>
 </td>
 <td>
 <p>
@@ -10553,7 +10560,7 @@ a model fitted by reg(), or a data frame
 </tr>
 <tr>
 <td>
-<code id="nsim">nsim</code>
+<code id="B">B</code>
 </td>
 <td>
 <p>
@@ -10611,7 +10618,7 @@ resampling: "case", "cluster", "parametric", "residual" or "wild"
 <td>
 <p>
 function of the refit (or of the refit and its data; of the data when
-<code>x</code> is a data frame) returning a numeric vector
+<code>fit</code> is a data frame) returning a numeric vector
 </p>
 </td>
 </tr>
@@ -10673,12 +10680,12 @@ Details
 <p>
 The statistic is any function of the refitted model returning a numeric
 vector (named, ideally): estimated marginal means or contrasts from
-<code><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects()</a></code>, marginal effects, predictions at given covariate
-values, the AUC, R-squared, an ICC, survival or RMST at a time point,
-mediation effects, a ratio of two coefficients, and so on. A function of
-two arguments gets the refit and the resampled data. The default is the
-fixed effects, the thresholds of ordinal models, the random-effect
-standard deviations and correlations, and the residual SD.
+<code><a href="../reference/effects.regfit.html">effects.regfit()</a></code>, marginal effects, predictions at given
+covariate values, the AUC, R-squared, an ICC, survival or RMST at a time
+point, mediation effects, a ratio of two coefficients, and so on. A
+function of two arguments gets the refit and the resampled data. The
+default is the fixed effects, the thresholds of ordinal models, the
+random-effect standard deviations and correlations, and the residual SD.
 </p>
 <p>
 Resampling (<code>type</code>):
@@ -10752,7 +10759,7 @@ Value
 </h5>
 <p>
 an object of class "reg_boot": <code>ci</code> (term, estimate, boot.se,
-bias, conf.low, conf.high, p.value), <code>replicates</code> (nsim x
+bias, conf.low, conf.high, p.value), <code>replicates</code> (B x
 statistics; failed refits are NA rows), <code>estimate</code>, and the
 settings
 </p>
@@ -10764,12 +10771,12 @@ Examples
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>g <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">20</span>, each <span class="op">=</span> <span class="fl">6</span><span class="op">)</span><span class="op">)</span>, trt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a"</span>, <span class="st">"b"</span><span class="op">)</span>, <span class="fl">60</span><span class="op">)</span>, x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">20</span><span class="op">)</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">g</span><span class="op">]</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">trt</span> <span class="op">==</span> <span class="st">"b"</span><span class="op">)</span> <span class="op">+</span> <span class="va">d</span><span class="op">$</span><span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span></span>
 <span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">g</span><span class="op">)</span>, <span class="va">d</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">f</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>                          <span class="co"># clusters resampled</span></span>
+<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">f</span>, B <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>                          <span class="co"># clusters resampled</span></span>
 <span><span class="co"># any quantity: the contrast of the two arms</span></span>
-<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">f</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, ci <span class="op">=</span> <span class="st">"bca"</span>,</span>
+<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">f</span>, B <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, ci <span class="op">=</span> <span class="st">"bca"</span>,</span>
 <span>         statistic <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects</a></span><span class="op">(</span><span class="va">m</span>, <span class="op">~</span> <span class="va">trt</span>, adjust <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span><span class="op">$</span><span class="va">contrasts</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span></span>
 <span><span class="co"># any analysis of the data</span></span>
-<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">d</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, cluster <span class="op">=</span> <span class="st">"g"</span>,</span>
+<span><span class="fu"><a href="../reference/reg_boot.html">reg_boot</a></span><span class="op">(</span><span class="va">d</span>, B <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, cluster <span class="op">=</span> <span class="st">"g"</span>,</span>
 <span>         statistic <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">dd</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">dd</span><span class="op">$</span><span class="va">y</span>, <span class="va">dd</span><span class="op">$</span><span class="va">trt</span>, <span class="va">median</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre>
 </div>
 <div class="section level4">
@@ -10944,7 +10951,7 @@ std.error and df columns.
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-equivalence-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_equivalence.html">reg_equivalence</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">bounds</span>, alpha <span class="op">=</span> <span class="fl">0.05</span>, which <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contrasts"</span>, <span class="st">"means"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_equivalence.html">reg_equivalence</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">bounds</span>, alpha <span class="op">=</span> <span class="fl">0.05</span>, which <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"contrasts"</span>, <span class="st">"means"</span><span class="op">)</span><span class="op">)</span></span></code></pre>
 <h5 id="reg-equivalence-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#reg-equivalence-3"></a>
@@ -10952,7 +10959,7 @@ Arguments
 <table role="presentation" class="table">
 <tr>
 <td>
-<code id="x">x</code>
+<code id="fit">fit</code>
 </td>
 <td>
 <p>
@@ -11102,7 +11109,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -11272,7 +11279,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -11403,7 +11410,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -11847,7 +11854,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit with smooth terms
+a model fitted by reg() with smooth terms
 </p>
 </td>
 </tr>
@@ -11973,7 +11980,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit with smooth terms
+a model fitted by reg() with smooth terms
 </p>
 </td>
 </tr>
@@ -12021,7 +12028,7 @@ Usage
 <span>  n <span class="op">=</span> <span class="fl">200</span>,</span>
 <span>  n2 <span class="op">=</span> <span class="fl">60</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
-<span>  too.far <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  too_far <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  unconditional <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  part <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cond"</span>, <span class="st">"zi"</span>, <span class="st">"disp"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre>
@@ -12036,7 +12043,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit with smooth terms
+a model fitted by reg() with smooth terms
 </p>
 </td>
 </tr>
@@ -12083,7 +12090,7 @@ interval level
 </tr>
 <tr>
 <td>
-<code id="too.far">too.far</code>
+<code id="too_far">too_far</code>
 </td>
 <td>
 <p>
@@ -12159,7 +12166,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit with smooth terms
+a model fitted by reg() with smooth terms
 </p>
 </td>
 </tr>
@@ -12426,7 +12433,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr></table>
@@ -12456,7 +12463,7 @@ Usage
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_mi.html">reg_mi</a></span><span class="op">(</span><span class="va">formula</span>, <span class="va">data</span>, <span class="va">...</span>, dfcom <span class="op">=</span> <span class="cn">NULL</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="../reference/reg_mi.html">reg_mi_effects</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">specs</span>, <span class="va">...</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span></code></pre>
+<span><span class="fu"><a href="../reference/reg_mi.html">reg_mi_effects</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">specs</span>, <span class="va">...</span>, level <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span></code></pre>
 <h5 id="reg-mi-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#reg-mi-3"></a>
@@ -12514,7 +12521,7 @@ confidence level
 </tr>
 <tr>
 <td>
-<code id="x">x</code>
+<code id="fit">fit</code>
 </td>
 <td>
 <p>
@@ -14431,7 +14438,7 @@ mgcv, the p-value is random.
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-kcheck-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_kcheck.html">reg_kcheck</a></span><span class="op">(</span><span class="va">fit</span>, subsample <span class="op">=</span> <span class="fl">5000</span>, n.rep <span class="op">=</span> <span class="fl">400</span>, seed <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_kcheck.html">reg_kcheck</a></span><span class="op">(</span><span class="va">fit</span>, subsample <span class="op">=</span> <span class="fl">5000</span>, nsim <span class="op">=</span> <span class="fl">400</span>, seed <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre>
 <h5 id="reg-kcheck-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#reg-kcheck-3"></a>
@@ -14443,7 +14450,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit with smooth terms
+a model fitted by reg() with smooth terms
 </p>
 </td>
 </tr>
@@ -14459,7 +14466,7 @@ rows used when there are more (a random subsample)
 </tr>
 <tr>
 <td>
-<code id="n.rep">n.rep</code>
+<code id="nsim">nsim</code>
 </td>
 <td>
 <p>
@@ -14518,7 +14525,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit with smooth terms
+a model fitted by reg() with smooth terms
 </p>
 </td>
 </tr>
@@ -14825,7 +14832,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -14962,7 +14969,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -15055,7 +15062,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a reg() fit
 </p>
 </td>
 </tr>
@@ -15184,7 +15191,7 @@ binned observed means otherwise)
 <td>
 <p>
 passed to effects() for type = "effects"; for type = "smooths": term,
-residuals (add partial residuals), n2, too.far, unconditional, rug, part
+residuals (add partial residuals), n2, too_far, unconditional, rug, part
 ("cond", "zi", "disp"); for type = "derivatives": term, order, interval
 ("pointwise" or "simultaneous"), nsim, seed
 </p>
@@ -15509,7 +15516,7 @@ Arguments
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr></table>
@@ -16432,7 +16439,7 @@ Tidy coefficient table
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-tidy-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_tidy.html">reg_tidy</a></span><span class="op">(</span><span class="va">x</span>, effects <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fixed"</span>, <span class="st">"random"</span>, <span class="st">"all"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_tidy.html">reg_tidy</a></span><span class="op">(</span><span class="va">fit</span>, effects <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fixed"</span>, <span class="st">"random"</span>, <span class="st">"all"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
 <h5 id="reg-tidy-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#reg-tidy-3"></a>
@@ -16440,11 +16447,11 @@ Arguments
 <table role="presentation" class="table">
 <tr>
 <td>
-<code id="x">x</code>
+<code id="fit">fit</code>
 </td>
 <td>
 <p>
-an regfit
+a model fitted by reg()
 </p>
 </td>
 </tr>
@@ -16490,7 +16497,8 @@ SD, as broom.mixed), or random-effect prediction
 Usage
 <a class="anchor" aria-label="anchor" href="#tidy-regfit-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/tidy.regfit.html">tidy.regfit</a></span><span class="op">(</span></span>
+<pre><code class="language-R"><span><span class="co">## S3 method for class 'regfit'</span></span>
+<span><span class="fu">tidy</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  effects <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fixed"</span>, <span class="st">"ran_pars"</span><span class="op">)</span>,</span>
 <span>  conf.int <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -16597,7 +16605,8 @@ overall F test; for mixed models the marginal and conditional R2.
 Usage
 <a class="anchor" aria-label="anchor" href="#glance-regfit-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/glance.regfit.html">glance.regfit</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
+<pre><code class="language-R"><span><span class="co">## S3 method for class 'regfit'</span></span>
+<span><span class="fu">glance</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span></code></pre>
 <h5 id="glance-regfit-3">
 Arguments
 <a class="anchor" aria-label="anchor" href="#glance-regfit-3"></a>
@@ -16643,7 +16652,8 @@ models .fixed, the population-level fitted value.
 Usage
 <a class="anchor" aria-label="anchor" href="#augment-regfit-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/augment.regfit.html">augment.regfit</a></span><span class="op">(</span></span>
+<pre><code class="language-R"><span><span class="co">## S3 method for class 'regfit'</span></span>
+<span><span class="fu">augment</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  data <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  newdata <span class="op">=</span> <span class="cn">NULL</span>,</span>

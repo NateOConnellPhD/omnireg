@@ -26,7 +26,7 @@ reg_means(
 
 - fit:
 
-  an regfit
+  a model fitted by reg()
 
 - specs:
 

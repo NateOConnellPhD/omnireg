@@ -59,7 +59,7 @@
   : Nonlinear mixed-effects models
 - [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)
   : Multi-response linear mixed model
-- [`quantile_reg()`](https://nateoconnellphd.github.io/omnireg/reference/quantile_reg.md)
+- [`quantile_family()`](https://nateoconnellphd.github.io/omnireg/reference/quantile_family.md)
   : Quantile regression family
 - [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md)
   : Quantile regression at several quantiles
@@ -98,7 +98,7 @@
 - [`reg_sampling_law()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sampling_law.md)
   : Sampling variation of the selection (O'Connell's procedure)
 - [`plot(`*`<reg_pen>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
-  [`tidy.reg_pen()`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
+  [`tidy(`*`<reg_pen>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
   : Plots of a penalized fit
 - [`predict(`*`<reg_penmm>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/predict.reg_penmm.md)
   : Predictions from a penalized mixed model
@@ -124,18 +124,18 @@
   : Piecewise exponential survival models
 - [`psurv()`](https://nateoconnellphd.github.io/omnireg/reference/psurv.md)
   : Generalized gamma, generalized F and Gompertz survival models
-- [`rmst_reg()`](https://nateoconnellphd.github.io/omnireg/reference/rmst_reg.md)
+- [`rmst()`](https://nateoconnellphd.github.io/omnireg/reference/rmst.md)
   : Restricted mean survival time regression
-- [`pseudo_reg()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_reg.md)
+- [`pseudo_obs()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_obs.md)
   : Pseudo-observation regression for survival, restricted mean
   survival, cumulative incidence and time lost
 - [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md)
   : Additive hazards regression (Lin and Ying 1994)
-- [`aalen_reg()`](https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.md)
+- [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
   : Aalen's nonparametric additive hazards model
-- [`cure_reg()`](https://nateoconnellphd.github.io/omnireg/reference/cure_reg.md)
+- [`cure()`](https://nateoconnellphd.github.io/omnireg/reference/cure.md)
   : Cure models
-- [`meta_reg()`](https://nateoconnellphd.github.io/omnireg/reference/meta_reg.md)
+- [`meta()`](https://nateoconnellphd.github.io/omnireg/reference/meta.md)
   : Meta-analysis and meta-regression
 - [`meta_mh()`](https://nateoconnellphd.github.io/omnireg/reference/meta_mh.md)
   : Mantel-Haenszel and Peto meta-analysis of 2 x 2 tables
@@ -203,7 +203,7 @@
   : E-values for unmeasured confounding
 - [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md)
   : Causal mediation analysis
-- [`reg_med()`](https://nateoconnellphd.github.io/omnireg/reference/reg_med.md)
+- [`reg_medspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medspec.md)
   : Mediator models for reg()
 - [`reg_medsens()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medsens.md)
   : Sensitivity analysis for causal mediation
@@ -366,15 +366,15 @@
   plot
 - [`reg_tidy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tidy.md)
   : Tidy coefficient table
-- [`tidy.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
+- [`tidy(`*`<regfit>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_effects()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_anova()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_mfx()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_mi()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   : Tidy a fitted model
-- [`glance.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/glance.regfit.md)
+- [`glance(`*`<regfit>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/glance.regfit.md)
   : Glance at a fitted model
-- [`augment.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/augment.regfit.md)
+- [`augment(`*`<regfit>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/augment.regfit.md)
   : Augment data with fitted values and residuals
 
 ## Bayesian fits

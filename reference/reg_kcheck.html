@@ -63,7 +63,7 @@ mean absolute gradient for tensor products) otherwise. As in mgcv, the p-value i
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reg_kcheck</span><span class="op">(</span><span class="va">fit</span>, subsample <span class="op">=</span> <span class="fl">5000</span>, n.rep <span class="op">=</span> <span class="fl">400</span>, seed <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reg_kcheck</span><span class="op">(</span><span class="va">fit</span>, subsample <span class="op">=</span> <span class="fl">5000</span>, nsim <span class="op">=</span> <span class="fl">400</span>, seed <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -71,14 +71,14 @@ mean absolute gradient for tensor products) otherwise. As in mgcv, the p-value i
 
 
 <dl><dt id="arg-fit">fit<a class="anchor" aria-label="anchor" href="#arg-fit"></a></dt>
-<dd><p>an regfit with smooth terms</p></dd>
+<dd><p>a model fitted by reg() with smooth terms</p></dd>
 
 
 <dt id="arg-subsample">subsample<a class="anchor" aria-label="anchor" href="#arg-subsample"></a></dt>
 <dd><p>rows used when there are more (a random subsample)</p></dd>
 
 
-<dt id="arg-n-rep">n.rep<a class="anchor" aria-label="anchor" href="#arg-n-rep"></a></dt>
+<dt id="arg-nsim">nsim<a class="anchor" aria-label="anchor" href="#arg-nsim"></a></dt>
 <dd><p>permutations for the p-value</p></dd>
 
 

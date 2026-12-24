@@ -190,17 +190,17 @@ standardized design, or <code>lambda2</code>). Both penalties are chosen by cros
 (Theorem 3.2). <code>coef(fit, part = "dense")</code> and <code>part = "sparse"</code> give the two parts; <code>which = "relaxed"</code> (or
 <code>relax = TRUE</code>) gives post-lava, the least-squares refit of the sparse part on its support with the dense part
 held (the paper's Section 3.4). <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code> and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> also take <code>lambda1</code> and <code>lambda2</code>, refitted exactly.
-Shared arguments used by lava: <code>penalty.factor</code> (of the sparse part), <code>standardize</code>, <code>thresh</code>, <code>maxit</code>,
-<code>nlambda</code>, <code>lambda.min.ratio</code>, <code>lambda</code> (\(\lambda_1\): a value or a grid) and <code>relax</code>.</p></li>
-</ul><p>Arguments shared by all penalties (passed through <code>...</code>): <code>penalty.factor</code> (relative penalty of
+Shared arguments used by lava: <code>penalty_factor</code> (of the sparse part), <code>standardize</code>, <code>thresh</code>, <code>maxit</code>,
+<code>nlambda</code>, <code>lambda_min_ratio</code>, <code>lambda</code> (\(\lambda_1\): a value or a grid) and <code>relax</code>.</p></li>
+</ul><p>Arguments shared by all penalties (passed through <code>...</code>): <code>penalty_factor</code> (relative penalty of
 each column, rescaled to sum to the number of columns as in glmnet; 0 leaves a column
-unpenalized, <code>Inf</code> excludes it), <code>exclude</code>, <code>lower.limits</code>, <code>upper.limits</code>, <code>standardize</code>
+unpenalized, <code>Inf</code> excludes it), <code>exclude</code>, <code>lower_limits</code>, <code>upper_limits</code>, <code>standardize</code>
 (default <code>TRUE</code>; coefficients are reported on the original scale), <code>thresh</code> (convergence
 threshold, default <code>1e-7</code>), <code>maxit</code>, <code>dfmax</code>, <code>pmax</code>, <code>nlambda</code> (default 100),
-<code>lambda.min.ratio</code>, <code>lambda</code> (a penalty level, which fixes the fit, or a grid),
-<code>type.gaussian</code> (<code>"covariance"</code> or <code>"naive"</code> updates for squared error) and <code>relax</code> (report the
+<code>lambda_min_ratio</code>, <code>lambda</code> (a penalty level, which fixes the fit, or a grid),
+<code>type_gaussian</code> (<code>"covariance"</code> or <code>"naive"</code> updates for squared error) and <code>relax</code> (report the
 relaxed fit: the unpenalized refit on the selected support); for mixed models also <code>ranef</code> and
-<code>ranef.factor</code> (random-effect selection, below).</p>
+<code>ranef_factor</code> (random-effect selection, below).</p>
     </div>
     <div class="section level2">
     <h2 id="lifecycle">Lifecycle<a class="anchor" aria-label="anchor" href="#lifecycle"></a></h2>
@@ -239,7 +239,7 @@ is solved exactly at each update of the working response.</p>
 <p><code>ranef = TRUE</code> also selects random effects: the variances of independent random-effect components
 (terms <code>(1 | g)</code>, <code>(1 + x || g)</code> or <code>diag(1 + x | g)</code>) get the penalty
 \(n\lambda\sum_k r_k\tau_k\) on \(\tau_k \ge 0\) (relative variances for linear mixed models),
-with adaptive weights \(r_k = f / \tilde\tau_k^{power}\) from the unpenalized fit (<code>ranef.factor</code>
+with adaptive weights \(r_k = f / \tilde\tau_k^{power}\) from the unpenalized fit (<code>ranef_factor</code>
 = \(f\), default 1). A variance is zero exactly when its one-sided score at zero is below its
 penalty, so the selection is a penalized boundary score test; the deviance is smooth in the variance
 on \(\tau \ge 0\). With selection the penalty is chosen on relaxed fits (<code>relax</code>, default <code>TRUE</code>

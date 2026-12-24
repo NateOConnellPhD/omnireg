@@ -16,12 +16,12 @@ set is the support of the local fit at that target.
 ## Usage
 
 ``` r
-reg_sampling_law(object, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
+reg_sampling_law(fit, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
 ```
 
 ## Arguments
 
-- object:
+- fit:
 
   a
   [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)

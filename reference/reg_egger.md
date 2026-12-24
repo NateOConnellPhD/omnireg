@@ -19,7 +19,7 @@ reg_funnel(fit, level = 0.95)
 
 - fit:
 
-  a meta-analysis from `reg(..., family = meta_reg())`
+  a meta-analysis from `reg(..., family = meta())`
 
 - level:
 

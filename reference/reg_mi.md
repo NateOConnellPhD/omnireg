@@ -15,7 +15,7 @@ contrasts of effects() the same way.
 ``` r
 reg_mi(formula, data, ..., dfcom = NULL, level = 0.95)
 
-reg_mi_effects(x, specs, ..., level = 0.95)
+reg_mi_effects(fit, specs, ..., level = 0.95)
 ```
 
 ## Arguments
@@ -40,7 +40,7 @@ reg_mi_effects(x, specs, ..., level = 0.95)
 
   confidence level
 
-- x:
+- fit:
 
   a reg_mi result
 

@@ -15,8 +15,8 @@ partitions, with the data held fixed.
 
 ``` r
 reg_grid_law(
-  object,
-  R = NULL,
+  fit,
+  nrep = NULL,
   newdata = NULL,
   type = c("link", "response"),
   cov = FALSE,
@@ -26,13 +26,13 @@ reg_grid_law(
 
 ## Arguments
 
-- object:
+- fit:
 
   a
   [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
   fit tuned by O'Connell's procedure
 
-- R:
+- nrep:
 
   number of partitions in the rerun (default the number used), or
   `"single"` for the observed frequencies of the stored partitions taken

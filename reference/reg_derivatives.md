@@ -26,7 +26,7 @@ reg_derivatives(
 
 - fit:
 
-  an regfit with smooth terms
+  a model fitted by reg() with smooth terms
 
 - term:
 

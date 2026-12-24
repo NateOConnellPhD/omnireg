@@ -13,7 +13,7 @@ reg_smooth_estimates(
   n = 200,
   n2 = 60,
   level = 0.95,
-  too.far = 0.1,
+  too_far = 0.1,
   unconditional = FALSE,
   part = c("cond", "zi", "disp")
 )
@@ -23,7 +23,7 @@ reg_smooth_estimates(
 
 - fit:
 
-  an regfit with smooth terms
+  a model fitted by reg() with smooth terms
 
 - term:
 
@@ -43,7 +43,7 @@ reg_smooth_estimates(
 
   interval level
 
-- too.far:
+- too_far:
 
   for two-variable smooths, drop grid points farther than this from any
   observation (axes scaled to the unit square; 0 keeps every point)

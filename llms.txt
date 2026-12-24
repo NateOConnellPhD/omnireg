@@ -59,7 +59,7 @@ reg_docx(`Table 1` = fit, `Table 2` = anova(fit2), `Figure 1` = plot(e), file = 
 reg_surv_ate(cx, treatment = "sex", times = 365, tau = 500)                        # standardized survival and RMST
 reg(y ~ a, d, causal = reg_causalspec(a ~ x1 + x2, estimand = "ATT"))              # IPW, SEs include the PS model
 reg_mediate(reg(m ~ a + x, d), reg(y ~ a * m + x, d, family = binomial()), "a")     # natural direct / indirect effects
-qm <- reg(y ~ x + (1 | g), d, family = quantile_reg(0.9))                           # quantile mixed model
+qm <- reg(y ~ x + (1 | g), d, family = quantile_family(0.9))                           # quantile mixed model
 jm <- reg(marker ~ time + (time | id), long, joint = reg_jmspec(Surv(T, event) ~ trt, surv_data, id = "id", time = "time"))
 ```
 
@@ -92,10 +92,10 @@ their default values and settings of the computation (`start`,
 
 |  |  |
 |----|----|
-| Families | gaussian (REML/ML; also log and inverse links), binomial (logit, probit, cloglog, log; 0/1, factor, [`cbind()`](https://rdrr.io/r/base/cbind.html), or proportion with weights), poisson (log, identity, sqrt), Gamma (log, inverse, identity), [`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`nbinom1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`nbinom12()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`genpois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`compois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) (Conway-Maxwell-Poisson), [`bell()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`betabinomial()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`beta_family()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`ordbeta()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) (ordered beta), [`t_family()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`lognormal()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`skewnormal()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`tweedie()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_poisson()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_nbinom1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_genpois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_compois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), `cumulative(link, nominal = ~ x, scale = ~ z)` (ordinal: proportional odds, probit/cloglog, with partial proportional odds and scale effects), `cratio(link)` (continuation ratio), `acat(parallel)` (adjacent categories), `multinomial(ref)` (baseline-category logit; VGAM’s [`multinomial()`](https://nateoconnellphd.github.io/omnireg/reference/multinomial.md) and [`acat()`](https://nateoconnellphd.github.io/omnireg/reference/acat.md) are accepted too), `aft(dist)` (accelerated failure time: Weibull, exponential, lognormal, log-logistic, gaussian, logistic), `tobit(left, right)`, `quantile_reg(tau)`. See [`?reg_families`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) |
+| Families | gaussian (REML/ML; also log and inverse links), binomial (logit, probit, cloglog, log; 0/1, factor, [`cbind()`](https://rdrr.io/r/base/cbind.html), or proportion with weights), poisson (log, identity, sqrt), Gamma (log, inverse, identity), [`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`nbinom1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`nbinom12()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`genpois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`compois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) (Conway-Maxwell-Poisson), [`bell()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`betabinomial()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`beta_family()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`ordbeta()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) (ordered beta), [`t_family()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`lognormal()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`skewnormal()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`tweedie()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_poisson()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_nbinom1()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_genpois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), [`truncated_compois()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), `cumulative(link, nominal = ~ x, scale = ~ z)` (ordinal: proportional odds, probit/cloglog, with partial proportional odds and scale effects), `cratio(link)` (continuation ratio), `acat(parallel)` (adjacent categories), `multinomial(ref)` (baseline-category logit; VGAM’s [`multinomial()`](https://nateoconnellphd.github.io/omnireg/reference/multinomial.md) and [`acat()`](https://nateoconnellphd.github.io/omnireg/reference/acat.md) are accepted too), `aft(dist)` (accelerated failure time: Weibull, exponential, lognormal, log-logistic, gaussian, logistic), `tobit(left, right)`, `quantile_family(tau)`. See [`?reg_families`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md) |
 | Survival | `Surv(time, status)`, `Surv(start, stop, status)` (counting process) and `Surv(..., type = "interval2")` responses. Cox models (the default family for a [`Surv()`](https://nateoconnellphd.github.io/omnireg/reference/Surv.md) response; `cox(ties = "efron" / "breslow")`) with `strata()`, `cluster()` and random effects (log-normal frailties, random slopes, nested terms; integrated partial likelihood as coxme) or a shared gamma frailty (`cox(frailty = "gamma")`, as coxph); Fine-Gray competing risks with `fine_gray(cause)`; AFT and Tobit models with right, left and interval censoring and random effects. See [Survival models](#survival-models) |
 | Repeated measures (MMRM) | `correlation = us(visit \| subject)`, [`toep()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`toeph()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`cs()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`csh()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`ar1()`](https://nateoconnellphd.github.io/omnireg/reference/us.md), [`ar1h()`](https://nateoconnellphd.github.io/omnireg/reference/us.md): residual covariance over visits, as the mmrm package and SAS’s REPEATED statement; Satterthwaite (default) or Kenward-Roger df, with `ddf = "KR-observed"` for mmrm’s `"Kenward-Roger-Linear"` |
-| Quantile regression | `family = quantile_reg(tau)`: Frisch-Newton interior point (Koenker), purified to the exact LP vertex; SEs `vcov = "nid"` (default), `"iid"`, `"ker"`, `"boot"` (cluster bootstrap with `cluster =`); [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md) fits a grid of quantiles and plots the coefficient paths. With a random-effects term it is a linear quantile mixed model (asymmetric Laplace errors, Gaussian random effects, as lqmm): one random effect per group has an exact marginal likelihood, several use an adaptive Gauss-Hermite rule in the effects other than the intercept, which is still integrated exactly; SEs `vcov = "sandwich"` (cluster sandwich, default), `"model"` or `"boot"` |
+| Quantile regression | `family = quantile_family(tau)`: Frisch-Newton interior point (Koenker), purified to the exact LP vertex; SEs `vcov = "nid"` (default), `"iid"`, `"ker"`, `"boot"` (cluster bootstrap with `cluster =`); [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md) fits a grid of quantiles and plots the coefficient paths. With a random-effects term it is a linear quantile mixed model (asymmetric Laplace errors, Gaussian random effects, as lqmm): one random effect per group has an exact marginal likelihood, several use an adaptive Gauss-Hermite rule in the effects other than the intercept, which is still integrated exactly; SEs `vcov = "sandwich"` (cluster sandwich, default), `"model"` or `"boot"` |
 | Robust regression | `family = robust("MM")` (MM-estimator: fast-S start, bisquare, 95% efficiency, Croux–Dhaene–Hoorelbeke covariance) or `robust("M", psi = "huber" / "bisquare" / "hampel")` (IRLS with MAD scale); with `family = binomial()` or [`poisson()`](https://rdrr.io/r/stats/family.html) inside, the Cantoni–Ronchetti robust quasi-likelihood. With random effects, a robust linear mixed model by Koller’s (2016) design-adaptive scale equations (DAS-tau): Huberized Henderson equations for the fixed and random effects, design-adaptive scale equations for the residual SD and each variance component, for scalar, [`diag()`](https://rdrr.io/r/base/diag.html) and `homdiag()` terms on crossed or nested factors |
 | Survey designs | `reg(..., design = svy_design(ids = ~ psu, strata = ~ s, weights = ~ w, fpc = ~ N))` for linear models and GLMs: Taylor-linearization covariance with multistage designs, finite-population corrections, lonely-PSU options and domain estimation (`subset`), with design df (survey’s `svyglm`). Two-level mixed models (Gaussian, binomial, Poisson) by multilevel pseudo-likelihood with `weights = ~ cluster_weight + unit_weight` and the design-based sandwich (Pfeffermann et al. 1998; Rabe-Hesketh & Skrondal 2006) |
 | Multi-response mixed models | `reg(list(y1 ~ x, y2 ~ x + z), data, multi = reg_mvspec(~ 1 \| id))` (or [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)): Gaussian outcomes with their own fixed effects, random effects correlated across outcomes and an unstructured residual covariance across outcomes within a row |
@@ -219,7 +219,7 @@ fg  <- reg(Surv(ftime, fstatus) ~ x, d, family = fine_gray(cause = 1))   # subdi
 fge <- reg(Surv(entry, ftime, fstatus) ~ x, d, family = fine_gray(cause = 1))   # with delayed entry (Geskus)
 wb  <- reg(Surv(time, status) ~ age + (1 | inst), lung, family = aft("weibull"))
 tb  <- reg(durable ~ age + quantity, tobin, family = tobit(left = 0))
-cu  <- reg(Surv(time, status) ~ age, d, family = cure_reg("weibull", cure = ~ stage))   # mixture cure model
+cu  <- reg(Surv(time, status) ~ age, d, family = cure("weibull", cure = ~ stage))   # mixture cure model
 rs  <- reg(Surv(time, status) ~ stage, d, family = flexsurv_rp(k = 3, bhazard = ~ exphaz))   # excess hazard
 reg_zph(fit); residuals(fit, "schoenfeld"); reg_survfit(fit, newdata); plot(fit, "survival", by = "sex")
 reg_surv_ate(wb, "sex", times = 365, tau = 730)                       # standardized survival and RMST
@@ -313,18 +313,18 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
   offsets and a normal random intercept, its nonparametric baseline
   fitted by a constrained Newton method; profile-likelihood or bootstrap
   SEs.
-- **Restricted mean and pseudo-observation regression:** `rmst_reg(tau)`
+- **Restricted mean and pseudo-observation regression:** `rmst(tau)`
   models E\[min(T, tau) \| x\] directly (Tian, Zhao and Wei 2014;
   censoring weights, SEs that account for them);
-  `pseudo_reg("survival", times)` and `pseudo_reg("rmst", tau)` fit
+  `pseudo_obs("survival", times)` and `pseudo_obs("rmst", tau)` fit
   jackknife pseudo-observations by GEE (Andersen, Hansen and Klein
-  2004), and `pseudo_reg("cif", times, cause =)` and
-  `pseudo_reg("rmtl", tau, cause =)` do the same for the cumulative
+  2004), and `pseudo_obs("cif", times, cause =)` and
+  `pseudo_obs("rmtl", tau, cause =)` do the same for the cumulative
   incidence of a competing cause and the time lost to it (exact
   leave-one-out Aalen-Johansen values in O(n log n));
   [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md)
   is the Lin-Ying additive hazards model and
-  [`aalen_reg()`](https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.md)
+  [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
   Aalen’s nonparametric one, with cumulative coefficients and robust
   variances.
 - **Results:**
@@ -350,7 +350,7 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
   `psurv(bhazard = ~ h)` fit excess hazard models from each row’s
   expected hazard.
 - **Meta-analysis:**
-  `reg(yi ~ mods, data, family = meta_reg(~ vi, method = "REML", test = "knha"))`
+  `reg(yi ~ mods, data, family = meta(~ vi, method = "REML", test = "knha"))`
   with every tau^2 estimator of metafor’s `rma()`, heterogeneity
   statistics and their Q-profile intervals, forest and funnel plots,
   Egger’s test, trim and fill and leave-one-out analysis;
@@ -360,7 +360,7 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
   known correlation matrices (`R =`, phylogenetic);
   [`meta_mh()`](https://nateoconnellphd.github.io/omnireg/reference/meta_mh.md)
   pools 2 x 2 tables by Mantel-Haenszel or Peto.
-- **Cure models:** `cure_reg(dist, type, cure = ~ z)` fits mixture or
+- **Cure models:** `cure(dist, type, cure = ~ z)` fits mixture or
   promotion-time cure models with an AFT latency, for any censoring type
   and left truncation.
 - **Multi-state models:**
@@ -535,7 +535,7 @@ reg_evalue(1.8, 1.3, 2.5, type = "HR")                    # E-value for the esti
 reg_mediate(fit_m, fit_y, "a", m_cde = c(0, 1), scale = "ratio", ci = "delta")
 reg_mediate(list(fit_m1, fit_m2), fit_y, "a")             # two ordered mediators: joint and path-specific effects
 reg(y ~ a * m + x + (1 | site), d, family = binomial(),   # mediation through reg(); mixed models, marginal effects
-    mediation = reg_med(m ~ a + x + (1 | site), treatment = "a", options = list(random = "marginal")))
+    mediation = reg_medspec(m ~ a + x + (1 | site), treatment = "a", options = list(random = "marginal")))
 reg_mediate(fit_m, fit_cox, "a", time = 5)                # survival probability at 5 (Cox or AFT outcome)
 reg_mediate(fit_m, fit_y, "a", at = list(list(x = -1), list(x = 1)), compare = TRUE)   # moderated mediation
 reg_medsens(fit_m, fit_y, "a")                            # sensitivity to mediator-outcome confounding (rho)
@@ -578,7 +578,7 @@ reg_medsens(fit_m, fit_y, "a")                            # sensitivity to media
   forms and, with one mediator and no interaction, the indirect effect’s
   SE is Sobel’s. Mediation runs through
   [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
-  with `mediation = reg_med(...)`.
+  with `mediation = reg_medspec(...)`.
 
 ## Generalized estimating equations
 
@@ -599,7 +599,7 @@ random-effects terms):
   closed-form inverses.
 - **Estimation:** Fisher scoring in C++ alternating with the Liang–Zeger
   moment estimators (the SAS PROC GENMOD conventions: scale on N − p; α
-  on the number of pairs − p). `scale.fix` / `scale.value` fix the
+  on the number of pairs − p). `scale_fix` / `scale_value` fix the
   scale.
 - **Covariance:** `vcov = "robust"` (sandwich, default), `"model"`
   (naive), `"MD"` (Mancl–DeRouen), `"KC"` (Kauermann–Carroll), `"FG"`
@@ -1062,11 +1062,13 @@ Each part of the package is labeled by how it has been validated:
 
 ## Versioning
 
-omnireg follows semantic versioning. Within 1.x a stable function keeps
-its arguments and the meaning of its results; a change that would break
-code comes only after a deprecation warning that lasts at least one
-minor release. Experimental parts (above, and the Lifecycle section of
-their help pages) may change in a minor release, with a NEWS entry.
+omnireg follows semantic versioning from its first CRAN release (the
+development version renamed some arguments and functions before it; NEWS
+lists them). From then on, within a major version a stable function
+keeps its arguments and the meaning of its results; a change that would
+break code comes only after a deprecation warning that lasts at least
+one minor release. Experimental parts (above, and the Lifecycle section
+of their help pages) may change in a minor release, with a NEWS entry.
 Numerical results of stable functions change only when a bug is fixed or
 an optimum is found more accurately, and NEWS says so.
 
@@ -1696,7 +1698,7 @@ own term.
   : Nonlinear mixed-effects models
 - [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)
   : Multi-response linear mixed model
-- [`quantile_reg()`](https://nateoconnellphd.github.io/omnireg/reference/quantile_reg.md)
+- [`quantile_family()`](https://nateoconnellphd.github.io/omnireg/reference/quantile_family.md)
   : Quantile regression family
 - [`reg_quantiles()`](https://nateoconnellphd.github.io/omnireg/reference/reg_quantiles.md)
   : Quantile regression at several quantiles
@@ -1735,7 +1737,7 @@ own term.
 - [`reg_sampling_law()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sampling_law.md)
   : Sampling variation of the selection (O'Connell's procedure)
 - [`plot(`*`<reg_pen>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
-  [`tidy.reg_pen()`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
+  [`tidy(`*`<reg_pen>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
   : Plots of a penalized fit
 - [`predict(`*`<reg_penmm>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/predict.reg_penmm.md)
   : Predictions from a penalized mixed model
@@ -1761,18 +1763,18 @@ own term.
   : Piecewise exponential survival models
 - [`psurv()`](https://nateoconnellphd.github.io/omnireg/reference/psurv.md)
   : Generalized gamma, generalized F and Gompertz survival models
-- [`rmst_reg()`](https://nateoconnellphd.github.io/omnireg/reference/rmst_reg.md)
+- [`rmst()`](https://nateoconnellphd.github.io/omnireg/reference/rmst.md)
   : Restricted mean survival time regression
-- [`pseudo_reg()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_reg.md)
+- [`pseudo_obs()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_obs.md)
   : Pseudo-observation regression for survival, restricted mean
   survival, cumulative incidence and time lost
 - [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md)
   : Additive hazards regression (Lin and Ying 1994)
-- [`aalen_reg()`](https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.md)
+- [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
   : Aalen's nonparametric additive hazards model
-- [`cure_reg()`](https://nateoconnellphd.github.io/omnireg/reference/cure_reg.md)
+- [`cure()`](https://nateoconnellphd.github.io/omnireg/reference/cure.md)
   : Cure models
-- [`meta_reg()`](https://nateoconnellphd.github.io/omnireg/reference/meta_reg.md)
+- [`meta()`](https://nateoconnellphd.github.io/omnireg/reference/meta.md)
   : Meta-analysis and meta-regression
 - [`meta_mh()`](https://nateoconnellphd.github.io/omnireg/reference/meta_mh.md)
   : Mantel-Haenszel and Peto meta-analysis of 2 x 2 tables
@@ -1840,7 +1842,7 @@ own term.
   : E-values for unmeasured confounding
 - [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md)
   : Causal mediation analysis
-- [`reg_med()`](https://nateoconnellphd.github.io/omnireg/reference/reg_med.md)
+- [`reg_medspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medspec.md)
   : Mediator models for reg()
 - [`reg_medsens()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medsens.md)
   : Sensitivity analysis for causal mediation
@@ -2003,15 +2005,15 @@ own term.
   plot
 - [`reg_tidy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tidy.md)
   : Tidy coefficient table
-- [`tidy.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
+- [`tidy(`*`<regfit>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_effects()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_anova()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_mfx()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   [`tidy.reg_mi()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md)
   : Tidy a fitted model
-- [`glance.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/glance.regfit.md)
+- [`glance(`*`<regfit>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/glance.regfit.md)
   : Glance at a fitted model
-- [`augment.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/augment.regfit.md)
+- [`augment(`*`<regfit>`*`)`](https://nateoconnellphd.github.io/omnireg/reference/augment.regfit.md)
   : Augment data with fitted values and residuals
 
 ## Bayesian fits

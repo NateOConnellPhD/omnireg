@@ -18,7 +18,7 @@ reg_vcov_smooth(fit, unconditional = FALSE)
 
 - fit:
 
-  an regfit with smooth terms
+  a model fitted by reg() with smooth terms
 
 - unconditional:
 

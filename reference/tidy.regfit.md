@@ -8,7 +8,8 @@ conditional SDs).
 ## Usage
 
 ``` r
-tidy.regfit(
+# S3 method for class 'regfit'
+tidy(
   x,
   effects = c("fixed", "ran_pars"),
   conf.int = TRUE,

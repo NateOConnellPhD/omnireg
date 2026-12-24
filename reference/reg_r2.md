@@ -16,4 +16,4 @@ reg_r2(fit)
 
 - fit:
 
-  an regfit
+  a model fitted by reg()

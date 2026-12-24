@@ -12,7 +12,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/index.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/news/index.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/Surv.html</loc></url>
-<url><loc>https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/aalen.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/acat.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/addhaz.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/aft.html</loc></url>
@@ -25,7 +25,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/cox.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/cratio.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/cumulative.html</loc></url>
-<url><loc>https://nateoconnellphd.github.io/omnireg/reference/cure_reg.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/cure.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/drop1.regfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/effects.regfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/fine_gray.html</loc></url>
@@ -34,8 +34,8 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/glance.regfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/ic_cox.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/index.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/meta.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/meta_mh.html</loc></url>
-<url><loc>https://nateoconnellphd.github.io/omnireg/reference/meta_reg.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/multinomial.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/numFactor.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/omnireg-internal.html</loc></url>
@@ -45,10 +45,10 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/predict.reg_icfg.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/predict.reg_penmm.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/predict.regfit.html</loc></url>
-<url><loc>https://nateoconnellphd.github.io/omnireg/reference/pseudo_reg.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/pseudo_obs.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/psurv.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/pw_exp.html</loc></url>
-<url><loc>https://nateoconnellphd.github.io/omnireg/reference/quantile_reg.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/quantile_family.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/rcs.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reexports.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg.html</loc></url>
@@ -93,9 +93,9 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_mcf.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_mcmc_plot.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_means.html</loc></url>
-<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_med.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_medsens.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_medspec.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_mi.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_msfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_msprep.html</loc></url>
@@ -148,7 +148,7 @@
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_vcov_smooth.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_vif.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/reg_zph.html</loc></url>
-<url><loc>https://nateoconnellphd.github.io/omnireg/reference/rmst_reg.html</loc></url>
+<url><loc>https://nateoconnellphd.github.io/omnireg/reference/rmst.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/robust.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/simulate.regfit.html</loc></url>
 <url><loc>https://nateoconnellphd.github.io/omnireg/reference/summary.regfit.html</loc></url>

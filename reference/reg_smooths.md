@@ -17,7 +17,7 @@ reg_smooths(fit, part = c("cond", "zi", "disp"))
 
 - fit:
 
-  an regfit with smooth terms
+  a model fitted by reg() with smooth terms
 
 - part:
 

@@ -8,7 +8,8 @@ without random effects .hat, .cooksd and .std.resid; for mixed models
 ## Usage
 
 ``` r
-augment.regfit(
+# S3 method for class 'regfit'
+augment(
   x,
   data = NULL,
   newdata = NULL,

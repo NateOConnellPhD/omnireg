@@ -121,7 +121,7 @@ quantiles and censored data use the same call with another family:
 [`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md),
 [`cumulative()`](https://nateoconnellphd.github.io/omnireg/reference/cumulative.md),
 [`multinomial()`](https://nateoconnellphd.github.io/omnireg/reference/multinomial.md),
-`quantile_reg(tau)`, `aft("weibull")`, and a
+`quantile_family(tau)`, `aft("weibull")`, and a
 [`Surv()`](https://nateoconnellphd.github.io/omnireg/reference/Surv.md)
 response gives a Cox model.
 [`?reg_families`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md)

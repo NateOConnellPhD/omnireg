@@ -32,7 +32,7 @@ effects(
 
 - object:
 
-  an regfit
+  a model fitted by reg()
 
 - specs:
 

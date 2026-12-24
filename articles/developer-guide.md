@@ -78,14 +78,14 @@ a reference implementation, an exact result or finite differences.
 
 ## Versioning
 
-omnireg follows semantic versioning. Within 1.x, a stable function keeps
-its arguments and the meaning of its results; a change that would break
-code is made only after a deprecation that warns for at least one minor
-release. Experimental parts (the README’s Maturity table and the
-Lifecycle section of their help pages) may change in a minor release,
-with a NEWS entry. Numerical results of stable functions change only
-when a bug is fixed or an optimum is found more accurately, and NEWS
-says so.
+omnireg follows semantic versioning from its first CRAN release. From
+then on, within a major version, a stable function keeps its arguments
+and the meaning of its results; a change that would break code is made
+only after a deprecation that warns for at least one minor release.
+Experimental parts (the README’s Maturity table and the Lifecycle
+section of their help pages) may change in a minor release, with a NEWS
+entry. Numerical results of stable functions change only when a bug is
+fixed or an optimum is found more accurately, and NEWS says so.
 
 ## How a fit runs
 

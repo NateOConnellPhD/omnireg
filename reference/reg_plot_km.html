@@ -58,10 +58,10 @@ breaks, all in one ggplot2 object (the table is a second panel sharing the time 
 <span>  <span class="va">formula</span>,</span>
 <span>  <span class="va">data</span>,</span>
 <span>  fun <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"surv"</span>, <span class="st">"event"</span><span class="op">)</span>,</span>
-<span>  conf.int <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  conf_int <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
-<span>  conf.type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
-<span>  risk.table <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  conf_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log"</span>, <span class="st">"log-log"</span>, <span class="st">"plain"</span><span class="op">)</span>,</span>
+<span>  risk_table <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  censor <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  pval <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  breaks <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -87,15 +87,15 @@ breaks, all in one ggplot2 object (the table is a second panel sharing the time 
 <dd><p>"surv" (survival) or "event" (cumulative incidence 1 - S)</p></dd>
 
 
-<dt id="arg-conf-int">conf.int<a class="anchor" aria-label="anchor" href="#arg-conf-int"></a></dt>
+<dt id="arg-conf-int">conf_int<a class="anchor" aria-label="anchor" href="#arg-conf-int"></a></dt>
 <dd><p>draw confidence bands</p></dd>
 
 
-<dt id="arg-level-conf-type">level, conf.type<a class="anchor" aria-label="anchor" href="#arg-level-conf-type"></a></dt>
+<dt id="arg-level-conf-type">level, conf_type<a class="anchor" aria-label="anchor" href="#arg-level-conf-type"></a></dt>
 <dd><p>confidence level and scale (as reg_km_table())</p></dd>
 
 
-<dt id="arg-risk-table">risk.table<a class="anchor" aria-label="anchor" href="#arg-risk-table"></a></dt>
+<dt id="arg-risk-table">risk_table<a class="anchor" aria-label="anchor" href="#arg-risk-table"></a></dt>
 <dd><p>add the numbers at risk</p></dd>
 
 

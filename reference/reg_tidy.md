@@ -5,14 +5,14 @@ Tidy coefficient table
 ## Usage
 
 ``` r
-reg_tidy(x, effects = c("fixed", "random", "all"), ...)
+reg_tidy(fit, effects = c("fixed", "random", "all"), ...)
 ```
 
 ## Arguments
 
-- x:
+- fit:
 
-  an regfit
+  a model fitted by reg()
 
 - effects:
 

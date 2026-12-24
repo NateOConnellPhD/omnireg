@@ -13,7 +13,7 @@ simulate(object, nsim = 1, seed = NULL, re.form = NA, ...)
 
 - object:
 
-  an regfit
+  a model fitted by reg()
 
 - nsim:
 

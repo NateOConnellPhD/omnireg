@@ -13,8 +13,8 @@ whose call is refitted to each bootstrap sample; or a data frame, with
 
 ``` r
 reg_boot(
-  x,
-  nsim = 500,
+  fit,
+  B = 500,
   seed = NULL,
   level = 0.95,
   FUN = NULL,
@@ -30,11 +30,11 @@ reg_boot(
 
 ## Arguments
 
-- x:
+- fit:
 
   a model fitted by reg(), or a data frame
 
-- nsim:
+- B:
 
   number of bootstrap replicates
 
@@ -60,7 +60,7 @@ reg_boot(
 - statistic:
 
   function of the refit (or of the refit and its data; of the data when
-  `x` is a data frame) returning a numeric vector
+  `fit` is a data frame) returning a numeric vector
 
 - ci:
 
@@ -85,20 +85,20 @@ reg_boot(
 ## Value
 
 an object of class "reg_boot": `ci` (term, estimate, boot.se, bias,
-conf.low, conf.high, p.value), `replicates` (nsim x statistics; failed
+conf.low, conf.high, p.value), `replicates` (B x statistics; failed
 refits are NA rows), `estimate`, and the settings
 
 ## Details
 
 The statistic is any function of the refitted model returning a numeric
 vector (named, ideally): estimated marginal means or contrasts from
-[`effects()`](https://rdrr.io/r/stats/effects.html), marginal effects,
-predictions at given covariate values, the AUC, R-squared, an ICC,
-survival or RMST at a time point, mediation effects, a ratio of two
-coefficients, and so on. A function of two arguments gets the refit and
-the resampled data. The default is the fixed effects, the thresholds of
-ordinal models, the random-effect standard deviations and correlations,
-and the residual SD.
+[`effects.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/effects.regfit.md),
+marginal effects, predictions at given covariate values, the AUC,
+R-squared, an ICC, survival or RMST at a time point, mediation effects,
+a ratio of two coefficients, and so on. A function of two arguments gets
+the refit and the resampled data. The default is the fixed effects, the
+thresholds of ordinal models, the random-effect standard deviations and
+correlations, and the residual SD.
 
 Resampling (`type`):
 
@@ -151,7 +151,7 @@ set.seed(1)
 d <- data.frame(g = factor(rep(1:20, each = 6)), trt = rep(c("a", "b"), 60), x = rnorm(120))
 d$y <- rnorm(20)[d$g] + 0.5 * (d$trt == "b") + d$x + rnorm(120)
 f <- reg(y ~ trt + x + (1 | g), d)
-reg_boot(f, nsim = 200, seed = 1)                          # clusters resampled
+reg_boot(f, B = 200, seed = 1)                          # clusters resampled
 #> Bootstrap (20 clusters of g resampled): 200 of 200 refits succeeded; 95% percentile intervals
 #>                term estimate boot.se      bias conf.low conf.high p.value
 #>         (Intercept)  -0.2723 0.22510  0.002034  -0.7635     0.165   0.244
@@ -160,13 +160,13 @@ reg_boot(f, nsim = 200, seed = 1)                          # clusters resampled
 #>  sd(g: (Intercept))   0.8023 0.15580 -0.042210   0.4778     1.087   0.005
 #>               sigma   1.0830 0.06165 -0.011870   0.9476     1.190   0.005
 # any quantity: the contrast of the two arms
-reg_boot(f, nsim = 200, seed = 1, ci = "bca",
+reg_boot(f, B = 200, seed = 1, ci = "bca",
          statistic = function(m) effects(m, ~ trt, adjust = "none")$contrasts$estimate)
 #> Bootstrap (20 clusters of g resampled): 200 of 200 refits succeeded; 95% bca intervals
 #>  term estimate boot.se     bias conf.low conf.high p.value
 #>    t1  -0.5536    0.21 -0.01632   -1.017   -0.1228   0.020
 # any analysis of the data
-reg_boot(d, nsim = 200, seed = 1, cluster = "g",
+reg_boot(d, B = 200, seed = 1, cluster = "g",
          statistic = function(dd) diff(tapply(dd$y, dd$trt, median)))
 #> Bootstrap (20 clusters of g resampled): 200 of 200 refits succeeded; 95% percentile intervals
 #>  term estimate boot.se      bias conf.low conf.high p.value

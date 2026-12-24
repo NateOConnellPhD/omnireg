@@ -17,7 +17,7 @@ reg_concurvity(fit, full = TRUE)
 
 - fit:
 
-  an regfit with smooth terms
+  a model fitted by reg() with smooth terms
 
 - full:
 

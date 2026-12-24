@@ -8,7 +8,9 @@ instead of multiplying it. The estimator is in closed form (Lin and Ying
 (sandwich of the estimating-function residuals) by default, or
 model-based. Right-censored and counting-process (delayed entry,
 time-varying covariates) data. The cumulative baseline hazard is
-returned. timereg's `aalen()` with `const()` terms fits the same model.
+returned. timereg's
+[`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
+with `const()` terms fits the same model.
 
 ## Usage
 

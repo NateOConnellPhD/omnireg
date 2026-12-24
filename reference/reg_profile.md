@@ -14,7 +14,7 @@ reg_profile(fit, level = 0.95, which = c("all", "fixed", "random"))
 
 - fit:
 
-  an regfit
+  a model fitted by reg()
 
 - level:
 

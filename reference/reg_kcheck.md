@@ -13,20 +13,20 @@ mgcv, the p-value is random.
 ## Usage
 
 ``` r
-reg_kcheck(fit, subsample = 5000, n.rep = 400, seed = NULL)
+reg_kcheck(fit, subsample = 5000, nsim = 400, seed = NULL)
 ```
 
 ## Arguments
 
 - fit:
 
-  an regfit with smooth terms
+  a model fitted by reg() with smooth terms
 
 - subsample:
 
   rows used when there are more (a random subsample)
 
-- n.rep:
+- nsim:
 
   permutations for the p-value
 

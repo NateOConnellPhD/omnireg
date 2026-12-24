@@ -24,7 +24,7 @@ predict(
 
 - object:
 
-  an regfit
+  a model fitted by reg()
 
 - newdata:
 

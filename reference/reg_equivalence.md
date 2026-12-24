@@ -9,12 +9,12 @@ std.error and df columns.
 ## Usage
 
 ``` r
-reg_equivalence(x, bounds, alpha = 0.05, which = c("contrasts", "means"))
+reg_equivalence(fit, bounds, alpha = 0.05, which = c("contrasts", "means"))
 ```
 
 ## Arguments
 
-- x:
+- fit:
 
   a fit, an effects() result, or a data frame with estimate, std.error
   (and df)

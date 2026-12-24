@@ -31,7 +31,7 @@ plot(
 
 - x:
 
-  an regfit
+  a reg() fit
 
 - type:
 
@@ -91,7 +91,7 @@ plot(
 - ...:
 
   passed to effects() for type = "effects"; for type = "smooths": term,
-  residuals (add partial residuals), n2, too.far, unconditional, rug,
+  residuals (add partial residuals), n2, too_far, unconditional, rug,
   part ("cond", "zi", "disp"); for type = "derivatives": term, order,
   interval ("pointwise" or "simultaneous"), nsim, seed
 

@@ -21,7 +21,7 @@ reg_trimfill(fit, side = NULL, estimator = c("L0", "R0", "Q0"), maxiter = 100)
 
 - fit:
 
-  a meta-analysis from `reg(yi ~ 1, data, family = meta_reg(~ vi))`
+  a meta-analysis from `reg(yi ~ 1, data, family = meta(~ vi))`
 
 - side:
 

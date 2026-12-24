@@ -58,8 +58,8 @@ sample; or a data frame, with <code>statistic</code> the whole analysis from the
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reg_boot</span><span class="op">(</span></span>
-<span>  <span class="va">x</span>,</span>
-<span>  nsim <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  <span class="va">fit</span>,</span>
+<span>  B <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  FUN <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -77,11 +77,11 @@ sample; or a data frame, with <code>statistic</code> the whole analysis from the
     <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
 
 
-<dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
+<dl><dt id="arg-fit">fit<a class="anchor" aria-label="anchor" href="#arg-fit"></a></dt>
 <dd><p>a model fitted by reg(), or a data frame</p></dd>
 
 
-<dt id="arg-nsim">nsim<a class="anchor" aria-label="anchor" href="#arg-nsim"></a></dt>
+<dt id="arg-b">B<a class="anchor" aria-label="anchor" href="#arg-b"></a></dt>
 <dd><p>number of bootstrap replicates</p></dd>
 
 
@@ -104,7 +104,7 @@ and GEE, "case" otherwise)</p></dd>
 
 
 <dt id="arg-statistic">statistic<a class="anchor" aria-label="anchor" href="#arg-statistic"></a></dt>
-<dd><p>function of the refit (or of the refit and its data; of the data when <code>x</code> is a data frame)
+<dd><p>function of the refit (or of the refit and its data; of the data when <code>fit</code> is a data frame)
 returning a numeric vector</p></dd>
 
 
@@ -131,12 +131,12 @@ returning a numeric vector</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>an object of class "reg_boot": <code>ci</code> (term, estimate, boot.se, bias, conf.low, conf.high, p.value),
-<code>replicates</code> (nsim x statistics; failed refits are NA rows), <code>estimate</code>, and the settings</p>
+<code>replicates</code> (B x statistics; failed refits are NA rows), <code>estimate</code>, and the settings</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The statistic is any function of the refitted model returning a numeric vector (named, ideally): estimated
-marginal means or contrasts from <code><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects()</a></code>, marginal effects, predictions at given covariate values, the AUC,
+marginal means or contrasts from <code><a href="effects.regfit.html">effects.regfit()</a></code>, marginal effects, predictions at given covariate values, the AUC,
 R-squared, an ICC, survival or RMST at a time point, mediation effects, a ratio of two coefficients, and so on.
 A function of two arguments gets the refit and the resampled data. The default is the fixed effects, the
 thresholds of ordinal models, the random-effect standard deviations and correlations, and the residual SD.</p>
@@ -169,7 +169,7 @@ data, so that they are resampled with it.</p>
 <span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>g <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">20</span>, each <span class="op">=</span> <span class="fl">6</span><span class="op">)</span><span class="op">)</span>, trt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a"</span>, <span class="st">"b"</span><span class="op">)</span>, <span class="fl">60</span><span class="op">)</span>, x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">d</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">20</span><span class="op">)</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">g</span><span class="op">]</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">trt</span> <span class="op">==</span> <span class="st">"b"</span><span class="op">)</span> <span class="op">+</span> <span class="va">d</span><span class="op">$</span><span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">g</span><span class="op">)</span>, <span class="va">d</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">reg_boot</span><span class="op">(</span><span class="va">f</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>                          <span class="co"># clusters resampled</span></span></span>
+<span class="r-in"><span><span class="fu">reg_boot</span><span class="op">(</span><span class="va">f</span>, B <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>                          <span class="co"># clusters resampled</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Bootstrap (20 clusters of g resampled): 200 of 200 refits succeeded; 95% percentile intervals</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                term estimate boot.se      bias conf.low conf.high p.value</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         (Intercept)  -0.2723 0.22510  0.002034  -0.7635     0.165   0.244</span>
@@ -178,13 +178,13 @@ data, so that they are resampled with it.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  sd(g: (Intercept))   0.8023 0.15580 -0.042210   0.4778     1.087   0.005</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               sigma   1.0830 0.06165 -0.011870   0.9476     1.190   0.005</span>
 <span class="r-in"><span><span class="co"># any quantity: the contrast of the two arms</span></span></span>
-<span class="r-in"><span><span class="fu">reg_boot</span><span class="op">(</span><span class="va">f</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, ci <span class="op">=</span> <span class="st">"bca"</span>,</span></span>
+<span class="r-in"><span><span class="fu">reg_boot</span><span class="op">(</span><span class="va">f</span>, B <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, ci <span class="op">=</span> <span class="st">"bca"</span>,</span></span>
 <span class="r-in"><span>         statistic <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects</a></span><span class="op">(</span><span class="va">m</span>, <span class="op">~</span> <span class="va">trt</span>, adjust <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span><span class="op">$</span><span class="va">contrasts</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Bootstrap (20 clusters of g resampled): 200 of 200 refits succeeded; 95% bca intervals</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  term estimate boot.se     bias conf.low conf.high p.value</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    t1  -0.5536    0.21 -0.01632   -1.017   -0.1228   0.020</span>
 <span class="r-in"><span><span class="co"># any analysis of the data</span></span></span>
-<span class="r-in"><span><span class="fu">reg_boot</span><span class="op">(</span><span class="va">d</span>, nsim <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, cluster <span class="op">=</span> <span class="st">"g"</span>,</span></span>
+<span class="r-in"><span><span class="fu">reg_boot</span><span class="op">(</span><span class="va">d</span>, B <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>, cluster <span class="op">=</span> <span class="st">"g"</span>,</span></span>
 <span class="r-in"><span>         statistic <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">dd</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">dd</span><span class="op">$</span><span class="va">y</span>, <span class="va">dd</span><span class="op">$</span><span class="va">trt</span>, <span class="va">median</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Bootstrap (20 clusters of g resampled): 200 of 200 refits succeeded; 95% percentile intervals</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  term estimate boot.se      bias conf.low conf.high p.value</span>

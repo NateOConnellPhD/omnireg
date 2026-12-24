@@ -72,14 +72,14 @@ from \(N(0, \hat\Omega)\); for each draw the target is the minimizer of
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reg_sampling_law</span><span class="op">(</span><span class="va">object</span>, signals <span class="op">=</span> <span class="cn">NULL</span>, nsim <span class="op">=</span> <span class="fl">300</span>, ncopy <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reg_sampling_law</span><span class="op">(</span><span class="va">fit</span>, signals <span class="op">=</span> <span class="cn">NULL</span>, nsim <span class="op">=</span> <span class="fl">300</span>, ncopy <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
     <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
 
 
-<dl><dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
+<dl><dt id="arg-fit">fit<a class="anchor" aria-label="anchor" href="#arg-fit"></a></dt>
 <dd><p>a <code><a href="reg.html">reg()</a></code> fit tuned by O'Connell's procedure (lasso, with an intercept, without
 observation weights; gaussian, binomial or Poisson)</p></dd>
 

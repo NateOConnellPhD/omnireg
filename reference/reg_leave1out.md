@@ -13,4 +13,4 @@ reg_leave1out(fit)
 
 - fit:
 
-  a meta-analysis from `reg(..., family = meta_reg())`
+  a meta-analysis from `reg(..., family = meta())`

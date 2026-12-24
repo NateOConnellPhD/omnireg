@@ -30,17 +30,17 @@ of model, so nothing needs a second fitting function:
 | Residual correlation within clusters (gls/lme) | `reg(y ~ x + (1 \| g), d, correlation = corAR1(form = ~ t \| g))` |
 | GEE (also ordinal; IPW for dropout) | `reg(y ~ x, d, family = binomial, id = g, corstr = "exchangeable")`, [`reg_ipw_gee()`](https://nateoconnellphd.github.io/omnireg/reference/reg_ipw_gee.md) |
 | Survey-weighted models | `reg(y ~ x, design = svy_design(...))` |
-| Robust and quantile regression | `reg(y ~ x, d, family = robust())`, `reg(y ~ x + (1 \| g), d, family = quantile_reg(0.5))` |
+| Robust and quantile regression | `reg(y ~ x, d, family = robust())`, `reg(y ~ x + (1 \| g), d, family = quantile_family(0.5))` |
 | Cox, Fine-Gray, frailty, interval-censored Cox | `reg(Surv(t, d) ~ x + strata(s) + (1 \| g), d)`, `family = fine_gray("cause")`, [`ic_cox()`](https://nateoconnellphd.github.io/omnireg/reference/ic_cox.md) |
 | Parametric survival (AFT, flexible, piecewise) | `family = aft("weibull")`, `psurv("gengamma")`, [`flexsurv_rp()`](https://nateoconnellphd.github.io/omnireg/reference/flexsurv_rp.md), [`pw_exp()`](https://nateoconnellphd.github.io/omnireg/reference/pw_exp.md) |
-| RMST regression, pseudo-observations, additive hazards | `family = rmst_reg(tau)`, `pseudo_reg(...)`, [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md) |
+| RMST regression, pseudo-observations, additive hazards | `family = rmst(tau)`, `pseudo_obs(...)`, [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md) |
 | Penalized regression (also with random effects) | `reg(y ~ ., d, penalty = lasso())` |
 | Bayesian fits of any of the likelihood models | `reg(..., method = "bayes", prior = reg_prior(...))` |
 | Nonlinear mixed models | `reg(y ~ SSlogis(x, A, m, s), d, nonlinear = reg_nlspec(...))` |
 | Several responses with shared random effects | `reg(list(y1 ~ x, y2 ~ x), d, multi = reg_mvspec(~ 1 \| id))` |
 | Joint longitudinal and survival models | `reg(y ~ t + (1 \| id), long, joint = reg_jmspec(...))` |
 | Average treatment effects (IPW, AIPW) | `reg(y ~ a, d, causal = reg_causalspec(a ~ x))` |
-| Causal mediation | `reg(y ~ a + m + x, d, mediation = reg_med(m ~ a + x, treatment = "a"))` |
+| Causal mediation | `reg(y ~ a + m + x, d, mediation = reg_medspec(m ~ a + x, treatment = "a"))` |
 
 The arguments of
 [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md):
@@ -69,8 +69,8 @@ The arguments of
 | waves         | NULL                         |
 | Mv            | 1                            |
 | R             | NULL                         |
-| scale.fix     | FALSE                        |
-| scale.value   | 1                            |
+| scale_fix     | FALSE                        |
+| scale_value   | 1                            |
 | prior         | NULL                         |
 | chains        | 4                            |
 | iter          | 2000                         |
@@ -140,12 +140,12 @@ hurdle (zeros only from the zero model). Further families:
 (adjacent category), `tobit(left, right)`, `fine_gray(cause)`,
 [`cox()`](https://nateoconnellphd.github.io/omnireg/reference/cox.md),
 [`robust()`](https://nateoconnellphd.github.io/omnireg/reference/robust.md)
-(MM and Huber estimation), `quantile_reg(tau)`,
+(MM and Huber estimation), `quantile_family(tau)`,
 [`psurv()`](https://nateoconnellphd.github.io/omnireg/reference/psurv.md),
 [`flexsurv_rp()`](https://nateoconnellphd.github.io/omnireg/reference/flexsurv_rp.md),
 [`pw_exp()`](https://nateoconnellphd.github.io/omnireg/reference/pw_exp.md),
-[`rmst_reg()`](https://nateoconnellphd.github.io/omnireg/reference/rmst_reg.md),
-[`pseudo_reg()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_reg.md),
+[`rmst()`](https://nateoconnellphd.github.io/omnireg/reference/rmst.md),
+[`pseudo_obs()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_obs.md),
 [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md).
 Each has a help page in Part II.
 
@@ -215,7 +215,7 @@ model. Fixed-term splines: [`ns()`](https://rdrr.io/r/splines/ns.html),
 [`group_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
 [`sparse_group_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
 [`adaptive_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
-with shared arguments (`penalty.factor`, `lambda`, `nlambda`,
+with shared arguments (`penalty_factor`, `lambda`, `nlambda`,
 `standardize`, limits, `relax`).
 [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md)
 chooses the penalty: O’Connell’s certified repeated K-fold procedure
@@ -261,7 +261,7 @@ Fine-Gray models
 ([`fine_gray()`](https://nateoconnellphd.github.io/omnireg/reference/fine_gray.md),
 delayed entry included; interval-censored competing risks with
 `event =`), cure models
-([`cure_reg()`](https://nateoconnellphd.github.io/omnireg/reference/cure_reg.md)),
+([`cure()`](https://nateoconnellphd.github.io/omnireg/reference/cure.md)),
 relative survival (`bhazard =` in
 [`flexsurv_rp()`](https://nateoconnellphd.github.io/omnireg/reference/flexsurv_rp.md)
 and
@@ -283,10 +283,10 @@ Parametric models: AFT families with left truncation,
 [`pw_exp()`](https://nateoconnellphd.github.io/omnireg/reference/pw_exp.md).
 Restricted means:
 [`reg_rmst()`](https://nateoconnellphd.github.io/omnireg/reference/reg_rmst.md),
-[`rmst_reg()`](https://nateoconnellphd.github.io/omnireg/reference/rmst_reg.md);
+[`rmst()`](https://nateoconnellphd.github.io/omnireg/reference/rmst.md);
 pseudo-observations of survival, RMST, cumulative incidence and time
 lost
-([`pseudo_reg()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_reg.md));
+([`pseudo_obs()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_obs.md));
 additive hazards
 ([`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md));
 log-rank tests
@@ -584,7 +584,7 @@ dgm <- function(p) {
 pw <- reg_power_sim(dgm, y ~ arm + (1 | cluster), test = "armtreatment",
                     grid = list(k = c(10, 20, 30), icc = c(0.02, 0.1)), nsim = 100, seed = 1)
 pw
-#> Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals
+#> Simulation power: 6 grid points x 100 replicates (1.0 s); 95% Clopper-Pearson intervals
 #>   k  icc power conf.low conf.high n_ok failed
 #>  10 0.02  0.47    0.369     0.572  100      0
 #>  20 0.02  0.68    0.579     0.770  100      0
@@ -653,8 +653,8 @@ reg(
   waves = NULL,
   Mv = 1,
   R = NULL,
-  scale.fix = FALSE,
-  scale.value = 1,
+  scale_fix = FALSE,
+  scale_value = 1,
   prior = NULL,
   chains = 4,
   iter = 2000,
@@ -683,7 +683,7 @@ reg(
 |----|----|
 | `formula` | lme4-style formula. Random-effects terms: (1 \| g), (1 + x \| g), (x \|\| g), nested (1 \| a/b) and crossed terms. Covariance structures wrap a term: diag(), homdiag(), cs(), homcs(), ar1(), hetar1(), toep(), homtoep(), propto(term, K); us() is the default. Penalized smooths: s(x), s(x, by = f), te(x, z) (mgcv bases, smoothing parameters by (RE)ML). Regression splines ns(), bs(), poly() and rcs() can be used as fixed terms. |
 | `data` | data frame |
-| `family` | gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(), cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an ordered-factor response is modeled as continuous on its level codes 1, …, K (with a warning when `family` is not given, pointing to cumulative()); an unordered factor or character response stops. |
+| `family` | gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(), cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an ordered-factor response is modeled as continuous on its level codes 1, …, K (with a warning when `family` is not given, pointing to cumulative()); an unordered factor or character response stops. A family written as a call to its constructor, such as [`cox()`](https://nateoconnellphd.github.io/omnireg/reference/cox.md) or [`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md), is omnireg’s even where a package attached later (timereg, glmmTMB, VGAM) has a function of that name; so is a penalty such as [`ridge()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md) (survival). |
 | `REML` | restricted maximum likelihood. The default (NULL) is TRUE for linear mixed models (profiled REML) and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in the Laplace approximation (flat prior), as glmmTMB’s REML = TRUE. |
 | `weights` | prior weights (precision weights for gaussian; for binomial with a proportion response, the number of trials), or a residual variance function ([`var_ident()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md), [`var_power()`](https://nateoconnellphd.github.io/omnireg/reference/var_ident.md), …; nlme’s are accepted) |
 | `offset` | offset added to the linear predictor |
@@ -703,7 +703,7 @@ reg(
 | `waves` | GEE: position of each observation within its cluster (time); default the data order |
 | `Mv` | GEE: number of lags for "m-dependent" |
 | `R` | GEE: the working correlation matrix for corstr = "fixed" (one row per wave) |
-| `scale.fix`, `scale.value` | GEE: fix the scale parameter at scale.value instead of estimating it |
+| `scale_fix`, `scale_value` | GEE: fix the scale parameter at scale_value instead of estimating it |
 | `prior` | priors for method = "bayes", from reg_prior(); default flat on fixed effects, uniform on SDs, LKJ(1) |
 | `chains`, `iter`, `warmup` | number of chains, iterations per chain (including warmup), warmup iterations |
 | `adapt_delta` | target acceptance rate of the step-size adaptation (raise toward 0.95 after divergences) |
@@ -715,7 +715,7 @@ reg(
 | `discrete` | for large data with smooth terms (as mgcv’s `bam(discrete = TRUE)`): the smooths’ covariates are rounded to an equal-spaced grid (1000 values for one-variable smooths, 200 per axis for two-variable smooths, 40 for more; or a number of values given here), and the engine forms its cross-products over the distinct basis rows instead of all observations. An approximation: the fit is the model for the rounded covariates. |
 | `pql` | fit binomial and poisson models by penalized quasi-likelihood (performance iteration, as [`mgcv::bam`](https://rdrr.io/pkg/mgcv/man/bam.html)): each step fits the weighted gaussian working model by REML (or ML), with the scale held at 1. Much faster than the Laplace fit for large data; the estimates are PQL’s, which can be biased for binary data with large variance components. Every method then works on the fit as usual. With a `penalty` and random effects, `pql = TRUE` fits the penalized GLMM by penalized quasi-likelihood (as glmmLasso) instead of the penalized Laplace likelihood. |
 | `design` | a complex survey design from svy_design(): design-weighted estimates with linearization standard errors. With random effects (one grouping factor, Gaussian, binomial or Poisson), a two-level model by multilevel pseudo-likelihood with `svy_design(weights = ~ cluster_weight + unit_weight)` and the design-based sandwich covariance |
-| `mediation` | causal mediation: [`reg_med()`](https://nateoconnellphd.github.io/omnireg/reference/reg_med.md) with the mediator models; `formula` is then the outcome model, each mediator model is fitted with the same data, weights and other arguments, and the result is that of [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md) on the fits |
+| `mediation` | causal mediation: [`reg_medspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medspec.md) with the mediator models; `formula` is then the outcome model, each mediator model is fitted with the same data, weights and other arguments, and the result is that of [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md) on the fits |
 | `nonlinear` | nonlinear mixed model: [`reg_nlspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is `⁠response ~ nonlinear expression⁠` (fitted by [`reg_nl()`](https://nateoconnellphd.github.io/omnireg/reference/reg_nl.md)) |
 | `multi` | several responses with shared random effects and correlated residuals: [`reg_mvspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is a list of formulas, one per response (fitted by [`reg_multi()`](https://nateoconnellphd.github.io/omnireg/reference/reg_multi.md)) |
 | `joint` | joint longitudinal and survival model: [`reg_jmspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md); `formula` is the longitudinal mixed model, fitted first, then the joint model by [`reg_joint()`](https://nateoconnellphd.github.io/omnireg/reference/reg_joint.md) |
@@ -1239,11 +1239,11 @@ reg_multi(formulas, data, random, residual = c("us", "diag"), REML = TRUE, ...)
 
 #### Quantile regression family
 
-Topics: `quantile_reg`
+Topics: `quantile_family`
 
 ##### Description
 
-`reg(y ~ x, data, family = quantile_reg(0.5))` fits the conditional
+`reg(y ~ x, data, family = quantile_family(0.5))` fits the conditional
 tau-quantile by minimizing the check loss, as quantreg’s rq().
 `summary(fit, vcov = )` chooses the standard errors: "nid" (default;
 Hendricks- Koenker sandwich with a local sparsity estimate), "iid",
@@ -1255,7 +1255,7 @@ fits several quantiles and plots the coefficients across them.
 ##### Usage
 
 ``` R
-quantile_reg(tau = 0.5, nK = 9L)
+quantile_family(tau = 0.5, nK = 9L)
 ```
 
 ##### Arguments
@@ -1268,19 +1268,19 @@ quantile_reg(tau = 0.5, nK = 9L)
 ##### Details
 
 With one random-effects term,
-`reg(y ~ x + (1 | g), data, family = quantile_reg(tau))` fits a linear
-quantile mixed model (Geraci and Bottai 2014; lqmm): asymmetric Laplace
-errors at quantile tau and Gaussian random effects, so the coefficients
-are conditional tau-quantile effects given the random effects. One
-random effect per group (a random intercept, or a single random slope)
-has an exact marginal likelihood (no quadrature). With several random
-effects per group the random intercept is still integrated exactly given
-the others, which leaves a smooth integrand for an `nK`-point
-Gauss-Hermite rule in the remaining dimensions, centred and scaled at
-each group’s posterior (lqmm applies a fixed rule to the non-smooth
-integrand in every dimension). `summary(fit, vcov = )`: "sandwich"
-(default; cluster-robust sandwich of the working likelihood), "model" or
-"boot" (cluster bootstrap).
+`reg(y ~ x + (1 | g), data, family = quantile_family(tau))` fits a
+linear quantile mixed model (Geraci and Bottai 2014; lqmm): asymmetric
+Laplace errors at quantile tau and Gaussian random effects, so the
+coefficients are conditional tau-quantile effects given the random
+effects. One random effect per group (a random intercept, or a single
+random slope) has an exact marginal likelihood (no quadrature). With
+several random effects per group the random intercept is still
+integrated exactly given the others, which leaves a smooth integrand for
+an `nK`-point Gauss-Hermite rule in the remaining dimensions, centred
+and scaled at each group’s posterior (lqmm applies a fixed rule to the
+non-smooth integrand in every dimension). `summary(fit, vcov = )`:
+"sandwich" (default; cluster-robust sandwich of the working likelihood),
+"model" or "boot" (cluster bootstrap).
 
 #### Quantile regression at several quantiles
 
@@ -1288,11 +1288,12 @@ Topics: `reg_quantiles`
 
 ##### Description
 
-Fits `reg(formula, data, family = quantile_reg(tau))` for each tau and
-returns the fits with a table of the coefficients and their confidence
-intervals; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of
-the result draws each coefficient against tau (as quantreg’s plot of
-summary.rqs) with the least-squares estimate for reference.
+Fits `reg(formula, data, family = quantile_family(tau))` for each tau
+and returns the fits with a table of the coefficients and their
+confidence intervals;
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) of the result
+draws each coefficient against tau (as quantreg’s plot of summary.rqs)
+with the least-squares estimate for reference.
 
 ##### Usage
 
@@ -1659,21 +1660,21 @@ adaptive_lasso(
   [`coef()`](https://rdrr.io/r/stats/coef.html) and
   [`predict()`](https://rdrr.io/r/stats/predict.html) also take
   `lambda1` and `lambda2`, refitted exactly. Shared arguments used by
-  lava: `penalty.factor` (of the sparse part), `standardize`, `thresh`,
-  `maxit`, `nlambda`, `lambda.min.ratio`, `lambda` (`_1`: a value or a
+  lava: `penalty_factor` (of the sparse part), `standardize`, `thresh`,
+  `maxit`, `nlambda`, `lambda_min_ratio`, `lambda` (`_1`: a value or a
   grid) and `relax`.
 
-Arguments shared by all penalties (passed through `…`): `penalty.factor`
+Arguments shared by all penalties (passed through `…`): `penalty_factor`
 (relative penalty of each column, rescaled to sum to the number of
 columns as in glmnet; 0 leaves a column unpenalized, `Inf` excludes it),
-`exclude`, `lower.limits`, `upper.limits`, `standardize` (default
+`exclude`, `lower_limits`, `upper_limits`, `standardize` (default
 `TRUE`; coefficients are reported on the original scale), `thresh`
 (convergence threshold, default `1e-7`), `maxit`, `dfmax`, `pmax`,
-`nlambda` (default 100), `lambda.min.ratio`, `lambda` (a penalty level,
-which fixes the fit, or a grid), `type.gaussian` (`“covariance”` or
+`nlambda` (default 100), `lambda_min_ratio`, `lambda` (a penalty level,
+which fixes the fit, or a grid), `type_gaussian` (`“covariance”` or
 `“naive”` updates for squared error) and `relax` (report the relaxed
 fit: the unpenalized refit on the selected support); for mixed models
-also `ranef` and `ranef.factor` (random-effect selection, below).
+also `ranef` and `ranef_factor` (random-effect selection, below).
 
 ##### Value
 
@@ -1731,7 +1732,7 @@ exactly at each update of the working response.
 random-effect components (terms `(1 | g)`, `(1 + x || g)` or
 `diag(1 + x | g)`) get the penalty `n_k r_k_k` on `_k ` (relative
 variances for linear mixed models), with adaptive weights
-`r_k = f / _k^{power}` from the unpenalized fit (`ranef.factor` = `f`,
+`r_k = f / _k^{power}` from the unpenalized fit (`ranef_factor` = `f`,
 default 1). A variance is zero exactly when its one-sided score at zero
 is below its penalty, so the selection is a penalized boundary score
 test; the deviance is smooth in the variance on . With selection the
@@ -1975,8 +1976,8 @@ data held fixed.
 
 ``` R
 reg_grid_law(
-  object,
-  R = NULL,
+  fit,
+  nrep = NULL,
   newdata = NULL,
   type = c("link", "response"),
   cov = FALSE,
@@ -1988,8 +1989,8 @@ reg_grid_law(
 
 |  |  |
 |----|----|
-| `object` | a [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) fit tuned by O’Connell’s procedure |
-| `R` | number of partitions in the rerun (default the number used), or `“single”` for the observed frequencies of the stored partitions taken one at a time |
+| `fit` | a [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) fit tuned by O’Connell’s procedure |
+| `nrep` | number of partitions in the rerun (default the number used), or `“single”` for the observed frequencies of the stored partitions taken one at a time |
 | `newdata` | optional data at which to give the mean and standard deviation of predictions |
 | `type` | "link" or "response" for the predictions |
 | `cov` | return the covariance matrix of the coefficients |
@@ -2022,14 +2023,14 @@ at that target.
 ##### Usage
 
 ``` R
-reg_sampling_law(object, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
+reg_sampling_law(fit, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
 ```
 
 ##### Arguments
 
 |  |  |
 |----|----|
-| `object` | a [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) fit tuned by O’Connell’s procedure (lasso, with an intercept, without observation weights; gaussian, binomial or Poisson) |
+| `fit` | a [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) fit tuned by O’Connell’s procedure (lasso, with an intercept, without observation weights; gaussian, binomial or Poisson) |
 | `signals` | optional names or indices of the coefficients to treat as signals |
 | `nsim` | number of simulated datasets (scores) |
 | `ncopy` | number of copies of the score used for each target |
@@ -2097,7 +2098,8 @@ plot(
   ...
 )
 
-tidy.reg_pen(x, ...)
+## S3 method for class 'reg_pen'
+tidy(x, ...)
 ```
 
 ##### Arguments
@@ -2608,11 +2610,11 @@ follow flexsurv’s, so its estimates are directly comparable.
 
 #### Restricted mean survival time regression
 
-Topics: `rmst_reg`
+Topics: `rmst`
 
 ##### Description
 
-`reg(Surv(time, status) ~ x, data, family = rmst_reg(tau))` models the
+`reg(Surv(time, status) ~ x, data, family = rmst(tau))` models the
 restricted mean survival time E\[min(T, tau) \| x\] directly (Tian, Zhao
 and Wei 2014): g(E\[min(T, tau) \| x\]) = x’beta with g the identity
 (differences in mean time) or log (ratios). The estimating equation
@@ -2626,7 +2628,7 @@ conservative). Right-censored data; case weights.
 ##### Usage
 
 ``` R
-rmst_reg(tau, link = c("identity", "log"))
+rmst(tau, link = c("identity", "log"))
 ```
 
 ##### Arguments
@@ -2638,20 +2640,20 @@ rmst_reg(tau, link = c("identity", "log"))
 
 #### Pseudo-observation regression for survival, restricted mean survival, cumulative incidence and time lost
 
-Topics: `pseudo_reg`
+Topics: `pseudo_obs`
 
 ##### Description
 
-`reg(Surv(time, status) ~ x, data, family = pseudo_reg(“survival”, times = c(1, 2, 3)))`
+`reg(Surv(time, status) ~ x, data, family = pseudo_obs(“survival”, times = c(1, 2, 3)))`
 replaces each subject’s outcome by its jackknife pseudo-observation of
 the Kaplan-Meier estimate (Andersen, Hansen and Klein 2004): n S(t) -
 (n - 1) S\_(-i)(t), at each time, or of the restricted mean (the
-integral of S from 0 to tau) with `pseudo_reg(“rmst”, tau =)`. With
+integral of S from 0 to tau) with `pseudo_obs(“rmst”, tau =)`. With
 competing risks, `Surv(time, cause)` (a factor whose first level is
-censoring) and `pseudo_reg(“cif”, times, cause =)` use the
+censoring) and `pseudo_obs(“cif”, times, cause =)` use the
 Aalen-Johansen cumulative incidence of the cause (Andersen, Klein and
 Rosthoj 2003; Klein and Andersen 2005), and
-`pseudo_reg(“rmtl”, tau =, cause =)` the restricted mean time lost to
+`pseudo_obs(“rmtl”, tau =, cause =)` the restricted mean time lost to
 the cause (the integral of its cumulative incidence to tau; Andersen
 2013). The leave-one-out estimators are exact closed forms in O(n log
 n). The pseudo-observations are fitted by a GEE with independence
@@ -2665,7 +2667,7 @@ in all.
 ##### Usage
 
 ``` R
-pseudo_reg(
+pseudo_obs(
   type = c("survival", "rmst", "cif", "rmtl"),
   times = NULL,
   tau = NULL,
@@ -2698,7 +2700,9 @@ instead of multiplying it. The estimator is in closed form (Lin and Ying
 (sandwich of the estimating-function residuals) by default, or
 model-based. Right-censored and counting-process (delayed entry,
 time-varying covariates) data. The cumulative baseline hazard is
-returned. timereg’s `aalen()` with `const()` terms fits the same model.
+returned. timereg’s
+[`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
+with `const()` terms fits the same model.
 
 ##### Usage
 
@@ -2714,12 +2718,12 @@ addhaz(vcov = c("robust", "model"))
 
 #### Aalen’s nonparametric additive hazards model
 
-Topics: `aalen_reg`
+Topics: `aalen`
 
 ##### Description
 
-`reg(Surv(time, status) ~ x, data, family = aalen_reg())` fits lambda(t
-\| x) = b0(t) + x’b(t) with every coefficient an unspecified function of
+`reg(Surv(time, status) ~ x, data, family = aalen())` fits lambda(t \|
+x) = b0(t) + x’b(t) with every coefficient an unspecified function of
 time (Aalen 1989): the estimates are the cumulative coefficients
 `B(t) = _0^t b(s) ds`, a step function with steps `(X’Y X)^{-1} X’ dN`
 at the event times, where the rows of X are the subjects at risk.
@@ -2729,7 +2733,8 @@ Right-censored or counting-process (delayed entry) data with time-fixed
 covariates; the estimates stop at the last event time where the at-risk
 design has full rank. One sweep over the sorted entry and exit times
 maintains `X’Y X`; each event time costs a factorization of a p x p
-matrix and the subjects at risk. Equal to timereg’s `aalen()`.
+matrix and the subjects at risk. Equal to timereg’s
+[`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md).
 `coef(fit, times)` gives B at times; `plot(fit)` the cumulative
 coefficients with bands. For constant effects use
 [`addhaz()`](https://nateoconnellphd.github.io/omnireg/reference/addhaz.md).
@@ -2737,7 +2742,7 @@ coefficients with bands. For constant effects use
 ##### Usage
 
 ``` R
-aalen_reg(vcov = c("robust", "model"))
+aalen(vcov = c("robust", "model"))
 ```
 
 ##### Arguments
@@ -2748,17 +2753,17 @@ aalen_reg(vcov = c("robust", "model"))
 
 #### Cure models
 
-Topics: `cure_reg`
+Topics: `cure`
 
 ##### Description
 
-`reg(Surv(time, status) ~ x, data, family = cure_reg(“weibull”, cure = ~ z))`
+`reg(Surv(time, status) ~ x, data, family = cure(“weibull”, cure = ~ z))`
 fits a parametric cure model by maximum likelihood:
 
 ##### Usage
 
 ``` R
-cure_reg(
+cure(
   dist = c("weibull", "lognormal", "loglogistic", "exponential"),
   type = c("mixture", "nonmixture"),
   cure = NULL
@@ -2808,20 +2813,20 @@ and by simulation; the interface and some defaults may change.
 
 #### Meta-analysis and meta-regression
 
-Topics: `meta_reg`
+Topics: `meta`
 
 ##### Description
 
-`reg(yi ~ mods, data, family = meta_reg(~ vi))` fits the random-effects
-(or fixed-effect) meta-analysis model y_i = x_i’beta + u_i + e_i, u_i ~
-N(0, tau^2), e_i ~ N(0, v_i) with known sampling variances v_i (as
-metafor’s `rma()`). `yi ~ 1` is the meta-analysis of the average effect;
+`reg(yi ~ mods, data, family = meta(~ vi))` fits the random-effects (or
+fixed-effect) meta-analysis model y_i = x_i’beta + u_i + e_i, u_i ~ N(0,
+tau^2), e_i ~ N(0, v_i) with known sampling variances v_i (as metafor’s
+`rma()`). `yi ~ 1` is the meta-analysis of the average effect;
 covariates give a meta-regression.
 
 ##### Usage
 
 ``` R
-meta_reg(
+meta(
   vi = NULL,
   method = c("REML", "ML", "DL", "HE", "SJ", "PM", "EB", "HS", "FE"),
   test = c("z", "knha"),
@@ -2937,10 +2942,10 @@ reg_funnel(fit, level = 0.95)
 
 ##### Arguments
 
-|         |                                                    |
-|---------|----------------------------------------------------|
-| `fit`   | a meta-analysis from `reg(…, family = meta_reg())` |
-| `level` | confidence level                                   |
+|         |                                                |
+|---------|------------------------------------------------|
+| `fit`   | a meta-analysis from `reg(…, family = meta())` |
+| `level` | confidence level                               |
 
 #### Leave-one-out meta-analysis
 
@@ -2959,9 +2964,9 @@ reg_leave1out(fit)
 
 ##### Arguments
 
-|       |                                                    |
-|-------|----------------------------------------------------|
-| `fit` | a meta-analysis from `reg(…, family = meta_reg())` |
+|       |                                                |
+|-------|------------------------------------------------|
+| `fit` | a meta-analysis from `reg(…, family = meta())` |
 
 #### Trim and fill
 
@@ -2988,12 +2993,12 @@ reg_trimfill(fit, side = NULL, estimator = c("L0", "R0", "Q0"), maxiter = 100)
 
 ##### Arguments
 
-|  |  |
-|----|----|
-| `fit` | a meta-analysis from `reg(yi ~ 1, data, family = meta_reg(~ vi))` |
-| `side` | "left" or "right" (side of the missing studies) |
-| `estimator` | "L0", "R0" or "Q0" |
-| `maxiter` | maximum iterations |
+|             |                                                               |
+|-------------|---------------------------------------------------------------|
+| `fit`       | a meta-analysis from `reg(yi ~ 1, data, family = meta(~ vi))` |
+| `side`      | "left" or "right" (side of the missing studies)               |
+| `estimator` | "L0", "R0" or "Q0"                                            |
+| `maxiter`   | maximum iterations                                            |
 
 #### Mean cumulative function of recurrent events
 
@@ -3011,7 +3016,7 @@ subject’s residual process summed over its rows), pointwise intervals on
 the log scale, and each group’s difference from the first. It is Aalen’s
 additive model with an intercept only, clustered by subject, computed by
 the same one-sweep engine as
-[`aalen_reg()`](https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.md).
+[`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md).
 
 ##### Usage
 
@@ -3816,7 +3821,7 @@ reg_km_table(
   data,
   times = NULL,
   level = 0.95,
-  conf.type = c("log", "log-log", "plain"),
+  conf_type = c("log", "log-log", "plain"),
   digits = 1,
   pct_digits = 1,
   format = c("html", "latex", "markdown", "docx", "data.frame"),
@@ -3833,7 +3838,7 @@ reg_km_table(
 | `data` | data frame |
 | `times` | optional times for survival probabilities |
 | `level` | confidence level |
-| `conf.type` | "log" (default, as survfit), "log-log" or "plain" |
+| `conf_type` | "log" (default, as survfit), "log-log" or "plain" |
 | `digits` | decimals of times; survival probabilities get `pct_digits` decimals as percentages |
 | `pct_digits` | see digits |
 | `format`, `file`, `title` | as reg_table1() |
@@ -3857,10 +3862,10 @@ reg_plot_km(
   formula,
   data,
   fun = c("surv", "event"),
-  conf.int = TRUE,
+  conf_int = TRUE,
   level = 0.95,
-  conf.type = c("log", "log-log", "plain"),
-  risk.table = TRUE,
+  conf_type = c("log", "log-log", "plain"),
+  risk_table = TRUE,
   censor = TRUE,
   pval = TRUE,
   breaks = NULL,
@@ -3877,9 +3882,9 @@ reg_plot_km(
 | `formula` | Surv(time, status) ~ groups (or ~ 1) |
 | `data` | data frame |
 | `fun` | "surv" (survival) or "event" (cumulative incidence 1 - S) |
-| `conf.int` | draw confidence bands |
-| `level`, `conf.type` | confidence level and scale (as reg_km_table()) |
-| `risk.table` | add the numbers at risk |
+| `conf_int` | draw confidence bands |
+| `level`, `conf_type` | confidence level and scale (as reg_km_table()) |
+| `risk_table` | add the numbers at risk |
 | `censor` | mark censored times |
 | `pval` | print the log-rank p value |
 | `breaks` | time axis breaks (also the times of the numbers at risk) |
@@ -4278,19 +4283,25 @@ reg_mediate(fm, fy, "t", scale = "odds ratio", at = list(list(x = -1), list(x = 
 
 #### Mediator models for reg()
 
-Topics: `reg_med`
+Topics: `reg_medspec`
 
 ##### Description
 
 The mediation specification for
-`reg(outcome_formula, data, mediation = reg_med(…))`: the mediator
+`reg(outcome_formula, data, mediation = reg_medspec(…))`: the mediator
 models in causal order, the treatment, and the options of
 [`reg_mediate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mediate.md).
 
 ##### Usage
 
 ``` R
-reg_med(..., treatment, family = gaussian(), args = list(), options = list())
+reg_medspec(
+  ...,
+  treatment,
+  family = gaussian(),
+  args = list(),
+  options = list()
+)
 ```
 
 ##### Arguments
@@ -4313,7 +4324,7 @@ a specification of class `“reg_med”`
 set.seed(1); n <- 300
 d <- data.frame(x = rnorm(n), t = rbinom(n, 1, 0.5))
 d$m <- 0.5 * d$t + rnorm(n); d$y <- d$t + d$m + rnorm(n)
-reg(y ~ t + m + x, d, mediation = reg_med(m ~ t + x, treatment = "t"))
+reg(y ~ t + m + x, d, mediation = reg_medspec(m ~ t + x, treatment = "t"))
 ```
 
 #### Sensitivity analysis for causal mediation
@@ -4501,7 +4512,7 @@ summary(object, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.95, ...)
 
 |  |  |
 |----|----|
-| `object` | an regfit |
+| `object` | a model fitted by reg() |
 | `ddf` | denominator df: "Satterthwaite" (default for linear mixed models), "Kenward-Roger", "between-within", "residual", or "asymptotic" (z tests; default for non-gaussian families) |
 | `vcov` | "model" (default) or cluster-robust "CR0", "CR1", "CR2" (Bell-McCaffrey / Pustejovsky-Tipton) or "CR3" (models without random effects) |
 | `cluster` | cluster for robust covariance: vector, column name or one-sided formula; default the random-effects grouping factor with the fewest levels |
@@ -4537,7 +4548,7 @@ anova(
 
 |  |  |
 |----|----|
-| `object` | an regfit |
+| `object` | a model fitted by reg() |
 | `…` | further regfit objects for likelihood-ratio tests |
 | `type` | "III" (default; tests that do not depend on the contrast coding), "II" (hierarchical, SAS / lmerTest containment) or "I" (sequential); also 3, 2, 1 |
 | `ddf`, `vcov`, `cluster` | as in summary.regfit |
@@ -4587,7 +4598,7 @@ confint(
   ddf = NULL,
   vcov = NULL,
   cluster = NULL,
-  nsim = 500,
+  B = 500,
   seed = NULL,
   ...
 )
@@ -4597,12 +4608,12 @@ confint(
 
 |  |  |
 |----|----|
-| `object` | an regfit |
+| `object` | a model fitted by reg() |
 | `parm` | optional subset of parameter names |
 | `level` | confidence level |
 | `method` | "Wald" (fixed effects, with the chosen df and covariance), "profile" (profile likelihood for fixed effects and variance parameters) or "boot" (bootstrap intervals from [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md): rows, or clusters for mixed models and GEE, percentile unless `ci` is given) |
 | `ddf`, `vcov`, `cluster` | settings for Wald intervals (see summary.regfit) |
-| `nsim`, `seed` | bootstrap settings |
+| `B`, `seed` | bootstrap settings (replicates, seed) |
 | `…` | with method = "boot", further arguments to reg_boot() (type, ci, cluster, statistic) |
 
 #### Profile-likelihood confidence intervals
@@ -4625,7 +4636,7 @@ reg_profile(fit, level = 0.95, which = c("all", "fixed", "random"))
 
 |         |                            |
 |---------|----------------------------|
-| `fit`   | an regfit                  |
+| `fit`   | a model fitted by reg()    |
 | `level` | confidence level           |
 | `which` | "all", "fixed" or "random" |
 
@@ -4648,8 +4659,8 @@ whose call is refitted to each bootstrap sample; or a data frame, with
 
 ``` R
 reg_boot(
-  x,
-  nsim = 500,
+  fit,
+  B = 500,
   seed = NULL,
   level = 0.95,
   FUN = NULL,
@@ -4667,13 +4678,13 @@ reg_boot(
 
 |  |  |
 |----|----|
-| `x` | a model fitted by reg(), or a data frame |
-| `nsim` | number of bootstrap replicates |
+| `fit` | a model fitted by reg(), or a data frame |
+| `B` | number of bootstrap replicates |
 | `seed` | random seed |
 | `level` | confidence level |
 | `FUN` | optional function of list(beta, sigma, varcor) of each refit (fast with the parametric bootstrap of mixed models); use `statistic` for anything else |
 | `type` | resampling: "case", "cluster", "parametric", "residual" or "wild" (default: "cluster" for mixed models and GEE, "case" otherwise) |
-| `statistic` | function of the refit (or of the refit and its data; of the data when `x` is a data frame) returning a numeric vector |
+| `statistic` | function of the refit (or of the refit and its data; of the data when `fit` is a data frame) returning a numeric vector |
 | `ci` | interval type: "percentile", "bca", "basic" or "normal" |
 | `cluster` | name of the cluster variable for "cluster" and "wild" resampling |
 | `weights` | wild bootstrap weights: "rademacher", "mammen" or "webb" |
@@ -4684,13 +4695,13 @@ reg_boot(
 
 The statistic is any function of the refitted model returning a numeric
 vector (named, ideally): estimated marginal means or contrasts from
-[`effects()`](https://rdrr.io/r/stats/effects.html), marginal effects,
-predictions at given covariate values, the AUC, R-squared, an ICC,
-survival or RMST at a time point, mediation effects, a ratio of two
-coefficients, and so on. A function of two arguments gets the refit and
-the resampled data. The default is the fixed effects, the thresholds of
-ordinal models, the random-effect standard deviations and correlations,
-and the residual SD.
+[`effects.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/effects.regfit.md),
+marginal effects, predictions at given covariate values, the AUC,
+R-squared, an ICC, survival or RMST at a time point, mediation effects,
+a ratio of two coefficients, and so on. A function of two arguments gets
+the refit and the resampled data. The default is the fixed effects, the
+thresholds of ordinal models, the random-effect standard deviations and
+correlations, and the residual SD.
 
 Resampling (`type`):
 
@@ -4739,7 +4750,7 @@ they are resampled with it.
 ##### Value
 
 an object of class "reg_boot": `ci` (term, estimate, boot.se, bias,
-conf.low, conf.high, p.value), `replicates` (nsim x statistics; failed
+conf.low, conf.high, p.value), `replicates` (B x statistics; failed
 refits are NA rows), `estimate`, and the settings
 
 ##### Examples
@@ -4749,12 +4760,12 @@ set.seed(1)
 d <- data.frame(g = factor(rep(1:20, each = 6)), trt = rep(c("a", "b"), 60), x = rnorm(120))
 d$y <- rnorm(20)[d$g] + 0.5 * (d$trt == "b") + d$x + rnorm(120)
 f <- reg(y ~ trt + x + (1 | g), d)
-reg_boot(f, nsim = 200, seed = 1)                          # clusters resampled
+reg_boot(f, B = 200, seed = 1)                          # clusters resampled
 # any quantity: the contrast of the two arms
-reg_boot(f, nsim = 200, seed = 1, ci = "bca",
+reg_boot(f, B = 200, seed = 1, ci = "bca",
          statistic = function(m) effects(m, ~ trt, adjust = "none")$contrasts$estimate)
 # any analysis of the data
-reg_boot(d, nsim = 200, seed = 1, cluster = "g",
+reg_boot(d, B = 200, seed = 1, cluster = "g",
          statistic = function(dd) diff(tapply(dd$y, dd$trt, median)))
 ```
 
@@ -4827,14 +4838,14 @@ std.error and df columns.
 ##### Usage
 
 ``` R
-reg_equivalence(x, bounds, alpha = 0.05, which = c("contrasts", "means"))
+reg_equivalence(fit, bounds, alpha = 0.05, which = c("contrasts", "means"))
 ```
 
 ##### Arguments
 
 |  |  |
 |----|----|
-| `x` | a fit, an effects() result, or a data frame with estimate, std.error (and df) |
+| `fit` | a fit, an effects() result, or a data frame with estimate, std.error (and df) |
 | `bounds` | c(lower, upper) equivalence margins; a single value m means c(-m, m) |
 | `alpha` | significance level of each one-sided test |
 | `which` | for effects() results, "contrasts" (default) or "means" |
@@ -4906,7 +4917,7 @@ effects(
 
 |  |  |
 |----|----|
-| `object` | an regfit |
+| `object` | a model fitted by reg() |
 | `specs` | formula (see above) |
 | `contrast` | contrast method (see reg_contrasts); "none" for means only |
 | `ref` | reference level for trt.vs.ctrl |
@@ -4952,7 +4963,7 @@ reg_means(
 
 |  |  |
 |----|----|
-| `fit` | an regfit |
+| `fit` | a model fitted by reg() |
 | `specs` | formula naming the factors (and "\| by" factors), e.g. ~ A, ~ A \| B, ~ A \* B |
 | `at` | list of values for covariates (numeric covariates are held at their means otherwise) |
 | `type` | "link" or "response" (back-transformed); "prob" for ordinal models |
@@ -4989,7 +5000,7 @@ reg_slopes(
 
 |  |  |
 |----|----|
-| `fit` | an regfit |
+| `fit` | a model fitted by reg() |
 | `var` | name of the numeric predictor |
 | `by` | formula or character vector of factors within which slopes are estimated |
 | `at`, `ddf`, `vcov`, `cluster`, `level` | as in reg_means |
@@ -5169,7 +5180,7 @@ reg_derivatives(
 
 |  |  |
 |----|----|
-| `fit` | an regfit with smooth terms |
+| `fit` | a model fitted by reg() with smooth terms |
 | `term` | smooth labels; default every one-variable smooth |
 | `order` | 1 or 2 |
 | `n` | grid points |
@@ -5207,7 +5218,7 @@ reg_smooths(fit, part = c("cond", "zi", "disp"))
 
 |  |  |
 |----|----|
-| `fit` | an regfit with smooth terms |
+| `fit` | a model fitted by reg() with smooth terms |
 | `part` | "cond" (the model for the mean), "zi" (zero-inflation or hurdle model) or "disp" (dispersion model) |
 
 ##### Value
@@ -5234,7 +5245,7 @@ reg_smooth_estimates(
   n = 200,
   n2 = 60,
   level = 0.95,
-  too.far = 0.1,
+  too_far = 0.1,
   unconditional = FALSE,
   part = c("cond", "zi", "disp")
 )
@@ -5244,12 +5255,12 @@ reg_smooth_estimates(
 
 |  |  |
 |----|----|
-| `fit` | an regfit with smooth terms |
+| `fit` | a model fitted by reg() with smooth terms |
 | `term` | smooth labels (as in [`reg_smooths()`](https://nateoconnellphd.github.io/omnireg/reference/reg_smooths.md)); default all one- and two-variable smooths |
 | `n` | grid points for one-variable smooths |
 | `n2` | grid points per axis for two-variable smooths |
 | `level` | interval level |
-| `too.far` | for two-variable smooths, drop grid points farther than this from any observation (axes scaled to the unit square; 0 keeps every point) |
+| `too_far` | for two-variable smooths, drop grid points farther than this from any observation (axes scaled to the unit square; 0 keeps every point) |
 | `unconditional` | use the covariance corrected for smoothing-parameter uncertainty (Wood, Pya and Saefken 2016) when the fit has it |
 | `part` | "cond" (model for the mean), "zi" (zero-inflation / hurdle model) or "disp" (dispersion model); the partial effects are on that part’s linear-predictor scale |
 
@@ -5280,10 +5291,10 @@ reg_vcov_smooth(fit, unconditional = FALSE)
 
 ##### Arguments
 
-|                 |                                          |
-|-----------------|------------------------------------------|
-| `fit`           | an regfit with smooth terms              |
-| `unconditional` | apply the smoothing-parameter correction |
+|                 |                                           |
+|-----------------|-------------------------------------------|
+| `fit`           | a model fitted by reg() with smooth terms |
+| `unconditional` | apply the smoothing-parameter correction  |
 
 ##### Value
 
@@ -5400,9 +5411,9 @@ reg_r2(fit)
 
 ##### Arguments
 
-|       |           |
-|-------|-----------|
-| `fit` | an regfit |
+|       |                         |
+|-------|-------------------------|
+| `fit` | a model fitted by reg() |
 
 #### Fit to multiply imputed data and pool
 
@@ -5426,7 +5437,7 @@ pools marginal means and contrasts of effects() the same way.
 ``` R
 reg_mi(formula, data, ..., dfcom = NULL, level = 0.95)
 
-reg_mi_effects(x, specs, ..., level = 0.95)
+reg_mi_effects(fit, specs, ..., level = 0.95)
 ```
 
 ##### Arguments
@@ -5438,7 +5449,7 @@ reg_mi_effects(x, specs, ..., level = 0.95)
 | `…` | further arguments to reg() (reg_mi) or effects() (reg_mi_effects) |
 | `dfcom` | complete-data degrees of freedom (default from the fits) |
 | `level` | confidence level |
-| `x` | a reg_mi result |
+| `fit` | a reg_mi result |
 | `specs` | passed to effects() |
 
 ### Simulation studies, power and sample size
@@ -6284,16 +6295,16 @@ mgcv, the p-value is random.
 ##### Usage
 
 ``` R
-reg_kcheck(fit, subsample = 5000, n.rep = 400, seed = NULL)
+reg_kcheck(fit, subsample = 5000, nsim = 400, seed = NULL)
 ```
 
 ##### Arguments
 
 |  |  |
 |----|----|
-| `fit` | an regfit with smooth terms |
+| `fit` | a model fitted by reg() with smooth terms |
 | `subsample` | rows used when there are more (a random subsample) |
-| `n.rep` | permutations for the p-value |
+| `nsim` | permutations for the p-value |
 | `seed` | optional seed (the session’s RNG state is restored afterwards) |
 
 ##### Value
@@ -6323,7 +6334,7 @@ reg_concurvity(fit, full = TRUE)
 
 |  |  |
 |----|----|
-| `fit` | an regfit with smooth terms |
+| `fit` | a model fitted by reg() with smooth terms |
 | `full` | TRUE: each smooth against all other terms ("para" is the parametric part); FALSE: a matrix for each pair (list of three matrices: worst, observed, estimate) |
 
 #### Prediction performance with bootstrap optimism correction
@@ -6464,7 +6475,7 @@ predict(
 
 |  |  |
 |----|----|
-| `object` | an regfit |
+| `object` | a model fitted by reg() |
 | `newdata` | data frame (default: the fitting data) |
 | `re.form` | NULL (include all random effects), NA or ~0 (population level), or a formula naming the random-effects terms to include. Penalized smooths are always included. |
 | `type` | "link", "response"; for ordinal models also "prob" (category probabilities), "class" (most probable category) and "mean" (expected category score); for zero-inflated models "response" is the marginal mean (1 - p) mu, "conditional" the count-process mean mu and "zprob" the zero-inflation probability p; "disp" returns the dispersion (k, shape or precision). For hurdle and zero-truncated models "response" is E\[y\] (zeros included) and "conditional" E\[y \| y \> 0\], the mean of the truncated distribution; for ordered beta "response" includes the masses at 0 and 1 and "conditional" is the mean of the beta part. |
@@ -6494,7 +6505,7 @@ simulate(object, nsim = 1, seed = NULL, re.form = NA, ...)
 
 |  |  |
 |----|----|
-| `object` | an regfit |
+| `object` | a model fitted by reg() |
 | `nsim` | number of simulated responses |
 | `seed` | random seed |
 | `re.form` | NA (default: new random effects drawn from their distribution) or NULL (conditional on the estimated random effects) |
@@ -6537,7 +6548,7 @@ plot(
 
 |  |  |
 |----|----|
-| `x` | an regfit |
+| `x` | a reg() fit |
 | `type` | "forest" (fixed effects with CIs), "ranef" (caterpillar plot of random effects), "diagnostics" (residuals vs fitted, normal QQ, scale-location, random-effects QQ), "curve" (effect of one numeric predictor, e.g. a spline or smooth, with a CI band), "effects" (marginal means for specs), "smooths" (partial effect of each smooth term with its interval band; filled contours for two-variable smooths; see `reg_smooth_estimates`), or "derivatives" (first or second derivatives of one-variable smooths; see `reg_derivatives`), "partial" (component + residual plots; `reg_plot_partial`), "added-variable" (`reg_plot_av`), "spaghetti" (trajectories over var; `reg_plot_spaghetti`), "roc" (`reg_roc`), "calibration" (`reg_plot_calibration`), "survival" (Cox models; `reg_plot_survival`), "probabilities" (stacked category probabilities of ordinal and multinomial models over var; `reg_plot_ordinal`) |
 | `var` | predictor for type = "curve", "spaghetti" and "probabilities"; variables for "partial" and coefficients for "added-variable" |
 | `by` | optional factor for separate curves |
@@ -6548,7 +6559,7 @@ plot(
 | `scale` | "link" or "response" for curves and effects |
 | `n` | number of grid points for curves |
 | `data` | for type = "curve": add the data (partial residuals for gaussian models, binned observed means otherwise) |
-| `…` | passed to effects() for type = "effects"; for type = "smooths": term, residuals (add partial residuals), n2, too.far, unconditional, rug, part ("cond", "zi", "disp"); for type = "derivatives": term, order, interval ("pointwise" or "simultaneous"), nsim, seed |
+| `…` | passed to effects() for type = "effects"; for type = "smooths": term, residuals (add partial residuals), n2, too_far, unconditional, rug, part ("cond", "zi", "disp"); for type = "derivatives": term, order, interval ("pointwise" or "simultaneous"), nsim, seed |
 
 ##### Value
 
@@ -6689,9 +6700,9 @@ reg_ranef(fit)
 
 ##### Arguments
 
-|       |           |
-|-------|-----------|
-| `fit` | an regfit |
+|       |                         |
+|-------|-------------------------|
+| `fit` | a model fitted by reg() |
 
 #### Fixed effects, random effects and variance components
 
@@ -7016,14 +7027,14 @@ Tidy coefficient table
 ##### Usage
 
 ``` R
-reg_tidy(x, effects = c("fixed", "random", "all"), ...)
+reg_tidy(fit, effects = c("fixed", "random", "all"), ...)
 ```
 
 ##### Arguments
 
 |           |                                                |
 |-----------|------------------------------------------------|
-| `x`       | an regfit                                      |
+| `fit`     | a model fitted by reg()                        |
 | `effects` | "fixed", "random" or "all"                     |
 | `…`       | passed to summary(): ddf, vcov, cluster, level |
 
@@ -7042,7 +7053,8 @@ conditional SDs).
 ##### Usage
 
 ``` R
-tidy.regfit(
+## S3 method for class 'regfit'
+tidy(
   x,
   effects = c("fixed", "ran_pars"),
   conf.int = TRUE,
@@ -7087,7 +7099,8 @@ overall F test; for mixed models the marginal and conditional R2.
 ##### Usage
 
 ``` R
-glance.regfit(x, ...)
+## S3 method for class 'regfit'
+glance(x, ...)
 ```
 
 ##### Arguments
@@ -7111,7 +7124,8 @@ without random effects .hat, .cooksd and .std.resid; for mixed models
 ##### Usage
 
 ``` R
-augment.regfit(
+## S3 method for class 'regfit'
+augment(
   x,
   data = NULL,
   newdata = NULL,

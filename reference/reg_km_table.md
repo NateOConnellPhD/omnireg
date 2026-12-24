@@ -14,7 +14,7 @@ reg_km_table(
   data,
   times = NULL,
   level = 0.95,
-  conf.type = c("log", "log-log", "plain"),
+  conf_type = c("log", "log-log", "plain"),
   digits = 1,
   pct_digits = 1,
   format = c("html", "latex", "markdown", "docx", "data.frame"),
@@ -41,7 +41,7 @@ reg_km_table(
 
   confidence level
 
-- conf.type:
+- conf_type:
 
   "log" (default, as survfit), "log-log" or "plain"
 

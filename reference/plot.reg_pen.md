@@ -39,7 +39,8 @@ plot(
   ...
 )
 
-tidy.reg_pen(x, ...)
+# S3 method for class 'reg_pen'
+tidy(x, ...)
 ```
 
 ## Arguments

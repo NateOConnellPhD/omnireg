@@ -74,8 +74,8 @@ without random effects, by (RE)ML or Laplace/adaptive Gauss-Hermite quadrature.<
 <span>  waves <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  Mv <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  R <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  scale.fix <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  scale.value <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  scale_fix <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scale_value <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  prior <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
 <span>  iter <span class="op">=</span> <span class="fl">2000</span>,</span>
@@ -118,7 +118,9 @@ ns(), bs(), poly() and rcs() can be used as fixed terms.</p></dd>
 <dd><p>gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(),
 cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an
 ordered-factor response is modeled as continuous on its level codes 1, ..., K (with a warning when <code>family</code>
-is not given, pointing to cumulative()); an unordered factor or character response stops.</p></dd>
+is not given, pointing to cumulative()); an unordered factor or character response stops. A family written
+as a call to its constructor, such as <code><a href="cox.html">cox()</a></code> or <code><a href="reg_families.html">nbinom2()</a></code>, is omnireg's even where a package attached
+later (timereg, glmmTMB, VGAM) has a function of that name; so is a penalty such as <code><a href="reg_penalties.html">ridge()</a></code> (survival).</p></dd>
 
 
 <dt id="arg-reml">REML<a class="anchor" aria-label="anchor" href="#arg-reml"></a></dt>
@@ -220,8 +222,8 @@ equations; the robust, CR1 and model-based covariances are available</p></dd>
 <dd><p>GEE: the working correlation matrix for corstr = "fixed" (one row per wave)</p></dd>
 
 
-<dt id="arg-scale-fix-scale-value">scale.fix, scale.value<a class="anchor" aria-label="anchor" href="#arg-scale-fix-scale-value"></a></dt>
-<dd><p>GEE: fix the scale parameter at scale.value instead of estimating it</p></dd>
+<dt id="arg-scale-fix-scale-value">scale_fix, scale_value<a class="anchor" aria-label="anchor" href="#arg-scale-fix-scale-value"></a></dt>
+<dd><p>GEE: fix the scale parameter at scale_value instead of estimating it</p></dd>
 
 
 <dt id="arg-prior">prior<a class="anchor" aria-label="anchor" href="#arg-prior"></a></dt>
@@ -286,7 +288,7 @@ sandwich covariance</p></dd>
 
 
 <dt id="arg-mediation">mediation<a class="anchor" aria-label="anchor" href="#arg-mediation"></a></dt>
-<dd><p>causal mediation: <code><a href="reg_med.html">reg_med()</a></code> with the mediator models; <code>formula</code> is then the outcome model, each
+<dd><p>causal mediation: <code><a href="reg_medspec.html">reg_medspec()</a></code> with the mediator models; <code>formula</code> is then the outcome model, each
 mediator model is fitted with the same data, weights and other arguments, and the result is that of
 <code><a href="reg_mediate.html">reg_mediate()</a></code> on the fits</p></dd>
 

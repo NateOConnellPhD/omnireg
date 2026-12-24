@@ -57,7 +57,7 @@
 <span>  ddf <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  vcov <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  cluster <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  nsim <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  B <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -68,7 +68,7 @@
 
 
 <dl><dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
-<dd><p>an regfit</p></dd>
+<dd><p>a model fitted by reg()</p></dd>
 
 
 <dt id="arg-parm">parm<a class="anchor" aria-label="anchor" href="#arg-parm"></a></dt>
@@ -89,8 +89,8 @@ clusters for mixed models and GEE, percentile unless <code>ci</code> is given)</
 <dd><p>settings for Wald intervals (see summary.regfit)</p></dd>
 
 
-<dt id="arg-nsim-seed">nsim, seed<a class="anchor" aria-label="anchor" href="#arg-nsim-seed"></a></dt>
-<dd><p>bootstrap settings</p></dd>
+<dt id="arg-b-seed">B, seed<a class="anchor" aria-label="anchor" href="#arg-b-seed"></a></dt>
+<dd><p>bootstrap settings (replicates, seed)</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

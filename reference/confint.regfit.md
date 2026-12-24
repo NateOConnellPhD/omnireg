@@ -14,7 +14,7 @@ confint(
   ddf = NULL,
   vcov = NULL,
   cluster = NULL,
-  nsim = 500,
+  B = 500,
   seed = NULL,
   ...
 )
@@ -24,7 +24,7 @@ confint(
 
 - object:
 
-  an regfit
+  a model fitted by reg()
 
 - parm:
 
@@ -47,9 +47,9 @@ confint(
 
   settings for Wald intervals (see summary.regfit)
 
-- nsim, seed:
+- B, seed:
 
-  bootstrap settings
+  bootstrap settings (replicates, seed)
 
 - ...:
 

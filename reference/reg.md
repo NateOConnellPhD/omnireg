@@ -30,8 +30,8 @@ reg(
   waves = NULL,
   Mv = 1,
   R = NULL,
-  scale.fix = FALSE,
-  scale.value = 1,
+  scale_fix = FALSE,
+  scale_value = 1,
   prior = NULL,
   chains = 4,
   iter = 2000,
@@ -77,7 +77,15 @@ reg(
   cratio(link) (continuation ratio). With the gaussian family an
   ordered-factor response is modeled as continuous on its level codes 1,
   ..., K (with a warning when `family` is not given, pointing to
-  cumulative()); an unordered factor or character response stops.
+  cumulative()); an unordered factor or character response stops. A
+  family written as a call to its constructor, such as
+  [`cox()`](https://nateoconnellphd.github.io/omnireg/reference/cox.md)
+  or
+  [`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md),
+  is omnireg's even where a package attached later (timereg, glmmTMB,
+  VGAM) has a function of that name; so is a penalty such as
+  [`ridge()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+  (survival).
 
 - REML:
 
@@ -215,9 +223,9 @@ reg(
   GEE: the working correlation matrix for corstr = "fixed" (one row per
   wave)
 
-- scale.fix, scale.value:
+- scale_fix, scale_value:
 
-  GEE: fix the scale parameter at scale.value instead of estimating it
+  GEE: fix the scale parameter at scale_value instead of estimating it
 
 - prior:
 
@@ -297,7 +305,7 @@ reg(
 - mediation:
 
   causal mediation:
-  [`reg_med()`](https://nateoconnellphd.github.io/omnireg/reference/reg_med.md)
+  [`reg_medspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medspec.md)
   with the mediator models; `formula` is then the outcome model, each
   mediator model is fitted with the same data, weights and other
   arguments, and the result is that of

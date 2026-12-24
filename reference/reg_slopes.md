@@ -21,7 +21,7 @@ reg_slopes(
 
 - fit:
 
-  an regfit
+  a model fitted by reg()
 
 - var:
 

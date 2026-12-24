@@ -90,6 +90,118 @@
   (`type`, `ci`, `cluster`, `statistic`) and works for GEE fits (cluster
   bootstrap over the id).
 
+### Renamed arguments and functions
+
+Made before the first CRAN release, with no aliases: code written for
+1.0.0 that uses the old names needs the new ones.
+
+- Replicate counts: `B` for bootstrap replicates (`reg_boot(nsim =)` and
+  `confint(method = "boot", nsim =)` are now `B =`), `nsim` for
+  simulation draws (`reg_kcheck(n.rep =)` is `nsim =`), `nrep` for
+  cross-validation partitions (`reg_grid_law(R =)` is `nrep =`).
+- The fitted model is the first argument `fit` of
+  [`reg_boot()`](https://nateoconnellphd.github.io/omnireg/reference/reg_boot.md),
+  [`reg_tidy()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tidy.md),
+  [`reg_equivalence()`](https://nateoconnellphd.github.io/omnireg/reference/reg_equivalence.md),
+  [`reg_mi_effects()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mi.md),
+  [`reg_grid_law()`](https://nateoconnellphd.github.io/omnireg/reference/reg_grid_law.md)
+  and
+  [`reg_sampling_law()`](https://nateoconnellphd.github.io/omnireg/reference/reg_sampling_law.md)
+  (it was `x` or `object`).
+- Arguments omnireg defines are in snake case: `scale_fix` and
+  `scale_value` (GEE, in
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md));
+  `conf_type`
+  ([`reg_km_table()`](https://nateoconnellphd.github.io/omnireg/reference/reg_km_table.md),
+  [`reg_plot_km()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_km.md)),
+  `conf_int` and `risk_table`
+  ([`reg_plot_km()`](https://nateoconnellphd.github.io/omnireg/reference/reg_plot_km.md));
+  `too_far`
+  ([`reg_smooth_estimates()`](https://nateoconnellphd.github.io/omnireg/reference/reg_smooth_estimates.md)
+  and the smooth plots); and the penalty arguments `penalty_factor`,
+  `lower_limits`, `upper_limits`, `lambda_min_ratio`, `type_gaussian`,
+  `early_stop` and `ranef_factor`. Names that are R-wide conventions are
+  unchanged: `na.action`, `re.form`, `Boundary.knots`, `warn.outside`
+  ([`bs()`](https://rdrr.io/r/splines/bs.html), as in splines) and
+  broom’s `conf.int`, `conf.level` and `type.predict` in `tidy()` and
+  `augment()`.
+- Model-type families without the `_reg` suffix, as the other model
+  families
+  ([`cox()`](https://nateoconnellphd.github.io/omnireg/reference/cox.md),
+  [`aft()`](https://nateoconnellphd.github.io/omnireg/reference/aft.md),
+  [`robust()`](https://nateoconnellphd.github.io/omnireg/reference/robust.md),
+  [`fine_gray()`](https://nateoconnellphd.github.io/omnireg/reference/fine_gray.md)):
+  [`cure()`](https://nateoconnellphd.github.io/omnireg/reference/cure.md),
+  [`rmst()`](https://nateoconnellphd.github.io/omnireg/reference/rmst.md),
+  [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
+  and
+  [`meta()`](https://nateoconnellphd.github.io/omnireg/reference/meta.md)
+  (were `cure_reg()`, `rmst_reg()`, `aalen_reg()`, `meta_reg()`);
+  [`pseudo_obs()`](https://nateoconnellphd.github.io/omnireg/reference/pseudo_obs.md)
+  (was `pseudo_reg()`; `pseudo()` is a function of survival); and
+  [`quantile_family()`](https://nateoconnellphd.github.io/omnireg/reference/quantile_family.md)
+  (was `quantile_reg()`;
+  [`quantile()`](https://rdrr.io/r/stats/quantile.html) would mask
+  [`stats::quantile()`](https://rdrr.io/r/stats/quantile.html), as
+  [`beta_family()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md)
+  and
+  [`t_family()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md)
+  avoid masking [`beta()`](https://rdrr.io/r/base/Special.html) and
+  [`t()`](https://rdrr.io/r/base/t.html)).
+- In
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  and
+  [`reg_penalized()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalized.md),
+  a family or penalty written as a call to its constructor
+  (`family = cox()`, `penalty = ridge()`) is omnireg’s even when a
+  package attached later masks the name: survival
+  ([`ridge()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)),
+  timereg
+  ([`cox()`](https://nateoconnellphd.github.io/omnireg/reference/cox.md),
+  [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)),
+  metafor
+  ([`robust()`](https://nateoconnellphd.github.io/omnireg/reference/robust.md)),
+  glmmTMB and VGAM
+  ([`nbinom2()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md),
+  [`tweedie()`](https://nateoconnellphd.github.io/omnireg/reference/reg_families.md),
+  [`cumulative()`](https://nateoconnellphd.github.io/omnireg/reference/cumulative.md),
+  [`multinomial()`](https://nateoconnellphd.github.io/omnireg/reference/multinomial.md)
+  and the other families of the same names). Before,
+  [`library(survival)`](https://github.com/therneau/survival) after
+  [`library(omnireg)`](https://github.com/NateOConnellPhD/omnireg) made
+  `penalty = ridge()` call
+  [`survival::ridge()`](https://rdrr.io/pkg/survival/man/ridge.html) and
+  fail.
+- [`reg_medspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_medspec.md)
+  (was `reg_med()`), matching the other specifications for
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md)
+  ([`reg_nlspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md),
+  [`reg_mvspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md),
+  [`reg_jmspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md),
+  [`reg_causalspec()`](https://nateoconnellphd.github.io/omnireg/reference/reg_specs.md)),
+  whose names are those of the fitters they call.
+- [`tidy.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/tidy.regfit.md),
+  [`glance.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/glance.regfit.md),
+  [`augment.regfit()`](https://nateoconnellphd.github.io/omnireg/reference/augment.regfit.md)
+  and
+  [`tidy.reg_pen()`](https://nateoconnellphd.github.io/omnireg/reference/plot.reg_pen.md)
+  are registered methods of the generics and no longer exported as
+  functions; `generics::tidy(fit)` and `broom::tidy(fit)` are unchanged.
+
+### Faster Satterthwaite degrees of freedom
+
+- The Hessian of the REML criterion in the variance parameters, which
+  the Satterthwaite df need, now takes one gradient evaluation per
+  parameter (forward differences of the exact gradient, step 1e-6
+  relative) instead of two, for models without a residual correlation or
+  variance structure (with one, part of the gradient is itself a
+  difference quotient, and central differences stay). The coefficient
+  table of the maximal crossed model of the benchmarks (64,000 rows, 21
+  covariance parameters) went from 4.0 s to 2.2 s; the df agree with the
+  central differences to about 4e-6 relative and with lmerTest within
+  the tolerances of the tests. `options(omnireg.vp_hessian = "central")`
+  restores central differences.
+
 ### Convergence, optimization and identifiability
 
 - `reg_convergence(fit)` reports how a fit ended: the optimizer’s
@@ -188,8 +300,8 @@
   one eigendecomposition gives its coefficients at every penalty.
   10-fold ridge CV with n = 5,000 and p = 300 went from 0.83 s to 0.38
   s; the curves equal the coordinate-descent ones to 1e-7 (relative).
-- Fixed: a penalty given `lambda.min.ratio` but no `lambda` (for example
-  `lasso(lambda.min.ratio = 0.01)`) read `lambda.min.ratio` as a fixed
+- Fixed: a penalty given `lambda_min_ratio` but no `lambda` (for example
+  `lasso(lambda_min_ratio = 0.01)`) read `lambda_min_ratio` as a fixed
   penalty, by R’s partial matching of `$`, and skipped the tuning. The
   same applied to penalized mixed models. A missing or negative `lambda`
   is now an error.
@@ -606,7 +718,7 @@
 
 ### Meta-analysis
 
-- `reg(yi ~ mods, data, family = meta_reg(~ vi))`: random-effects (or
+- `reg(yi ~ mods, data, family = meta(~ vi))`: random-effects (or
   fixed-effect) meta-analysis and meta-regression with known sampling
   variances, as metafor’s `rma()`: tau^2 by REML, ML (Fisher scoring on
   the exact score), DerSimonian-Laird, Hedges, Sidik-Jonkman,
@@ -630,12 +742,12 @@
   test; equal to metafor’s `rma.mh()` and `rma.peto()` to 1e-14, zero
   cells included.
 - Multilevel and multivariate meta-analysis:
-  `meta_reg(~ vi, random = ~ 1 | study/estimate)` (nested), a list of
-  terms (crossed), or a known sampling covariance `V =`, by REML or ML
-  with the exact gradient, as metafor’s `rma.mv()` (equal to its
-  convergence tolerance, log-likelihoods equal or higher). Levels with
-  one row each join the diagonal of the sampling covariance and the rest
-  enter through the Woodbury identity without forming the random-effect
+  `meta(~ vi, random = ~ 1 | study/estimate)` (nested), a list of terms
+  (crossed), or a known sampling covariance `V =`, by REML or ML with
+  the exact gradient, as metafor’s `rma.mv()` (equal to its convergence
+  tolerance, log-likelihoods equal or higher). Levels with one row each
+  join the diagonal of the sampling covariance and the rest enter
+  through the Woodbury identity without forming the random-effect
   design; with one grouped level every step is O(k p): 20,000 estimates
   in 2,000 studies in 0.17 s (rma.mv would need 20,000 x 20,000
   matrices).
@@ -879,14 +991,14 @@ every computation they did for it is now omnireg’s own code.
         exact. They reach flexsurv’s maximum or a higher one (by up to
         1.6e-3 for the generalized F, whose maximum here is on the gamma
         boundary).
-- `rmst_reg(tau, link)`: regression on the restricted mean survival time
+- `rmst(tau, link)`: regression on the restricted mean survival time
   (Tian, Zhao and Wei 2014), identity (differences) or log (ratios)
   link, with inverse-probability-of-censoring weights from the
   Kaplan-Meier estimate of censoring and sandwich standard errors that
   include the term for that estimate (they agree with the bootstrap;
   with an intercept only the estimate is the Kaplan-Meier restricted
   mean and its SE that of the restricted mean).
-- `pseudo_reg("survival", times) / pseudo_reg("rmst", tau)`:
+- `pseudo_obs("survival", times) / pseudo_obs("rmst", tau)`:
   pseudo-observation regression (Andersen, Hansen and Klein
   2004. through a GEE with robust standard errors. The leave-one-out
         Kaplan-Meier estimates for all subjects take O(n log n) in all
@@ -896,19 +1008,21 @@ every computation they did for it is now omnireg’s own code.
   the Lin-Ying (1994) additive hazards model, in closed form from one
   sweep over the sorted entry and exit times, with robust and
   model-based covariances and the cumulative baseline hazard;
-  right-censored and counting-process data. Equal to timereg’s `aalen()`
+  right-censored and counting-process data. Equal to timereg’s
+  [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
   with `const()` terms to 1e-10 (estimates and both covariances).
 - `Surv(type = "interval2")` treats infinite limits as open ends, as
   survival does.
-- `pseudo_reg("cif", times, cause =)` and
-  `pseudo_reg("rmtl", tau, cause =)`: pseudo-observations of the
+- `pseudo_obs("cif", times, cause =)` and
+  `pseudo_obs("rmtl", tau, cause =)`: pseudo-observations of the
   Aalen-Johansen cumulative incidence of a cause and of the restricted
   mean time lost to it, for competing-risks data `Surv(time, cause)`;
   the leave-one-out estimators are exact closed forms in O(n log n),
   equal to refits to 1e-15.
-- [`aalen_reg()`](https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.md):
+- [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md):
   Aalen’s nonparametric additive hazards model (cumulative coefficients
-  with model-based and robust variances), equal to timereg’s `aalen()`
+  with model-based and robust variances), equal to timereg’s
+  [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
   to 1e-14, with delayed entry.
 - [`reg_surv_ate()`](https://nateoconnellphd.github.io/omnireg/reference/reg_surv_ate.md)
   takes parametric survival models
@@ -987,7 +1101,7 @@ every computation they did for it is now omnireg’s own code.
   `psurv(bhazard = ~ h)` model the excess hazard over an expected
   (life-table) hazard, as flexsurv’s and rstpm2’s `bhazard`;
   log-likelihoods equal or above flexsurv’s.
-- [`cure_reg()`](https://nateoconnellphd.github.io/omnireg/reference/cure_reg.md):
+- [`cure()`](https://nateoconnellphd.github.io/omnireg/reference/cure.md):
   parametric cure models. Mixture (logit cure probability) and
   promotion-time (non-mixture) models with Weibull, lognormal,
   log-logistic or exponential AFT latency and separate covariates for
@@ -1012,7 +1126,9 @@ every computation they did for it is now omnireg’s own code.
 - [`reg_mcf()`](https://nateoconnellphd.github.io/omnireg/reference/reg_mcf.md):
   the mean cumulative function of recurrent events by group, with the
   Lawless-Nadeau robust variance and group differences; equal to
-  timereg’s clustered `aalen()` to 1e-14.
+  timereg’s clustered
+  [`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md)
+  to 1e-14.
 
 ### Joint and nested gamma frailty models
 
@@ -1203,7 +1319,7 @@ every computation they did for it is now omnireg’s own code.
   Yamamoto 2010), with and without a treatment-mediator interaction;
   equal to the mediation package’s `medsens()` at rho = 0 and to 1e-4
   elsewhere (residual-variance conventions).
-- `reg(..., mediation = reg_med(...))` fits the mediator models
+- `reg(..., mediation = reg_medspec(...))` fits the mediator models
   alongside the outcome model and returns the mediation analysis.
 - One general kernel in C++ integrates any chain exactly; a chain of
   linear Gaussian mediators collapses to one Gauss-Hermite sum over the
@@ -1230,7 +1346,7 @@ every computation they did for it is now omnireg’s own code.
   `multi = reg_mvspec()` (several responses with shared random effects),
   `joint = reg_jmspec()` (joint longitudinal and survival models),
   `causal = reg_causalspec()` (IPW and AIPW) and
-  `mediation = reg_med()`, each giving the same fit as its dedicated
+  `mediation = reg_medspec()`, each giving the same fit as its dedicated
   function. Arguments that do not apply to the model are errors.
 
 ### Speed

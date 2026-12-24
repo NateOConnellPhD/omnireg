@@ -10,7 +10,7 @@ subject's residual process summed over its rows), pointwise intervals on
 the log scale, and each group's difference from the first. It is Aalen's
 additive model with an intercept only, clustered by subject, computed by
 the same one-sweep engine as
-[`aalen_reg()`](https://nateoconnellphd.github.io/omnireg/reference/aalen_reg.md).
+[`aalen()`](https://nateoconnellphd.github.io/omnireg/reference/aalen.md).
 
 ## Usage
 

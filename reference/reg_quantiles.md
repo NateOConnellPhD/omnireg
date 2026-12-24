@@ -1,10 +1,11 @@
 # Quantile regression at several quantiles
 
-Fits `reg(formula, data, family = quantile_reg(tau))` for each tau and
-returns the fits with a table of the coefficients and their confidence
-intervals; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of
-the result draws each coefficient against tau (as quantreg's plot of
-summary.rqs) with the least-squares estimate for reference.
+Fits `reg(formula, data, family = quantile_family(tau))` for each tau
+and returns the fits with a table of the coefficients and their
+confidence intervals;
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) of the result
+draws each coefficient against tau (as quantreg's plot of summary.rqs)
+with the least-squares estimate for reference.
 
 ## Usage
 

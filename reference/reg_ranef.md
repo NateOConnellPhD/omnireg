@@ -12,4 +12,4 @@ reg_ranef(fit)
 
 - fit:
 
-  an regfit
+  a model fitted by reg()

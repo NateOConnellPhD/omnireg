@@ -13,7 +13,7 @@ summary(object, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.95, ...)
 
 - object:
 
-  an regfit
+  a model fitted by reg()
 
 - ddf:
 

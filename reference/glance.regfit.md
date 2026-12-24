@@ -7,7 +7,8 @@ overall F test; for mixed models the marginal and conditional R2.
 ## Usage
 
 ``` r
-glance.regfit(x, ...)
+# S3 method for class 'regfit'
+glance(x, ...)
 ```
 
 ## Arguments

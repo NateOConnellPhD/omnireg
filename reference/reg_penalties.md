@@ -171,21 +171,21 @@ a penalty specification (class `"reg_penalty"`)
   [`coef()`](https://rdrr.io/r/stats/coef.html) and
   [`predict()`](https://rdrr.io/r/stats/predict.html) also take
   `lambda1` and `lambda2`, refitted exactly. Shared arguments used by
-  lava: `penalty.factor` (of the sparse part), `standardize`, `thresh`,
-  `maxit`, `nlambda`, `lambda.min.ratio`, `lambda` (\\\lambda_1\\: a
+  lava: `penalty_factor` (of the sparse part), `standardize`, `thresh`,
+  `maxit`, `nlambda`, `lambda_min_ratio`, `lambda` (\\\lambda_1\\: a
   value or a grid) and `relax`.
 
 Arguments shared by all penalties (passed through `...`):
-`penalty.factor` (relative penalty of each column, rescaled to sum to
+`penalty_factor` (relative penalty of each column, rescaled to sum to
 the number of columns as in glmnet; 0 leaves a column unpenalized, `Inf`
-excludes it), `exclude`, `lower.limits`, `upper.limits`, `standardize`
+excludes it), `exclude`, `lower_limits`, `upper_limits`, `standardize`
 (default `TRUE`; coefficients are reported on the original scale),
 `thresh` (convergence threshold, default `1e-7`), `maxit`, `dfmax`,
-`pmax`, `nlambda` (default 100), `lambda.min.ratio`, `lambda` (a penalty
-level, which fixes the fit, or a grid), `type.gaussian` (`"covariance"`
+`pmax`, `nlambda` (default 100), `lambda_min_ratio`, `lambda` (a penalty
+level, which fixes the fit, or a grid), `type_gaussian` (`"covariance"`
 or `"naive"` updates for squared error) and `relax` (report the relaxed
 fit: the unpenalized refit on the selected support); for mixed models
-also `ranef` and `ranef.factor` (random-effect selection, below).
+also `ranef` and `ranef_factor` (random-effect selection, below).
 
 ## Lifecycle
 
@@ -236,7 +236,7 @@ random-effect components (terms `(1 | g)`, `(1 + x || g)` or
 `diag(1 + x | g)`) get the penalty \\n\lambda\sum_k r_k\tau_k\\ on
 \\\tau_k \ge 0\\ (relative variances for linear mixed models), with
 adaptive weights \\r_k = f / \tilde\tau_k^{power}\\ from the unpenalized
-fit (`ranef.factor` = \\f\\, default 1). A variance is zero exactly when
+fit (`ranef_factor` = \\f\\, default 1). A variance is zero exactly when
 its one-sided score at zero is below its penalty, so the selection is a
 penalized boundary score test; the deviance is smooth in the variance on
 \\\tau \ge 0\\. With selection the penalty is chosen on relaxed fits
