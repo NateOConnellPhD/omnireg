@@ -315,6 +315,10 @@ print.summary.regfit <- function(x, digits = 4, ...) {
   }
   if (length(fit$frame$dropped)) cat("Dropped (aliased) columns:", paste(fit$frame$dropped, collapse = ", "), "\n")
   if (!identical(fit$convergence, 0L) && !identical(fit$convergence, 0)) cat("Optimizer message:", fit$message, "\n")
+  cv <- if (!fit$type %in% c("lm")) tryCatch(conv_check(fit, cached_only = TRUE), error = function(e) NULL) else NULL
+  if (!is.null(cv) && is.finite(cv$max_grad_se %||% NA))
+    cat(sprintf("Convergence: %s (largest gradient x SE %s; smallest eigenvalue of the scaled Hessian %s)\n", cv$status,
+                format(signif(cv$max_grad_se, 2)), if (is.finite(cv$min_eigen)) format(signif(cv$min_eigen, 2)) else "none"))
   invisible(x)
 }
 

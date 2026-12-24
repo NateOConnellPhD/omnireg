@@ -1578,6 +1578,17 @@ public:
         if (!(dec >= 0) || !std::isfinite(dec)) { msg = "no descent direction"; break; }
         if (dec <= std::min(tol * (1.0 + std::abs(d)), 1e-10 + 1e-15 * std::abs(d))) { conv = true; msg = "converged"; break; }
         Vec dx = Vec::Zero(np); for (int a = 0; a < nf; ++a) dx[fr[a]] = dxf[a];
+        // a predicted decrease at the deviance's rounding level (large n: |d| of 1e6 and more) cannot be checked by a
+        // line search, which then takes steps of length zero to the iteration limit; the Newton step is taken as it is
+        // (the gradient, unlike the deviance, still resolves it), and the next decrement decides convergence
+        const double dres = 256.0 * DBL_EPSILON * (1.0 + std::abs(d));
+        if (dec <= 1e3 * dres) {
+          Vec xn = bent(x, x + dx); double dn = devF(xn);
+          if (std::isfinite(dn) && dn <= d + 1e3 * dres) {
+            if ((xn - x).cwiseAbs().maxCoeff() == 0.0) { conv = true; msg = "converged"; ++it; break; }
+            x = xn; d = dn; gradF(x); continue;
+          }
+        }
         bool clipped = false;                                                      // trust box on theta: each step at most rad
         for (int i = 0; i < ntheta; ++i) if (std::abs(dx[i]) > rad) { dx[i] = dx[i] > 0 ? rad : -rad; clipped = true; }
         const double pred = -(g.dot(dx) + 0.5 * dx.dot(H * dx));

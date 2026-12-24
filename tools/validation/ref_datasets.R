@@ -31,6 +31,8 @@ R <- verdict(do.call(rbind, res))
 print(R[, c("model", "omni_dev_at_omni", "omni_dev_at_ref", "ref_dev_at_ref", "ref_dev_at_omni", "max_beta_diff_SE", "grad_SE", "min_eig",
             "omni_better_own", "omni_better_ref", "optimum")], digits = 12, row.names = FALSE)
 cat(sprintf("\nInstEval time: omnireg %.1f s, lme4 %.1f s\n", t1, t2))
+# a comparison passes when omnireg's optimum is at least as good by both packages' objectives and is a stationary point
+pass_rows <- R$omni_better_own & R$omni_better_ref & R$optimum
 
 cat("\nIndependent evaluators (written here) where references disagree\n")
 # cbpp: Laplace deviance with the conditional modes solved to machine precision
@@ -69,3 +71,4 @@ cat(sprintf("  grouseticks NB, glmmTMB objective: at glmmTMB's estimate %.10f, a
 fo <- reg(distance ~ age + Sex + (age | Subject), Or, REML = FALSE); fn <- nlme::lme(distance ~ age + Sex, random = ~ age | Subject, data = Or, method = "ML")
 cat(sprintf("  Orthodont ML vs nlme: logLik %.10f vs %.10f; max beta difference %.2e SE\n", as.numeric(logLik(fo)), as.numeric(logLik(fn)),
             max(abs(fo$beta - nlme::fixef(fn)) / sqrt(diag(vcov(fn))))))
+cat("\nfailed:", sum(!pass_rows), "of", length(pass_rows), "\n")

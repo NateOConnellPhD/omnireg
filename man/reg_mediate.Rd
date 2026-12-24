@@ -153,6 +153,14 @@ Integration is exact, as for natural effects, and all interval types apply. With
 mediator the interventional effects are the natural effects.
 }
 
+\section{Lifecycle}{
+
+Natural effects are stable (validated against mediation's \code{mediate()}). The interventional effects
+(\code{estimand = "interventional"}) are experimental: validated against the natural effects where they coincide (no
+exposure-induced confounder) and against closed forms for linear models with an exposure-induced confounder and
+two mediators; their interface may change.
+}
+
 \examples{
 set.seed(1); n <- 400
 d <- data.frame(x = rnorm(n), t = rbinom(n, 1, 0.5))

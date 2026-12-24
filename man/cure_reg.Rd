@@ -38,3 +38,8 @@ iterations converge quadratically and the standard errors are the inverse inform
 
 \code{summary()} shows the latency coefficients, the cure model's coefficients and log sigma; \code{predict(fit, newdata, type = "cure")} gives the cure probability, \code{type = "uncured"} its complement, and \code{reg_survfit(fit, newdata, times)} the population survival curve with delta-method intervals.
 }
+\section{Lifecycle}{
+
+Experimental: validated against direct maximization of the likelihood and by simulation; the interface and some defaults may change.
+}
+

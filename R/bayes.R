@@ -18,6 +18,8 @@
 #' and normal(0, s), student_t(df, 0, s) or cauchy(0, s) given for an SD mean their half versions. Correlation matrices ("cor") take "lkj(eta)". Extra family parameters
 #' ("extra": log dispersion, zero-inflation coefficients, ordinal threshold parameters) take "flat"
 #' or "normal(mean, sd)" on the scale the model estimates them.
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param b,intercept,sd,sigma,cor,extra prior strings (see above)
 #' @return a reg_prior object
 #' @export
@@ -472,6 +474,8 @@ bayes_lin <- function(fit, L, off = 0, level = 0.95, transform = NULL) {
 
 #' Posterior draws
 #'
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param fit a Bayesian fit from reg(..., method = "bayes")
 #' @param pars optional parameter names (default all)
 #' @param format "matrix" (draws by parameters, chains stacked) or "array" (iterations x chains x parameters)
@@ -521,6 +525,8 @@ print_bayes <- function(x, summary = FALSE, level = 0.95, digits = 4) {
 
 #' Sampler plots for Bayesian fits
 #'
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param fit a Bayesian fit
 #' @param type "trace", "rank" (rank histograms by chain) or "density"
 #' @param pars parameter names (default: all fixed effects and variance parameters, up to 12)

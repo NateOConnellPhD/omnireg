@@ -302,6 +302,8 @@ bayes_eta_draws <- function(fit) {
 #'
 #' Draws x observations matrix of log p(y_i | parameters), conditional on the random effects (each draw's
 #' own), for loo / WAIC. Gaussian, binomial, Poisson, negative binomial (NB2), Gamma and beta models.
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param fit a Bayesian fit (method = "bayes")
 #' @export
 reg_loglik_draws <- function(fit) {
@@ -329,6 +331,8 @@ reg_loglik_draws <- function(fit) {
 #' observations): elpd_loo, p_loo and looic with their standard errors, and per observation the elpd, its Monte Carlo
 #' SE, the Pareto k diagnostic, the effective sample size and the relative efficiency of the draws.
 #' `reg_waic()` gives the widely applicable information criterion.
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param fit a Bayesian fit
 #' @export
 reg_loo <- function(fit) {
@@ -364,6 +368,8 @@ reg_waic <- function(fit) {
 #'
 #' Gelman, Goodrich, Gabry and Vehtari (2019): per draw, the variance of the predicted means over the sum
 #' of that variance and the expected residual variance; summarized by its posterior mean and interval.
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param fit a Bayesian fit
 #' @param re_form include the random effects (TRUE, conditional R2) or not (marginal)
 #' @export
@@ -383,6 +389,8 @@ reg_bayes_r2 <- function(fit, re_form = TRUE) {
 #'
 #' Overlays the density (continuous) or the frequencies (discrete) of the observed response on those of
 #' responses simulated from `ndraws` posterior draws (random effects at each draw's values).
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param fit a Bayesian fit
 #' @param ndraws number of replicated data sets
 #' @param seed random seed

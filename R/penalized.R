@@ -14,6 +14,9 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
   bad <- setdiff(names(args), pen_common_args)
   if (length(bad)) stop("unknown penalty arguments: ", paste(bad, collapse = ", "))
   if (!is.numeric(alpha) || length(alpha) != 1 || is.na(alpha) || alpha < 0 || alpha > 1) stop("alpha must be in [0, 1]")
+  lam <- args[["lambda"]]
+  if (!is.null(lam) && (!is.numeric(lam) || !length(lam) || anyNA(lam) || any(!is.finite(lam)) || any(lam < 0)))
+    stop("lambda must be nonnegative and finite")
   structure(c(list(type = type, alpha = alpha, gamma = gamma, groups = groups, multiplier = multiplier, mix = mix,
                    adaptive = adaptive), args), class = "reg_penalty")
 }
@@ -45,6 +48,24 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #' * `adaptive_lasso()`: the lasso with penalty factors \eqn{1/|\tilde\beta_j|^{power}} from an
 #'   initial estimate (Zou 2006): a ridge fit tuned by cross-validation (`init = "ridge"`), or the
 #'   unpenalized fit (`init = "unpenalized"`), or `weights` given directly.
+#' * `lava()`: a dense plus a sparse signal (Chernozhukov, Hansen and Liao 2017): the coefficients are
+#'   \eqn{\theta = \beta + \delta}, minimizing \eqn{\|y - \alpha - X(\beta + \delta)\|^2/(2n) +
+#'   \lambda_2\|\beta\|^2/2 + \lambda_1\sum_j f_j|\delta_j|}, a ridge part \eqn{\beta} and a lasso part
+#'   \eqn{\delta} (squared error). \eqn{\lambda_1} is on the scale of `lasso()`, so lava tends to `lasso(lambda =
+#'   lambda1)` as \eqn{\lambda_2} grows, and to ridge as \eqn{\lambda_1} grows. \eqn{\lambda_2} is the ridge penalty
+#'   of the objective as written, on the response's own scale; `ridge()`, like glmnet's `alpha = 0`, fits the response
+#'   divided by its SD \eqn{s_y}, so its `lambda` equals \eqn{s_y\lambda_2}. The paper's \eqn{(\lambda_1, \lambda_2)}
+#'   are \eqn{(2\lambda_1, \lambda_2)} here. The dense part is profiled out exactly, which
+#'   leaves a lasso on transformed data with as many rows as the rank of \eqn{X} (the paper's Theorem 3.1), solved
+#'   along a path in \eqn{\lambda_1} by the coordinate-descent engine at each \eqn{\lambda_2} of a grid
+#'   (`nlambda2` values of \eqn{n\lambda_2} from 10 to \eqn{10^{-4}} times the largest squared singular value of the
+#'   standardized design, or `lambda2`). Both penalties are chosen by cross-validation over the grid (`tune =
+#'   "cv"`, the default) or by Stein's unbiased risk estimate (`tune = "sure"`) with the paper's degrees of freedom
+#'   (Theorem 3.2). `coef(fit, part = "dense")` and `part = "sparse"` give the two parts; `which = "relaxed"` (or
+#'   `relax = TRUE`) gives post-lava, the least-squares refit of the sparse part on its support with the dense part
+#'   held (the paper's Section 3.4). `coef()` and `predict()` also take `lambda1` and `lambda2`, refitted exactly.
+#'   Shared arguments used by lava: `penalty.factor` (of the sparse part), `standardize`, `thresh`, `maxit`,
+#'   `nlambda`, `lambda.min.ratio`, `lambda` (\eqn{\lambda_1}: a value or a grid) and `relax`.
 #'
 #' Arguments shared by all penalties (passed through `...`): `penalty.factor` (relative penalty of
 #' each column, rescaled to sum to the number of columns as in glmnet; 0 leaves a column
@@ -121,6 +142,8 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #'   regression models with grouped predictors. Statistics and Computing 25, 173-187. Simon, N.,
 #'   Friedman, J., Hastie, T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
 #'   Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101, 1418-1429.
+#'   Chernozhukov, V., Hansen, C. and Liao, Y. (2017). A lava attack on the recovery of sums of dense and sparse
+#'   signals. Annals of Statistics 45, 39-76.
 #'   Schelldorfer, J., Buhlmann, P. and van de Geer, S. (2011). Estimation for high-dimensional
 #'   linear mixed-effects models using l1-penalization. Scandinavian Journal of Statistics 38,
 #'   197-214. Groll, A. and Tutz, G. (2014). Variable selection for generalized linear mixed models
@@ -197,7 +220,7 @@ print.reg_penalty <- function(x, ...) {
                mcp = paste0("MCP (gamma = ", format(x$gamma), ")"), scad = paste0("SCAD (gamma = ", format(x$gamma), ")"),
                group_lasso = "group lasso", group_mcp = paste0("group MCP (gamma = ", format(x$gamma), ")"),
                group_scad = paste0("group SCAD (gamma = ", format(x$gamma), ")"),
-               sgl = paste0("sparse group lasso (mix = ", format(x$mix), ")"))
+               sgl = paste0("sparse group lasso (mix = ", format(x$mix), ")"), lava = "lava (dense + sparse)")
   cat("Penalty:", nm, "\n")
   invisible(x)
 }
@@ -235,10 +258,18 @@ pen_label <- function(pen) sub("^Penalty: ", "", utils::capture.output(print.reg
 #' `method = "none"` returns the whole path; coefficients and predictions are then requested at a
 #' penalty level.
 #'
+#' `method = "sure"` (for [lava()] only) minimizes Stein's unbiased estimate of the prediction risk, \eqn{RSS/n +
+#' 2\sigma^2 df/n}, over the grid of both penalties, with the degrees of freedom of Chernozhukov, Hansen and Liao
+#' (2017, Theorem 3.2). \eqn{\sigma} is `lava(sigma = )` if given, else the least-squares residual SD when the design
+#' has full column rank and at least 10 residual degrees of freedom, else the residual SD of the cross-validated
+#' lasso with its number of nonzero coefficients as degrees of freedom (Reid, Tibshirani and Friedman 2016). For lava,
+#' `"auto"` means `"cv"`; the 1-SE rule takes the largest \eqn{\lambda_1} within one standard error of the minimum
+#' at the selected \eqn{\lambda_2}.
+#'
 #' Partitions are drawn with R's random number generator (set a seed for reproducibility) and fold
 #' paths run in `nthreads` threads; results do not depend on the number of threads.
 #'
-#' @param method "auto", "oconnell", "cv" or "none"; for penalized mixed models also "bic" (what
+#' @param method "auto", "oconnell", "cv", "none", or "sure" ([lava()]); for penalized mixed models also "bic" (what
 #'   "auto" and "oconnell" mean there) and "aic"; mixed-model cross-validation leaves out whole blocks
 #'   (default 5 folds)
 #' @param nfolds number of folds K (default 2 for O'Connell's procedure, 10 for cross-validation)
@@ -263,9 +294,10 @@ pen_label <- function(pen) sub("^Penalty: ", "", utils::capture.output(print.reg
 #'   (2006). Approximate confidence interval for standard deviation of nonnormal distributions.
 #'   Computational Statistics and Data Analysis 50, 775-782. Verweij, P. J. M. and van
 #'   Houwelingen, H. C. (1993). Cross-validation in survival analysis. Statistics in Medicine 12,
-#'   2305-2314.
+#'   2305-2314. Reid, S., Tibshirani, R. and Friedman, J. (2016). A study of error variance estimation in lasso
+#'   regression. Statistica Sinica 26, 35-67.
 #' @export
-reg_tune <- function(method = c("auto", "oconnell", "cv", "none", "bic", "aic"), nfolds = NULL, nrep = NULL, certify = TRUE, eta = 0.1,
+reg_tune <- function(method = c("auto", "oconnell", "cv", "none", "bic", "aic", "sure"), nfolds = NULL, nrep = NULL, certify = TRUE, eta = 0.1,
                      gamma = 0.05, budget = 640, rule = c("min", "1se"), vars = NULL, candidates = NULL, at = NULL,
                      foldid = NULL, groups = NULL, stratify = FALSE, nsim = 5000, nthreads = NULL) {
   structure(list(method = match.arg(method), nfolds = nfolds, nrep = nrep, certify = certify, eta = eta, gamma = gamma,
@@ -277,7 +309,7 @@ as_reg_tune <- function(tune) {
   if (is.null(tune)) return(reg_tune())
   if (inherits(tune, "reg_tune")) return(tune)
   if (is.character(tune)) return(reg_tune(method = tune))
-  stop("tune must be reg_tune(...) or one of \"auto\", \"oconnell\", \"cv\", \"none\", \"bic\", \"aic\"")
+  stop("tune must be reg_tune(...) or one of \"auto\", \"oconnell\", \"cv\", \"none\", \"bic\", \"aic\", \"sure\"")
 }
 
 # ------------------------------------------------------------------------------------------------
@@ -404,12 +436,13 @@ pen_fit_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercep
     else if (fk$kind == "multinomial" && ncol(offv) != nclass) stop("multinomial offsets: a matrix with one column per class")
   }
   method <- tune$method
-  lam_fixed <- pen$lambda
+  lam_fixed <- pen[["lambda"]]
   oconnell_ok <- pen$type == "enet" && pen$alpha > 0 && is.null(pen$adaptive) && fk$kind %in% c("gaussian", "binomial", "poisson", "glm") &&
     !any(is.finite(sp$lower)) && !any(is.finite(sp$upper))
   if (!is.null(lam_fixed) && length(lam_fixed) == 1) method <- "none"
   if (method == "auto") method <- if (oconnell_ok) "oconnell" else "cv"
   if (method %in% c("bic", "aic")) stop("tune = \"", method, "\" is for penalized mixed models; here use \"cv\" or \"oconnell\"")
+  if (method == "sure") stop("tune = \"sure\" is for lava(); here use \"cv\" or \"oconnell\"")
   if (method == "oconnell" && !oconnell_ok)
     stop("O'Connell's procedure covers the lasso and elastic net (alpha > 0) for gaussian, binomial, Poisson and other GLM families ",
          "without coefficient limits; use tune = reg_tune(\"cv\")")
@@ -571,6 +604,7 @@ pen_cv_fitter <- function(x, resp, w, offv, sp, extra, fk, vnames, lpnames, pen,
 # ------------------------------------------------------------------------------------------------
 
 fit_penalized <- function(formula, data, family, pen, tune, weights, offset, contrasts, cl, env) {
+  if (identical(pen$type, "lava") && inherits(formula, "formula") && length(find_bars(formula))) stop("lava() is for models without random effects")
   if (inherits(formula, "formula") && length(find_bars(formula))) {
     fam0 <- if (is.character(family)) get(family, mode = "function", envir = parent.frame()) else family
     if (is.function(fam0)) fam0 <- fam0()
@@ -611,11 +645,13 @@ fit_penalized <- function(formula, data, family, pen, tune, weights, offset, con
   w <- if (is.null(weights)) NULL else { wv <- as.numeric(weights); if (length(omit)) wv <- wv[-omit]; wv }
   off <- stats::model.offset(mf)
   if (!is.null(offset)) { ov <- as.numeric(offset); if (length(omit)) ov <- ov[-omit]; off <- (off %||% 0) + ov }
-  core <- pen_fit_core(X, y, family, pen, tune, w = w, off = off, intercept = intercept, term_groups = groups, strata = strata)
+  lv <- identical(pen$type, "lava")
+  core <- if (lv) lava_core(X, y, family, pen, tune, w = w, off = off, intercept = intercept)
+          else pen_fit_core(X, y, family, pen, tune, w = w, off = off, intercept = intercept, term_groups = groups, strata = strata)
   core$x <- NULL
-  structure(c(core, list(call = cl, formula = formula, terms = tt, xlevels = stats::.getXlevels(tt, mf), contrasts = attr(X, "contrasts"),
+  structure(c(core[setdiff(names(core), "intercept")], list(call = cl, formula = formula, terms = tt, xlevels = stats::.getXlevels(tt, mf), contrasts = attr(X, "contrasts"),
                          term_groups = groups, intercept = intercept, y = y, strata = strata, na.action = omit, design = X)),
-            class = "reg_pen")
+            class = if (lv) "reg_lava" else "reg_pen")
 }
 
 #' Penalized regression on a design matrix
@@ -642,13 +678,15 @@ fit_penalized <- function(formula, data, family, pen, tune, weights, offset, con
 reg_penalized <- function(x, y, family = "gaussian", penalty = lasso(), tune = reg_tune(), weights = NULL, offset = NULL,
                           intercept = TRUE, strata = NULL) {
   cl <- match.call()
-  if (!inherits(penalty, "reg_penalty")) stop("penalty must be lasso(), elastic_net(), ridge(), mcp(), scad(), group_lasso(), ...")
+  if (!inherits(penalty, "reg_penalty")) stop("penalty must be lasso(), elastic_net(), ridge(), mcp(), scad(), group_lasso(), lava(), ...")
   x <- pen_prepare_x(x)
   if (anyNA(y)) stop("the response has missing values")
-  core <- pen_fit_core(x, y, family, penalty, tune, w = weights, off = offset, intercept = intercept && !inherits(y, "Surv"), strata = strata)
+  lv <- identical(penalty$type, "lava")
+  core <- if (lv) lava_core(x, y, family, penalty, tune, w = weights, off = offset, intercept = intercept)
+          else pen_fit_core(x, y, family, penalty, tune, w = weights, off = offset, intercept = intercept && !inherits(y, "Surv"), strata = strata)
   core$x <- NULL
-  structure(c(core, list(call = cl, formula = NULL, terms = NULL, intercept = intercept, y = y, strata = strata, design = x)),
-            class = "reg_pen")
+  structure(c(core[setdiff(names(core), "intercept")], list(call = cl, formula = NULL, terms = NULL, intercept = intercept, y = y, strata = strata, design = x)),
+            class = if (lv) "reg_lava" else "reg_pen")
 }
 
 pen_prepare_x <- function(x) {

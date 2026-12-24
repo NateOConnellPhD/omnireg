@@ -76,6 +76,11 @@ set_col <- function(x, v, n) {
 #' Integration is exact, as for natural effects, and all interval types apply. Without confounders and with one
 #' mediator the interventional effects are the natural effects.
 #'
+#' @section Lifecycle:
+#' Natural effects are stable (validated against mediation's `mediate()`). The interventional effects
+#' (`estimand = "interventional"`) are experimental: validated against the natural effects where they coincide (no
+#' exposure-induced confounder) and against closed forms for linear models with an exposure-induced confounder and
+#' two mediators; their interface may change.
 #' @param mediator fitted mediator model ([reg()]), or a list of them in causal order; each response is a plain variable
 #' @param outcome fitted outcome model ([reg()]) containing the mediators and the treatment
 #' @param treatment name of the treatment variable

@@ -5,7 +5,7 @@
 \title{How the penalty level is chosen}
 \usage{
 reg_tune(
-  method = c("auto", "oconnell", "cv", "none", "bic", "aic"),
+  method = c("auto", "oconnell", "cv", "none", "bic", "aic", "sure"),
   nfolds = NULL,
   nrep = NULL,
   certify = TRUE,
@@ -24,7 +24,7 @@ reg_tune(
 )
 }
 \arguments{
-\item{method}{"auto", "oconnell", "cv" or "none"; for penalized mixed models also "bic" (what
+\item{method}{"auto", "oconnell", "cv", "none", or "sure" (\code{\link[=lava]{lava()}}); for penalized mixed models also "bic" (what
 "auto" and "oconnell" mean there) and "aic"; mixed-model cross-validation leaves out whole blocks
 (default 5 folds)}
 
@@ -90,6 +90,14 @@ MCP, SCAD, group penalties, adaptive lasso, multinomial, several responses and C
 \code{method = "none"} returns the whole path; coefficients and predictions are then requested at a
 penalty level.
 
+\code{method = "sure"} (for \code{\link[=lava]{lava()}} only) minimizes Stein's unbiased estimate of the prediction risk, \eqn{RSS/n +
+2\sigma^2 df/n}, over the grid of both penalties, with the degrees of freedom of Chernozhukov, Hansen and Liao
+(2017, Theorem 3.2). \eqn{\sigma} is \code{lava(sigma = )} if given, else the least-squares residual SD when the design
+has full column rank and at least 10 residual degrees of freedom, else the residual SD of the cross-validated
+lasso with its number of nonzero coefficients as degrees of freedom (Reid, Tibshirani and Friedman 2016). For lava,
+\code{"auto"} means \code{"cv"}; the 1-SE rule takes the largest \eqn{\lambda_1} within one standard error of the minimum
+at the selected \eqn{\lambda_2}.
+
 Partitions are drawn with R's random number generator (set a seed for reproducibility) and fold
 paths run in \code{nthreads} threads; results do not depend on the number of threads.
 }
@@ -98,5 +106,6 @@ O'Connell, N. The target and stability of cross-validated lasso. Bonett, D. G.
 (2006). Approximate confidence interval for standard deviation of nonnormal distributions.
 Computational Statistics and Data Analysis 50, 775-782. Verweij, P. J. M. and van
 Houwelingen, H. C. (1993). Cross-validation in survival analysis. Statistics in Medicine 12,
-2305-2314.
+2305-2314. Reid, S., Tibshirani, R. and Friedman, J. (2016). A study of error variance estimation in lasso
+regression. Statistica Sinica 26, 35-67.
 }

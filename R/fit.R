@@ -14,6 +14,11 @@
 #' error rather than silently ignored. Arguments at their defaults, and `start`, `control` and
 #' `factorization`, are always accepted.
 #'
+#' @section Lifecycle:
+#' Stable, except these experimental parts (validated by simulation, internal consistency or against a reference
+#' for part of the model class; their interface and defaults may change): Bayesian fits (`method = "bayes"`),
+#' quantile regression with random effects, robust (DAS-tau) mixed models, survey-weighted mixed models, and
+#' penalized fits with random effects. See the README's Maturity section.
 #' @param formula lme4-style formula. Random-effects terms: (1 | g), (1 + x | g), (x || g), nested
 #'   (1 | a/b) and crossed terms. Covariance structures wrap a term: diag(), homdiag(), cs(), homcs(),
 #'   ar1(), hetar1(), toep(), homtoep(), propto(term, K); us() is the default. Penalized smooths:
@@ -598,6 +603,22 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
       fitres <- fit_glmm(obj, ctrl, st, start)
     }
   }
+  # random slopes on uncentered or badly scaled covariates (x with a large mean, or an SD far from 1) make the
+  # covariance parameters nearly collinear: the optimizer can stop short, or at a singular covariance that is not the
+  # optimum. The model is invariant to an affine change of a slope's covariate within an unstructured term, so the
+  # parameters are also optimized with the slope covariates centered and scaled, from the default start, and the
+  # optimum mapped back starts a final fit in the original parametrization; the better of the two fits is kept.
+  if (!nore && map$identity && is.null(rs) && is.null(obj$pmap) && is.null(start$psi) && nAGQ <= 1 && !reml_lap &&
+      penalty == "none" && is.null(sw) && !isTRUE(pql) && !isFALSE(ctrl$recenter)) {
+    tr <- slope_transforms(eng, ere, structs)
+    if (!is.null(tr)) fitres <- recentered_fit(obj, fitres, tr, ctrl, if (fam$code == 0) NULL else st)
+  }
+  # a fit with a standard deviation at zero among several covariance parameters can sit at a boundary point that is
+  # not the optimum (the objective is flat or symmetric there): two more starts, with every standard deviation away
+  # from zero, and the best fit is kept
+  if (!nore && is.null(rs) && is.null(obj$pmap) && is.null(start$psi) && nAGQ <= 1 && !reml_lap && penalty == "none" &&
+      !isTRUE(pql) && !isFALSE(ctrl$restarts))
+    fitres <- singular_restarts(obj, fitres, ctrl, if (fam$code == 0) NULL else st, structs)
   t3 <- now()
   obj$ptr <- fitres$ptr
   res <- assemble_fit(obj, fitres, mf, fam, X, y, trials, pw, ylev, cr, structs, re, REML, cl, env)
@@ -607,6 +628,103 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   if (!is.null(fitres$pql)) res$pql <- fitres$pql[c("iterations", "converged")]
   if (obj$nAGQ > 1) res$agq <- list(d = obj$agq_d, gen = obj$agq_gen, nested = obj$agq_nested)
   res
+}
+
+# Affine maps of the random-effects design of unstructured terms that center and scale their slope columns:
+# Xt T, with T the identity except T[j, j] = 1 / s_j and T[c, j] = -m_j / s_j (c the intercept column), for columns
+# with |m_j| > s_j / 2 or s_j outside [1/4, 4]. NULL when no term needs one.
+slope_transforms <- function(eng, ere, structs) {
+  out <- vector("list", length(eng$Xt)); need <- FALSE
+  for (i in seq_along(eng$Xt)) {
+    Xt <- eng$Xt[[i]]; k <- ncol(Xt)
+    if (k < 2 || i > length(structs) || !identical(structs[[i]]$type, "us") || !identical(ere[[i]]$kind, "term")) next
+    c0 <- which(apply(Xt, 2, function(z) all(z == 1)))[1]
+    Tm <- diag(k); any_j <- FALSE
+    for (j in setdiff(seq_len(k), c0)) {
+      z <- Xt[, j]; m <- mean(z); sdz <- stats::sd(z)
+      if (!is.finite(sdz) || sdz <= 0 || length(unique(z)) < 3) next
+      cen <- !is.na(c0) && abs(m) > sdz / 2; scl <- sdz < 0.25 || sdz > 4
+      if (!cen && !scl) next
+      Tm[j, j] <- 1 / sdz; if (cen) Tm[c0, j] <- -m / sdz; any_j <- TRUE
+    }
+    if (any_j) { out[[i]] <- Tm; need <- TRUE }
+  }
+  if (need) out else NULL
+}
+
+# the lower-triangular Cholesky factor (zero pivots allowed) of a positive semidefinite matrix, as a theta vector
+chol_theta <- function(S) {
+  k <- nrow(S); L <- matrix(0, k, k)
+  for (j in seq_len(k)) {
+    d <- S[j, j] - sum(L[j, seq_len(j - 1)]^2); L[j, j] <- if (d > 1e-14 * max(1, abs(S[j, j]))) sqrt(d) else 0
+    if (j < k) for (i in (j + 1):k) L[i, j] <- if (L[j, j] > 0) (S[i, j] - sum(L[i, seq_len(j - 1)] * L[j, seq_len(j - 1)])) / L[j, j] else 0
+  }
+  L[lower.tri(L, diag = TRUE)]
+}
+
+# theta of the original parametrization from theta of the transformed one: Sigma = T Sigma' T' term by term
+theta_back <- function(theta, tr, ks) {
+  off <- 0; out <- numeric(0)
+  for (i in seq_along(ks)) {
+    k <- ks[i]; nt <- k * (k + 1) / 2; th <- theta[off + seq_len(nt)]; off <- off + nt
+    if (is.null(tr[[i]])) { out <- c(out, th); next }
+    L <- matrix(0, k, k); L[lower.tri(L, diag = TRUE)] <- th
+    out <- c(out, chol_theta(tr[[i]] %*% tcrossprod(L) %*% t(tr[[i]])))
+  }
+  out
+}
+
+recentered_fit <- function(obj, fitres, tr, ctrl, st) {
+  eng2 <- obj$eng
+  for (i in seq_along(tr)) if (!is.null(tr[[i]])) eng2$Xt[[i]] <- eng2$Xt[[i]] %*% tr[[i]]
+  obj2 <- obj; obj2$eng <- eng2
+  alt <- tryCatch({
+    obj2$ptr <- engine_new(eng2)
+    f2 <- if (obj$fam$code == 0) fit_lmm(obj2, ctrl, list()) else fit_glmm(obj2, ctrl, st, list())
+    ks <- vapply(obj$eng$Xt, ncol, 0L)
+    th <- theta_back(f2$psi, tr, ks)
+    if (obj$fam$code == 0) fit_lmm(obj, ctrl, list(psi = th))
+    else { st3 <- st; st3$beta <- f2$beta; st3$extra <- f2$extra; fit_glmm(obj, ctrl, st3, list(psi = th)) }
+  }, error = function(e) NULL)
+  better <- !is.null(alt) && is.finite(alt$deviance) && alt$deviance < fitres$deviance - 1e-10 * (1 + abs(fitres$deviance))
+  if (!better) { invisible(engine_dev(obj$ptr, fitres$epar)); return(fitres) }
+  alt$message <- paste0(alt$message, " (from the optimum with the random-slope covariates centered and scaled)")
+  alt
+}
+
+singular_restarts <- function(obj, fitres, ctrl, st, structs) {
+  map <- obj$map; psi <- fitres$psi; np <- length(psi)
+  if (!np || !all(vapply(structs, function(s) s$type %in% c("us", "diag"), NA))) return(fitres)
+  sdp <- map$sdpar
+  if (sum(sdp) < 2 || !any(sdp & psi <= 1e-6)) return(fitres)
+  psc <- tryCatch(sd_probe_scale(obj, map, np), error = function(e) rep(1, np)); psc[!is.finite(psc) | psc <= 0] <- 1
+  poff <- map$poff
+  build <- function(f) unlist(lapply(seq_along(structs), function(i) { s <- structs[[i]]; idx <- poff[i] + seq_len(s$npar); f(s, psi[idx], psc[idx]) }))
+  cov_of <- function(s, p) { k <- s$k; L <- matrix(0, k, k); L[lower.tri(L, diag = TRUE)] <- p; tcrossprod(L) }
+  dpos <- function(k) cumsum(c(1, if (k > 1) k:2))
+  # A: the estimate plus a typical variance on every dimension; B: the zero standard deviations at a typical size,
+  # the others shrunk, correlations dropped
+  starts <- list(
+    build(function(s, p, sc) if (s$type == "diag") sqrt(p^2 + sc^2) else { S <- cov_of(s, p); chol_theta(S + diag(sc[dpos(s$k)]^2, s$k)) }),
+    build(function(s, p, sc) if (s$type == "diag") ifelse(p <= 1e-6, sc, 0.1 * p) else {
+      v <- diag(cov_of(s, p)); sd0 <- sc[dpos(s$k)]; chol_theta(diag(ifelse(v <= 1e-12, sd0^2, 0.01 * v), s$k)) }),
+    # C: the zero standard deviations at a typical size and the others at zero (the complementary boundary point)
+    build(function(s, p, sc) if (s$type == "diag") ifelse(p <= 1e-6, sc, 0) else {
+      v <- diag(cov_of(s, p)); sd0 <- sc[dpos(s$k)]; chol_theta(diag(ifelse(v <= 1e-12, sd0^2, 0), s$k)) }))
+  # D, E: two-dimensional unstructured terms near a correlation of +1 and -1 (the other singular boundary)
+  if (any(vapply(structs, function(s) identical(s$type, "us") && s$k == 2, NA)))
+    for (r in c(0.95, -0.95)) starts[[length(starts) + 1]] <- build(function(s, p, sc) if (s$type == "us" && s$k == 2) {
+      sd0 <- sc[dpos(2)]; v <- pmax(diag(cov_of(s, p)), sd0^2); chol_theta(matrix(c(v[1], r * sqrt(v[1] * v[2]), r * sqrt(v[1] * v[2]), v[2]), 2)) } else p)
+  best <- fitres
+  for (k in seq_along(starts)) {
+    alt <- tryCatch(if (obj$fam$code == 0) fit_lmm(obj, ctrl, list(psi = starts[[k]]))
+                    else { st3 <- st; st3$beta <- fitres$beta; st3$extra <- fitres$extra; fit_glmm(obj, ctrl, st3, list(psi = starts[[k]])) },
+                    error = function(e) NULL)
+    if (!is.null(alt) && is.finite(alt$deviance) && alt$deviance < best$deviance - 1e-8 * (1 + abs(best$deviance))) {
+      alt$message <- paste0(alt$message, " (after a restart away from a boundary point)"); best <- alt }
+  }
+  invisible(engine_dev(obj$ptr, best$epar))
+  best
 }
 
 # optimization-vector map: NA = fixed, equal ids = tied; NULL when every parameter is free and distinct
@@ -1190,7 +1308,8 @@ fit_glmm <- function(obj, ctrl, st, start) {
         H <- (nt$H + t(nt$H)) / 2
         return(list(ptr = ptr, par = par, psi = numeric(0), beta = par[seq_len(p)], extra = par[p + seq_len(nx)], epar = ep,
                     deviance = dev, H = H, free = seq_along(par), np = 0, convergence = 0L,
-                    message = sprintf("converged (Newton, %d iterations)", nt$iter), n_dev = NA_integer_, n_grad = NA_integer_, V = NULL))
+                    message = sprintf("converged (Newton, %d iterations)", nt$iter), n_dev = NA_integer_, n_grad = NA_integer_, V = NULL,
+                    grad = tryCatch(gr(par), error = function(e) NULL)))
       }
     }
   }
@@ -1295,9 +1414,12 @@ fit_glmm <- function(obj, ctrl, st, start) {
     g <- gr(par)[free]; st <- tryCatch(solve(H[free, free, drop = FALSE], g), error = function(e) NULL)
     if (!is.null(st) && all(is.finite(st)) && abs(sum(g * st)) < 1e-6) { o$convergence <- 0L; o$message <- "converged (Newton decrement below 1e-6)" }
   }
+  # the gradient at the solution, for the convergence diagnostics (reg_convergence())
+  g_end <- if (isTRUE(obj$skip_hessian)) NULL else tryCatch(gr_h(par), error = function(e) NULL)
+  invisible(engine_dev(ptr, ep))
   list(ptr = ptr, par = par, psi = par[seq_len(np)], beta = par[np + seq_len(p)], extra = par[np + p + seq_len(nx)],
        epar = ep, deviance = dev, H = H, free = free, np = np, convergence = o$convergence, message = o$message,
-       n_dev = o$n_dev, n_grad = o$n_grad, V = Vm)
+       n_dev = o$n_dev, n_grad = o$n_grad, V = Vm, grad = g_end)
 }
 
 num_grad <- function(fn, par, h0 = 1e-5, lower = rep(-Inf, length(par)), upper = rep(Inf, length(par))) {
@@ -1487,7 +1609,11 @@ re_identifiable <- function(re, X, gauss_free_sigma) {
     if (gauss_free_sigma && ng == n && r$structure %in% c("us", "diag"))
       stop("in ", lab, " every level of ", r$group, " has a single observation, so its variance and the residual variance ",
            "enter the likelihood only as their sum and cannot be separated; drop the term", call. = FALSE)
-    if (!ncol(X)) next
+    q <- ng * ncol(r$Xt)
+    if (gauss_free_sigma && ng < n && q >= n && r$structure %in% c("us", "diag"))
+      warning("in ", lab, " the random effects have ", q, " coefficients for ", n, " observations, so their variances and the ",
+              "residual variance are not separately identifiable and their estimates are not meaningful", call. = FALSE)
+    if (!ncol(X) || ng > ncol(X)) next          # more levels than fixed-effect columns: cannot lie in their span
     if (is.na(rk)) rk <- qr(X)$rank
     if (ng > rk) next
     if (is.null(R)) { R <- tryCatch(chol(crossprod(X)), error = function(e) NULL); if (is.null(R)) next }

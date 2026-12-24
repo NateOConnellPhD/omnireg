@@ -790,6 +790,41 @@ law_moments <- function(M, prob) {
 # cvm: mean over partitions of each partition's curve (weighted mean validation loss); cvsd: the
 # standard error of a partition's curve from its folds (weighted spread of the fold means over
 # K - 1), root mean square over partitions.
+# Ridge cross-validation for squared error (alpha = 0, an intercept, equal penalty factors, no limits or exclusions,
+# a dense design): with Z = U D V' the training set's centered, standardized and weighted design, the coefficients at
+# every penalty are V diag(d / (d^2 + n lambda / s_y)) U'y. The engine, like glmnet, fits squared error on the
+# response divided by its SD s_y, so its ridge penalty lambda acts as lambda / s_y on the response's own scale. A
+# fold's whole path then costs one eigendecomposition instead of a coordinate-descent fit per penalty.
+ridge_svd_ok <- function(x, sp, off) {
+  isTRUE(getOption("omnireg.ridge_svd", TRUE)) && is.matrix(x) && sp$family == 0L && sp$penalty == 0L && sp$alpha == 0 &&
+    isTRUE(sp$intercept) && !any(sp$exclude) && all(is.infinite(sp$lower)) && all(is.infinite(sp$upper)) &&
+    length(off) == 0 && diff(range(sp$pf)) < 1e-12
+}
+
+ridge_cv_svd <- function(x, y, w, sp, foldid, lambda) {
+  n <- nrow(x); p <- ncol(x); K <- max(foldid); R <- ncol(foldid); L <- length(lambda)
+  FL <- array(0, c(L, K, R)); FW <- matrix(0, K, R)
+  for (r in seq_len(R)) for (k in seq_len(K)) {
+    te <- which(foldid[, r] == k); tr <- which(foldid[, r] != k)
+    wt <- w[tr]; wt <- wt / mean(wt); nt <- length(tr)
+    xt <- x[tr, , drop = FALSE]
+    xm <- colSums(xt * wt) / nt; ym <- sum(wt * y[tr]) / nt
+    Z <- xt - rep(xm, each = nt)
+    sd <- if (sp$standardize) sqrt(colSums(wt * Z^2) / nt) else rep(1, p)
+    use <- which(sd > 0)
+    sw <- sqrt(wt)
+    yc <- sw * (y[tr] - ym); sy <- sqrt(sum(yc^2) / nt)
+    b <- lava_basis((Z[, use, drop = FALSE] * sw) / rep(sd[use], each = nt), yc)
+    B <- matrix(0, p, L)
+    if (length(b$d)) B[use, ] <- (b$V %*% (outer(b$d * b$uy, rep(1, L)) / outer(b$d^2, nt * lambda / sy, "+"))) / sd[use]
+    a0 <- ym - drop(crossprod(xm, B))
+    pred <- x[te, , drop = FALSE] %*% B + rep(a0, each = length(te))
+    FL[, k, r] <- colSums(w[te] * (y[te] - pred)^2)
+    FW[k, r] <- sum(w[te])
+  }
+  list(curves = t(apply(FL, c(1, 3), sum)) / colSums(FW), fold.loss = FL, fold.weight = FW)
+}
+
 pen_cvstd <- function(x, resp, w, sp, nfolds = 10, nrep = 1, rule = c("min", "1se"), lambda = NULL, nlambda = 100,
                       lambda.min.ratio = NULL, foldid = NULL, groups = NULL, stratify = FALSE, nthreads = NULL, vnames = NULL,
                       fitter = NULL, ycls = NULL) {
@@ -806,9 +841,16 @@ pen_cvstd <- function(x, resp, w, sp, nfolds = 10, nrep = 1, rule = c("min", "1s
     foldid <- fold_drawer(n, nfolds, !is.null(ycls), ycls, groups, stratify)(nrep)
   }
   if (binom && !is.null(y)) check_classes(y, w, foldid)
+  ridge_svd <- is.null(fitter) && ridge_svd_ok(x, sp, off)
   if (!is.null(fitter)) {
     # families and penalties outside the single-response engine route (fitter does the folds)
     cv <- fitter(foldid, lambda)
+  } else if (ridge_svd) {
+    # squared-error ridge: the full path from the engine, and every fold's whole path in closed form
+    full <- pen_path(x, y, w, NULL, sp, if (is.null(lambda)) NULL else sort(unique(as.numeric(lambda)), decreasing = TRUE),
+                     nlambda, lambda.min.ratio, vnames = vnames)
+    cv <- ridge_cv_svd(x, y, w, sp, foldid, full$lambda)
+    cv$full <- full; cv$grid <- full$lambda; cv$maxit <- 0
   } else if (is.null(lambda)) {
     lmr <- lambda.min.ratio %||% (if (n < p) 0.01 else 1e-4)
     cv <- pen_cv_default_cpp(x, y, w, sp, foldid, as.integer(nlambda), lmr, nthreads, off)

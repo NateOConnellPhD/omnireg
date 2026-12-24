@@ -46,7 +46,7 @@ BugReports: https://github.com/NateOConnellPhD/omnireg/issues
 Encoding: UTF-8
 Imports: Rcpp, stats, utils, splines, grid, grDevices, methods, parallel, ggplot2
 LinkingTo: Rcpp, RcppEigen
-Suggests: mgcv, survival, nlme, Matrix, mvtnorm, coxme, cmprsk, kableExtra, htmltools, officer, xml2, generics, broom, broom.mixed, tibble, lme4, lmerTest, pbkrtest, emmeans,
+Suggests: mgcv, survival, nlme, Matrix, mvtnorm, coxme, cmprsk, kableExtra, htmltools, officer, xml2, generics, broom, broom.mixed, tibble, lme4, lmerTest, pbkrtest, emmeans, estimability,
     glmmTMB, ordinal, gamm4, brglm2, betareg, future, future.apply, geepack, gee, GLMMadaptive, logistf, MASS,
     mmrm, quantreg, DHARMa, car, rms, loo, AER, VGAM, nnet, marginaleffects, effectsize, mice, pROC, sandwich, gsl, WeightIt, cobalt,
     mediation, flexsurv, icenReg, riskRegression, robustbase, survey, glmnet, ncvreg, grpreg, mstate, timereg, metafor, metadat, knitr,

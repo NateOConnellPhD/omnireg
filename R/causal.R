@@ -79,6 +79,8 @@ print.reg_ipw <- function(x, ...) {
 #' The ATE (or ATT) of a binary treatment from a logistic propensity model and outcome models fitted separately
 #' in each arm (consistent if either model is right): mean difference (or the risk difference, risk ratio and odds
 #' ratio for binary outcomes) with influence-function standard errors. Propensity scores are bounded by `trim`.
+#' @section Lifecycle:
+#' Experimental: validated by simulation (influence-function SEs against Monte Carlo SDs); the interface and some defaults may change.
 #' @param outcome formula of the outcome model given covariates, `y ~ covariates` (fitted in each arm)
 #' @param treatment formula of the propensity model, `treat ~ covariates`
 #' @param data data frame

@@ -22,6 +22,13 @@ evaluating each package's likelihood at both sets of estimates. Those scripts an
 lists every script's checks passed and failed, the simulation results with known truth, and the timings. A
 difference from a reference whose cause is known is recorded in the discrepancy log below.
 
+## Latest results
+
+```{r, echo = FALSE, results = "asis"}
+f <- file.path(root, "tools", "validation", "RESULTS.md")
+if (file.exists(f)) show(readLines(f, warn = FALSE)[-1]) else cat("No results recorded yet.\n")
+```
+
 ## Maturity
 
 ```{r, echo = FALSE, results = "asis"}

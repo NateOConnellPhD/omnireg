@@ -15,3 +15,8 @@ reg_bayes_r2(fit, re_form = TRUE)
 Gelman, Goodrich, Gabry and Vehtari (2019): per draw, the variance of the predicted means over the sum
 of that variance and the expected residual variance; summarized by its posterior mean and interval.
 }
+\section{Lifecycle}{
+
+Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
+}
+

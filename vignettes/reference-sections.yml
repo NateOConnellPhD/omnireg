@@ -131,6 +131,7 @@ reference:
   - title: Diagnostics and performance
     contents:
       - reg_check
+      - reg_convergence
       - reg_singular
       - reg_simres
       - reg_simtests

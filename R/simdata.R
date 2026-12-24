@@ -35,6 +35,8 @@ sim_df <- function(cols) structure(cols, class = "data.frame", row.names = .set_
 #' drawn anew at each call, so a design inside a data-generating function is re-randomized at every replicate of a
 #' simulation; drawn once outside, it stays fixed. Either way [reg_power_sim()] refits each replicate on the first
 #' one's design when only the response and fixed-effect variables change (the same clusters, subjects and times).
+#' @section Lifecycle:
+#' Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
 #' @param n number of subjects (with `clusters`, the total, spread evenly when `cluster_size` is not given)
 #' @param clusters number of clusters
 #' @param cluster_size subjects per cluster: a number, a vector (one per cluster), or a function of the number of
@@ -189,6 +191,8 @@ sim_latent_var <- function(fam, link, sigma) switch(fam,
 #' correlations on the latent scale, icc_g = tau_g^2 / (sum of tau^2 + residual variance), the residual variance being
 #' sigma^2 (gaussian), pi^2 / 3 (logit), 1 (probit) or pi^2 / 6 (cloglog, survival); one number for a single term,
 #' or a named list.
+#' @section Lifecycle:
+#' Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
 #' @param data data frame of the design (or a design from reg_design())
 #' @param formula model of the outcome, left side the response name(s)
 #' @param coef fixed effects, named by model-matrix columns

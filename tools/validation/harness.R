@@ -22,8 +22,20 @@ theta_for <- function(varcor, sigma, groups, cols) {
   used <- rep(FALSE, length(varcor)); out <- numeric(0)
   for (t in seq_along(groups)) {
     hit <- which(!used & names(varcor) == groups[t] & vapply(varcor, function(S) identical(sort(colnames(S)), sort(cols[[t]])), NA))[1]
-    if (is.na(hit)) stop("no covariance matrix for term ", groups[t])
-    used[hit] <- TRUE; S <- varcor[[hit]][cols[[t]], cols[[t]], drop = FALSE]; out <- c(out, rel_chol(S, sigma))
+    if (!is.na(hit)) { used[hit] <- TRUE; S <- varcor[[hit]][cols[[t]], cols[[t]], drop = FALSE] }
+    else {
+      # uncorrelated terms (1 + x || g): one package keeps one diagonal block, the other one term per column
+      sup <- which(names(varcor) == groups[t] & vapply(varcor, function(S) all(cols[[t]] %in% colnames(S)), NA))[1]
+      if (!is.na(sup)) S <- varcor[[sup]][cols[[t]], cols[[t]], drop = FALSE]
+      else {
+        parts <- which(!used & names(varcor) == groups[t] & vapply(varcor, function(S) all(colnames(S) %in% cols[[t]]), NA))
+        if (!length(parts) || !setequal(unlist(lapply(varcor[parts], colnames)), cols[[t]])) stop("no covariance matrix for term ", groups[t])
+        k <- length(cols[[t]]); S <- matrix(0, k, k, dimnames = list(cols[[t]], cols[[t]]))
+        for (p in parts) { cn <- colnames(varcor[[p]]); S[cn, cn] <- varcor[[p]] }
+        used[parts] <- TRUE
+      }
+    }
+    out <- c(out, rel_chol(S, sigma))
   }
   out
 }
@@ -67,7 +79,9 @@ cross_glmm <- function(label, fo, fl, form, data, family, nAGQ = 1L) {
   dfo <- if (nAGQ > 1) function(p) ns$agq_dev(ptr, p, fo$nAGQ, fo$eng$agq_d %||% NULL, NULL) else function(p) ns$engine_dev(ptr, p)
   if (nAGQ > 1) { ob <- ns$fit_model(form, data, family, FALSE, NULL, NULL, NULL, NULL, "none", nAGQ, NULL, list(), "auto", NULL, NULL, environment(), devFunOnly = TRUE)
     dfo <- function(p) ns$agq_dev(ob$ptr, p, ob$nAGQ, ob$agq_d, ob$agq_gen) }
-  dfl <- glmer(form, data, family = family, nAGQ = nAGQ, devFunOnly = TRUE)
+  # glmer's deviance function at a tight inner (PIRLS) tolerance: at its default (1e-7) its value at a point can sit up
+  # to 1e-3 above the converged Laplace deviance (tools/validation/DISCREPANCIES.md)
+  dfl <- glmer(form, data, family = family, nAGQ = nAGQ, devFunOnly = TRUE, control = glmerControl(tolPwrss = 1e-12))
   nth <- length(getME(fl, "theta"))
   low <- c(unlist(lapply(ot$cols, function(cc) { k <- length(cc); m <- matrix(-Inf, k, k); diag(m) <- 0; m[lower.tri(m, diag = TRUE)] })), rep(-Inf, length(b_o)))
   gh <- if (nAGQ > 1) list(grad_SE = NA, eig = NA) else opt_check(function(p) ns$engine_grad(ptr, p)[seq_along(p)], par_o_o, low)

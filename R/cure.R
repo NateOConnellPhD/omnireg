@@ -18,6 +18,8 @@
 #' `summary()` shows the latency coefficients, the cure model's coefficients and log sigma; `predict(fit, newdata,
 #' type = "cure")` gives the cure probability, `type = "uncured"` its complement, and `reg_survfit(fit, newdata,
 #' times)` the population survival curve with delta-method intervals.
+#' @section Lifecycle:
+#' Experimental: validated against direct maximization of the likelihood and by simulation; the interface and some defaults may change.
 #' @param dist latency distribution: "weibull", "lognormal", "loglogistic" or "exponential"
 #' @param type "mixture" or "nonmixture"
 #' @param cure one-sided formula for the cure model (default: the formula's right-hand side)

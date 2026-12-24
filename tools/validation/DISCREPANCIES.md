@@ -29,6 +29,8 @@ gradient (in standard-error units) and Hessian at its solution.
 | BCa bootstrap intervals vs `boot::boot.ci()` | 4e-5 on the same replicates (percentile, basic and normal agree to 1e-8) | boot interpolates the BCa order statistics on the normal scale; omnireg uses the type-6 quantile at the adjusted level | both are the BCa interval of Efron (1987) to within the replicate spacing |
 | survey-weighted mixed models vs WeMix | SEs differ in the 4th digit | WeMix's numerical differentiation | omnireg's sandwich equals the one built from the closed-form pseudo-likelihood by numerical differentiation to 8 digits |
 | cross-validation curves vs `cv.glmnet` (Cox, binomial) | within 0.2% | cv.glmnet's convergence threshold and fold-wise path | omnireg equals refitting each fold to 1e-9 |
+| GLM DFBETAS vs `stats::dfbetas()` before R 4.6 | different values for GLMs | R before 4.6 scaled the one-step change with deviance residuals and a leave-one-out dispersion for every family; omnireg uses the definition stats adopted in 4.6 (working residuals; the model's dispersion where it is fixed) | equal to `dfbetas()` under R 4.6 to 1e-5, and to the one-step formula computed from `glm`'s own pieces under every R version (`tests/testthat/test-diagnostics.R`) |
+| binomial and Poisson GLMMs vs `glmer` at its default `tolPwrss` | the Laplace deviances at the same parameters differ by up to 1e-5 | glmer's inner (PIRLS) iterations stop at a loose tolerance when it evaluates its own objective | at `tolPwrss = 1e-12`, which `tools/validation/harness.R` uses to evaluate glmer's objective, the two deviances agree to 1e-9 |
 
 ## Properties of the estimators, not differences
 
@@ -42,3 +44,33 @@ These are shared by every implementation of the method and are reported here bec
 * Wald intervals for treatment effects in cluster-randomized trials with 10 clusters cover below 95% unless the df
   are small-sample ones (Satterthwaite or Kenward-Roger); `tools/benchmarks/bench_simulation.R` reports the coverage
   of each package's default intervals.
+
+## Randomized sweep against lme4
+
+`tools/validation/random_sweep.R` fits random mixed models with omnireg and lme4 and evaluates each package's
+objective at both packages' estimates. In the run of 2026-12-24 (1,000 draws, seed 20261224; `RESULTS.md`) no draw
+failed: 448 agree, 471 agree at a boundary, 14 reach the same or a better optimum than lme4 with a flag from
+`reg_convergence()`, 18 have separated data, 37 are lme4 errors that omnireg fits, 7 are models that lme4 stops as
+not identifiable and omnireg fits with a warning, 3 could not be cross-evaluated, 1 fails in both packages, and 1 is
+the open issue below.
+
+* **Fixed by the sweep.** Its first run (development version of 2026-12-24, before these fixes) found 51 of 1,000
+  models where lme4 reached a better optimum, by up to 82 deviance units: random slopes on covariates far from zero or
+  on very large or small scales in unstructured terms, where the optimizer stopped early, and fits with a standard
+  deviation at zero, where the gradient of the deviance in that Cholesky diagonal is zero by symmetry and the optimizer
+  stopped at a saddle. omnireg now re-optimizes the first kind with the slope covariates centered and scaled and
+  restarts the second away from the boundary (NEWS, development version).
+* **Separated binomial data.** Some random binomial designs separate (a covariate or a group predicts the outcome
+  exactly). The likelihood then has no finite maximum, both packages climb toward it and stop at different points, and
+  neither point is an estimate. omnireg warns about separation and `reg_convergence()` reports the Hessian as not
+  positive definite; these draws are counted apart from the failures.
+* **lme4 stops, omnireg fits.** Where lme4 fails with a numerical error (PIRLS step-halving, "Downdated VtV is not
+  positive definite", pwrssUpdate) omnireg's fit is reported with its `reg_convergence()` status. Gaussian models in
+  which a random-effect term has as many coefficients as there are observations are not identifiable; lme4 stops with
+  an error and omnireg fits with a warning.
+* **Open: ill-conditioned fixed effects in a tiny gaussian model.** Draw 289 of the first 1,000 (seed 20261224) is a
+  gaussian model with crossed grouping factors, n = 10 and a fixed-effects matrix with condition number 1e5. omnireg's
+  REML criterion at its own estimates is 13.74403 by its engine and 13.74411 by a dense calculation at the same
+  parameters (lme4: 13.7441), so the engine's log-determinant term loses about 1e-5 there. The fix is to center the
+  fixed-effect columns inside the engine before the REML determinant is formed; until then such a model can report a
+  criterion off by about 1e-5.

@@ -97,6 +97,8 @@ sim_engine <- function(grid, nsim, generate, analyze, seed, parallel, packages =
 #' `truth` gives the true values by term: a named vector, or a function of the condition returning one. Replicates
 #' run in chunks with their own seeds (in parallel under the current future::plan() when future.apply is
 #' installed), so the results depend on `seed` only.
+#' @section Lifecycle:
+#' Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
 #' @param generate function of the condition (a list) returning a data set
 #' @param analyze function of the data set and the condition returning estimates (see Details)
 #' @param conditions data frame of conditions, or a named list of values crossed into one (NULL: one condition)
@@ -295,6 +297,8 @@ sim_fit_fun <- function(model, dots) {
 #' [reg_simdata()] build one, or write your own. `model` is a formula fitted by [reg()] with the arguments in `...`,
 #' or a function of the data (and `p`) returning a fit. When replicates share their design (only the response is
 #' drawn anew), refits reuse the first replicate's model frame and design.
+#' @section Lifecycle:
+#' Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
 #' @param dgm function of the parameters returning a data set
 #' @param model formula (fitted by reg() with `...`) or function of the data returning a fit
 #' @param test terms (tested by Type III ANOVA), coefficients (Wald tests), or a function of a fit returning named p
@@ -425,6 +429,8 @@ plot.reg_power_sim <- function(x, x_var = NULL, colour = NULL, facet = NULL, alp
 #' or the budget `nsim` is spent. The answer (rounded up for counts) is then checked by a final simulation at that
 #' value. `plot()` shows the simulated points, the fitted curve and the solution; `plot(x, "sample_size")` the
 #' value needed for each target power.
+#' @section Lifecycle:
+#' Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
 #' @param dgm,model,test,packages,... as reg_power_sim()
 #' @param solve_for the parameter of `dgm` to solve for
 #' @param range search interval of `solve_for`

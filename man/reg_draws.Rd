@@ -16,3 +16,8 @@ reg_draws(fit, pars = NULL, format = c("matrix", "array"))
 \description{
 Posterior draws
 }
+\section{Lifecycle}{
+
+Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
+}
+

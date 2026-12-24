@@ -158,7 +158,7 @@ fit_penalized_glmm_laplace <- function(formula, data, family, pen, tune, weights
   g0 <- gradf(st$x); ok <- pfs > 0
   lam_max <- max(abs(g0[ib][ok]) / pfs[ok]) / max(alpha, 1e-3) / n
   nl <- pen$nlambda %||% 50
-  lam <- if (!is.null(pen$lambda)) sort(pen$lambda, decreasing = TRUE) else
+  lam <- if (!is.null(pen[["lambda"]])) sort(pen[["lambda"]], decreasing = TRUE) else
     lam_max * exp(seq(0, log(pen$lambda.min.ratio %||% (if (n < p) 0.05 else 1e-4)), length.out = nl))
   sols <- vector("list", length(lam)); x <- st$x; conv <- logical(length(lam))
   for (k in seq_along(lam)) { s <- solve_at(lam[k], x, pfs, rpen); x <- s$x; conv[k] <- s$converged; sols[[k]] <- finish(x) }

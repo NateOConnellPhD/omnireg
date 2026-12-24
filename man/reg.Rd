@@ -195,3 +195,11 @@ Every argument that is given acts on the fit: an argument the chosen kind of mod
 error rather than silently ignored. Arguments at their defaults, and \code{start}, \code{control} and
 \code{factorization}, are always accepted.
 }
+\section{Lifecycle}{
+
+Stable, except these experimental parts (validated by simulation, internal consistency or against a reference
+for part of the model class; their interface and defaults may change): Bayesian fits (\code{method = "bayes"}),
+quantile regression with random effects, robust (DAS-tau) mixed models, survey-weighted mixed models, and
+penalized fits with random effects. See the README's Maturity section.
+}
+

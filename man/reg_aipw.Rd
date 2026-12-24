@@ -39,3 +39,8 @@ The ATE (or ATT) of a binary treatment from a logistic propensity model and outc
 in each arm (consistent if either model is right): mean difference (or the risk difference, risk ratio and odds
 ratio for binary outcomes) with influence-function standard errors. Propensity scores are bounded by \code{trim}.
 }
+\section{Lifecycle}{
+
+Experimental: validated by simulation (influence-function SEs against Monte Carlo SDs); the interface and some defaults may change.
+}
+

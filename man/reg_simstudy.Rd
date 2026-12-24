@@ -88,6 +88,11 @@ error message); those with warnings are flagged.
 run in chunks with their own seeds (in parallel under the current future::plan() when future.apply is
 installed), so the results depend on \code{seed} only.
 }
+\section{Lifecycle}{
+
+Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
+}
+
 \examples{
 gen <- function(p) {
   d <- reg_design(clusters = p$k, cluster_size = 10, arms = 2, allocation = "cluster")

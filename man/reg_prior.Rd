@@ -30,3 +30,8 @@ and normal(0, s), student_t(df, 0, s) or cauchy(0, s) given for an SD mean their
 ("extra": log dispersion, zero-inflation coefficients, ordinal threshold parameters) take "flat"
 or "normal(mean, sd)" on the scale the model estimates them.
 }
+\section{Lifecycle}{
+
+Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
+}
+

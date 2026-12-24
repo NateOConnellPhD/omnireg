@@ -59,6 +59,11 @@ drawn anew at each call, so a design inside a data-generating function is re-ran
 simulation; drawn once outside, it stays fixed. Either way \code{\link[=reg_power_sim]{reg_power_sim()}} refits each replicate on the first
 one's design when only the response and fixed-effect variables change (the same clusters, subjects and times).
 }
+\section{Lifecycle}{
+
+Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
+}
+
 \examples{
 set.seed(1)
 # a cluster-randomized trial: 20 clinics of about 15 patients, randomized 1:1, baseline age

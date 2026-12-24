@@ -222,7 +222,7 @@ fit_penalized_mm <- function(formula, data, family, pen, tune, weights, offset, 
   ok <- pfs > 0
   lam_max <- max(abs(st$grad[ok]) / pfs[ok]) / max(alpha, 1e-3) / st$s
   nl <- pen$nlambda %||% 50
-  lam <- if (!is.null(pen$lambda)) sort(pen$lambda, decreasing = TRUE) else
+  lam <- if (!is.null(pen[["lambda"]])) sort(pen[["lambda"]], decreasing = TRUE) else
     lam_max * exp(seq(0, log(pen$lambda.min.ratio %||% (if (n < p) 0.05 else 0.01)), length.out = nl))
   sols <- vector("list", length(lam))
   for (k in seq_along(lam)) { st <- solve_at(lam[k], st); sols[[k]] <- finish(st) }

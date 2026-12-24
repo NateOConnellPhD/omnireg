@@ -17,8 +17,8 @@ row_basis <- function(L, tol = 1e-10) {
 
 # ---- variance-parameter machinery for linear mixed models ------------------------------------
 # vp = (psi, residual-structure parameters, sigma). D(vp) is the (RE)ML deviance with sigma explicit.
-lmm_vp <- function(fit, blocks = TRUE) {
-  if (!is.null(fit$cache$vp)) return(fit$cache$vp)
+lmm_vp <- function(fit, blocks = TRUE, cache = TRUE) {
+  if (cache && !is.null(fit$cache$vp)) return(fit$cache$vp)
   if (blocks && !is.null(out <- lmm_vp_blocks(fit))) { fit$cache$vp <- out; return(out) }
   ptr <- engine_ptr(fit)
   map <- fit$map; np <- if (fit$nore) 0 else map$npsi; rs <- fit$rs
@@ -102,8 +102,9 @@ lmm_vp <- function(fit, blocks = TRUE) {
   set_r(r_hat); invisible(engine_dev(ptr, fit$epar))
   if (!is.null(fit$Ab)) { Jac <- lapply(Jac, function(J) fit$Ab %*% J %*% t(fit$Ab)); C0 <- fit$Ab %*% C0 %*% t(fit$Ab) }   # map$beta: full coefficients
   out <- list(vp = vp_hat, names = c(if (np) map$names, if (nr) names(fit$rs_par), "sigma"), H = H, A = A, Jac = Jac,
-              free = free, V = s0^2 * C0)
-  fit$cache$vp <- out
+              free = free, V = s0^2 * C0, g = grad(vp_hat), lower = lo, upper = up)
+  set_r(r_hat); invisible(engine_dev(ptr, fit$epar))
+  if (cache) fit$cache$vp <- out
   out
 }
 

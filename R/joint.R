@@ -21,6 +21,8 @@ gauss_legendre <- function(K) {
 #' at quantiles of the event times, as JM) or Weibull. The marginal likelihood integrates the random effects with a
 #' Gauss-Hermite rule centred and scaled at each subject's posterior (re-centred at the joint fit until the likelihood
 #' settles) and the cumulative hazard with Gauss-Legendre points on each baseline interval; gradients are analytic.
+#' @section Lifecycle:
+#' Experimental: validated against direct numerical integration of the likelihood and against JMbayes2 (approximate agreement only); the interface and some defaults may change.
 #' @param long fitted longitudinal model, or a list of them (one per marker; names label the markers). Each has one
 #'   random-effects term grouped by `id`, no weights, offsets or residual structures
 #' @param surv survival formula `Surv(time, status) ~ baseline covariates`

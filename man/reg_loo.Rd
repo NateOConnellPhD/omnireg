@@ -19,3 +19,8 @@ observations): elpd_loo, p_loo and looic with their standard errors, and per obs
 SE, the Pareto k diagnostic, the effective sample size and the relative efficiency of the draws.
 \code{reg_waic()} gives the widely applicable information criterion.
 }
+\section{Lifecycle}{
+
+Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
+}
+

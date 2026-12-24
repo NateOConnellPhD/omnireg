@@ -1,0 +1,52 @@
+# Test coverage of the R and C++ code (covr), reported in the run's job summary: the total, and each file's share of
+# lines run by the test suite, lowest first. Weekly and on demand; the instrumented build runs the suite several
+# times slower than a normal one.
+on:
+  schedule:
+    - cron: '41 3 * * 0'
+  workflow_dispatch:
+
+name: coverage
+
+permissions: read-all
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"all"'
+          extra-packages: any::covr, any::xml2
+          needs: coverage
+      - name: Coverage
+        run: |
+          options(omnireg.threads = 1L)
+          cov <- covr::package_coverage(type = "tests", quiet = FALSE)
+          saveRDS(cov, "coverage.rds")
+          x <- covr::coverage_to_list(cov)
+          f <- sort(x$filecoverage)
+          out <- c(sprintf("## Test coverage, %s", format(Sys.Date())), "",
+                   sprintf("Total: %.1f%% of lines (R and C++), commit %s.", x$totalcoverage, substr(Sys.getenv("GITHUB_SHA"), 1, 7)), "",
+                   "| file | lines covered |", "|---|---|", sprintf("| `%s` | %.1f%% |", names(f), f))
+          cat(out, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
+          zero <- covr::zero_coverage(cov)
+          write.csv(zero, "zero_coverage.csv", row.names = FALSE)
+        shell: Rscript {0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: |
+            coverage.rds
+            zero_coverage.csv

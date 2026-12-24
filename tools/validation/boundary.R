@@ -2,8 +2,11 @@
 # flagged when singular, and stop with a clear message when the model is not identifiable.
 source(file.path("tools", "validation", "harness.R"))
 rows <- list()
-add <- function(name, r, extra = "") rows[[length(rows) + 1]] <<- data.frame(case = name, omni_dev = r$omni_dev_at_omni, lme4_dev_at_lme4 = r$ref_dev_at_ref,
-  omni_minus_lme4_by_lme4 = r$ref_dev_at_omni - r$ref_dev_at_ref, grad_SE = signif(r$grad_SE, 2), singular_omni = extra, row.names = NULL)
+# a case passes when omnireg's optimum is at least as good as lme4's by both packages' objectives
+add <- function(name, r, extra = "") { v <- verdict(r)
+  rows[[length(rows) + 1]] <<- data.frame(case = name, omni_dev = r$omni_dev_at_omni, lme4_dev_at_lme4 = r$ref_dev_at_ref,
+    omni_minus_lme4_by_lme4 = r$ref_dev_at_omni - r$ref_dev_at_ref, grad_SE = signif(r$grad_SE, 2), singular_omni = extra,
+    pass = isTRUE(v$omni_better_own && v$omni_better_ref), row.names = NULL) }
 both <- function(name, form, d, fam = NULL) {
   if (is.null(fam)) { fo <- reg(form, d); fl <- suppressMessages(suppressWarnings(lmer(form, d))); r <- cross_lmm(name, fo, fl) }
   else { fo <- reg(form, d, family = fam); fl <- suppressMessages(suppressWarnings(glmer(form, d, family = fam))); r <- cross_glmm(name, fo, fl, form, d, fam) }
@@ -22,8 +25,13 @@ both("slope variable constant within groups", y ~ xg + (1 + xg | g), data.frame(
 both("RE SD 100, residual SD 0.01", y ~ x + (1 | g), data.frame(y = 1 + x + rnorm(G, 0, 100)[g] + rnorm(150, 0, 0.01), x, g = factor(g)))
 both("observation-level RE (Poisson overdispersion)", y ~ x + (1 | obs), data.frame(y = rnbinom(150, mu = exp(1 + 0.5 * x), size = 2), x, obs = factor(1:150)), poisson())
 res <- do.call(rbind, rows); options(width = 220); print(res, row.names = FALSE)
-cat("\nNot identifiable (expect a clear error):\n")
-try1 <- function(lbl, expr) cat(sprintf("  %-55s %s\n", lbl, tryCatch({ force(expr); "fitted (no error)" }, error = function(e) paste("error:", conditionMessage(e)))))
+nfail <- sum(!res$pass); nchk <- nrow(res)
+cat("\nNot identifiable (expect a clear error, or a singular fit with the variance at zero):\n")
+try1 <- function(lbl, expr) {
+  r <- tryCatch({ f <- force(expr); if (isTRUE(reg_singular(f))) "fitted, singular" else "fitted (no error)" }, error = function(e) paste("error:", conditionMessage(e)))
+  cat(sprintf("  %-55s %s\n", lbl, r)); nchk <<- nchk + 1; if (!grepl("^error|singular", r)) nfail <<- nfail + 1
+}
 try1("LMM, every group a single observation", reg(y ~ x + (1 | obs), data.frame(y = rnorm(150), x, obs = factor(1:150))))
 dc <- data.frame(y = 1 + rnorm(G)[g] + rnorm(150), gf = factor(g), g = factor(g))
-fc <- reg(y ~ gf + (1 | g), dc); cat(sprintf("  %-55s singular %s, SD %.3g\n", "group factor as fixed effect plus (1 | g)", isTRUE(reg_singular(fc)), sqrt(fc$varcor$g[1])))
+try1("group factor as fixed effect plus (1 | g)", reg(y ~ gf + (1 | g), dc))
+cat("\nfailed:", nfail, "of", nchk, "\n")

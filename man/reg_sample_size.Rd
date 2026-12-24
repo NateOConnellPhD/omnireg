@@ -70,6 +70,11 @@ or the budget \code{nsim} is spent. The answer (rounded up for counts) is then c
 value. \code{plot()} shows the simulated points, the fitted curve and the solution; \code{plot(x, "sample_size")} the
 value needed for each target power.
 }
+\section{Lifecycle}{
+
+Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
+}
+
 \examples{
 dgm <- function(p) { d <- reg_design(n = p$n, arms = 2); reg_simdata(d, y ~ arm, coef = c(0, 0.5)) }
 ss <- reg_sample_size(dgm, y ~ arm, test = "armtreatment", solve_for = "n", range = c(20, 300),

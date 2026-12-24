@@ -92,6 +92,8 @@ bg_nonlinear <- function(fit) {
 #' Yu and Moyeed 2001; its posterior SDs are not calibrated for the quantile, use the likelihood fit's sandwich or
 #' bootstrap for that), or nonlinear (mixed) model from `reg_nl()`. `reg(..., method = "bayes")` calls this for the
 #' first three. Random effects are sampled non-centred, with SD and LKJ correlation priors from `prior`.
+#' @section Lifecycle:
+#' Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
 #' @param fit a likelihood fit of one of these types
 #' @param prior `reg_prior()`: `b` and `intercept` for the coefficients, `sd` for random-effect SDs, `cor` (lkj) for
 #'   their correlations, `sigma` for the AL scale or the nonlinear model's residual SD

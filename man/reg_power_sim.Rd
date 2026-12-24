@@ -81,6 +81,11 @@ coverage of tested coefficients when \code{truth} is given.
 or a function of the data (and \code{p}) returning a fit. When replicates share their design (only the response is
 drawn anew), refits reuse the first replicate's model frame and design.
 }
+\section{Lifecycle}{
+
+Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
+}
+
 \examples{
 dgm <- function(p) {
   d <- reg_design(clusters = p$k, cluster_size = p$m, arms = 2, allocation = "cluster")

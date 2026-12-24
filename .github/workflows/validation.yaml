@@ -27,40 +27,21 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"all"'
-          extra-packages: any::numDeriv, any::WeMix, any::knitr
+          extra-packages: any::numDeriv, any::WeMix, any::knitr, any::lmerTest
       - name: Install omnireg
         run: R CMD INSTALL .
       - name: Validation scripts
         run: |
           mkdir -p logs
-          fail=0
-          {
-            echo "## Validation, $(date -u +%F)"
-            echo
-            echo "R $(Rscript -e 'cat(as.character(getRversion()))'), omnireg $(Rscript -e 'cat(as.character(packageVersion("omnireg")))'), commit ${GITHUB_SHA::7}. Known differences: tools/validation/DISCREPANCIES.md."
-            echo
-            echo "| script | result | minutes |"
-            echo "|---|---|---|"
-          } >> "$GITHUB_STEP_SUMMARY"
-          for s in ref_datasets invariance boundary glm_numerics covstruct_nlme design inference predict_simulate optimizer output_consistency survey_mixed; do
-            start=$(date +%s)
-            rc=0; timeout 3600 Rscript tools/validation/$s.R > logs/$s.txt 2>&1 || rc=$?
-            mins=$(( ($(date +%s) - start) / 60 ))
-            res=$(grep -E "^failed: [0-9]+ of [0-9]+" logs/$s.txt | tail -1)
-            if [ -z "$res" ]; then
-              if [ $rc -eq 0 ]; then res="ran (see log)"; else res="error, exit $rc"; fail=1; fi
-            else
-              n=$(echo "$res" | awk '{print $2}'); if [ "$n" != "0" ]; then fail=1; fi
-            fi
-            echo "| \`$s.R\` | $res | $mins |" >> "$GITHUB_STEP_SUMMARY"
-          done
-          rc=0; timeout 3600 Rscript tools/validation/sim_known_truth.R 300 > logs/sim_known_truth.txt 2>&1 || rc=$?
-          echo "| \`sim_known_truth.R\` (300 replicates) | $([ $rc -eq 0 ] && echo 'ran (table below)' || echo "error, exit $rc") | |" >> "$GITHUB_STEP_SUMMARY"
-          for s in sim_known_truth invariance; do
-            { echo; echo "<details><summary>$s.R</summary>"; echo; echo '```'; tail -n 80 logs/$s.txt; echo '```'; echo "</details>"; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          VALIDATION_LOGS=logs Rscript tools/validation/run_all.R 1000 300 > logs/run_all.txt 2>&1 || true
+          if [ -f tools/validation/RESULTS.md ]; then
+            sed '1s/^# /## /' tools/validation/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+            cp tools/validation/RESULTS.md logs/
+            if grep -qE "\| [1-9][0-9]* of [0-9]+ \||error, exit" tools/validation/RESULTS.md; then echo "fail=1" >> "$GITHUB_ENV"; else echo "fail=0" >> "$GITHUB_ENV"; fi
+          else
+            echo "run_all.R did not finish; see logs/run_all.txt" >> "$GITHUB_STEP_SUMMARY"; echo "fail=1" >> "$GITHUB_ENV"
+          fi
           Rscript tools/validation/fingerprint.R > logs/fingerprint.txt 2>&1 || true
-          echo "fail=$fail" >> "$GITHUB_ENV"
       - name: Benchmarks
         run: |
           {
@@ -68,7 +49,7 @@ jobs:
             echo "## Benchmarks (one thread)"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          Rscript tools/benchmarks/bench_fits.R 1 3 > logs/bench_fits.txt 2>&1 || true
+          Rscript tools/benchmarks/bench_fits.R quick > logs/bench_fits.txt 2>&1 || true
           grep -E "^\||^Single" logs/bench_fits.txt >> "$GITHUB_STEP_SUMMARY" || true
           echo >> "$GITHUB_STEP_SUMMARY"
           Rscript tools/benchmarks/bench_simulation.R 200 > logs/bench_simulation.txt 2>&1 || true

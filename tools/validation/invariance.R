@@ -82,4 +82,5 @@ chk("continuation-ratio logit = binomial on expanded data", max(rel(cr$logLik, g
 dp <- data.frame(x = rnorm(400)); dp$y <- rpois(400, exp(0.5 + 0.4 * dp$x))
 nb <- reg(y ~ x, dp, family = nbinom2(theta = 1e8)); po <- reg(y ~ x, dp, family = poisson())
 chk("negative binomial, theta = 1e8, = Poisson", max(rel(nb$beta, po$beta), rel(nb$logLik, po$logLik)), 1e-6)
-res <- do.call(rbind, rows); options(width = 250); print(res, row.names = FALSE); invisible(res)
+res <- do.call(rbind, rows); options(width = 250); print(res, row.names = FALSE)
+cat("\nfailed:", sum(!res$pass), "of", nrow(res), "\n")

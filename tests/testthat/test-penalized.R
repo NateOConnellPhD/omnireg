@@ -276,3 +276,24 @@ test_that("reg() with a penalty: formula, factors, groups from terms, prediction
   expect_identical(cvb$method, "cv")
   expect_true(all(predict(cvb, d[1:4, ], type = "response") > 0 & predict(cvb, d[1:4, ], type = "response") < 1))
 })
+
+test_that("lambda.min.ratio is not read as a fixed lambda", {
+  set.seed(1); x <- matrix(rnorm(400), 100); y <- x[, 1] + rnorm(100)
+  f <- reg_penalized(x, y, penalty = lasso(lambda.min.ratio = 0.01), tune = reg_tune("cv", nfolds = 5))
+  expect_identical(f$method, "cv")
+  expect_equal(min(f$path$lambda) / max(f$path$lambda), 0.01, tolerance = 1e-8)
+  expect_error(lasso(lambda = NA), "nonnegative")
+})
+
+test_that("ridge cross-validation in closed form equals the coordinate-descent fold paths", {
+  set.seed(2); n <- 150; p <- 20; x <- matrix(rnorm(n * p), n) %*% chol(0.5 + diag(0.5, p)); x[, 3] <- 10 * x[, 3] + 4
+  y <- drop(x %*% rnorm(p, 0, 0.3)) + rnorm(n); w <- runif(n, 0.5, 2); fid <- sample(rep(1:5, 30))
+  pen <- omnireg::ridge(thresh = 1e-14)
+  a <- reg_penalized(x, y, penalty = pen, weights = w, tune = reg_tune("cv", foldid = fid))
+  op <- options(omnireg.ridge_svd = FALSE); on.exit(options(op))
+  b <- reg_penalized(x, y, penalty = pen, weights = w, tune = reg_tune("cv", foldid = fid))
+  options(op)
+  expect_equal(a$tune$cvm, b$tune$cvm, tolerance = 1e-6)
+  expect_equal(a$tune$cvsd, b$tune$cvsd, tolerance = 1e-6)
+  expect_equal(a$lambda, b$lambda)
+})

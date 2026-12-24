@@ -159,7 +159,7 @@ assemble_fit <- function(obj, fr, mf, fam, X, y, trials, pw, ylev, cr, structs, 
                            assign = mf$assign, fixed_formula = mf$fixed_formula, dropped = mf$dropped, xnames_all = mf$xnames_all, env = mf$env, yr = mf$yr, weights_raw = mf$weights),
               re = lapply(re, function(r) { r$codes <- NULL; r$Xt <- NULL; r }), re_codes = lapply(re, `[[`, "codes"),
               re_Xt = lapply(re, `[[`, "Xt"), smooths = mf$smooths, nore = nore, map = map, eng = obj$eng, epar = fr$epar,
-              opt_par = if (!is_lmm) fr$par else c(fr$psi, fr$rs_par), H = if (!is_lmm) fr$H else NULL, free = if (!is_lmm) fr$free else NULL,
+              opt_par = if (!is_lmm) fr$par else c(fr$psi, fr$rs_par), H = if (!is_lmm) fr$H else NULL, free = if (!is_lmm) fr$free else NULL, opt_grad = if (!is_lmm) fr$grad else NULL,
               rs = obj$rs, rs_par = if (!is.null(fr$rs_par)) stats::setNames(fr$rs_par, obj$rs$names) else NULL, wconst = obj$wconst, nAGQ = obj$nAGQ, penalty = obj$penalty, cratio = cr,
               mode = c("auto", "sparse", "block")[engine_mode(ptr) + 1], n_dev = fr$n_dev, n_grad = fr$n_grad,
               convergence = fr$convergence, message = fr$message, cache = new.env(parent = emptyenv()))

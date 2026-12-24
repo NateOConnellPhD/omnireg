@@ -36,3 +36,8 @@ Yu and Moyeed 2001; its posterior SDs are not calibrated for the quantile, use t
 bootstrap for that), or nonlinear (mixed) model from \code{reg_nl()}. \code{reg(..., method = "bayes")} calls this for the
 first three. Random effects are sampled non-centred, with SD and LKJ correlation priors from \code{prior}.
 }
+\section{Lifecycle}{
+
+Experimental: validated by simulation-based calibration, finite-difference gradients, exact posteriors and the likelihood fits, not against another Bayesian package; the interface (priors in particular) and some defaults may change.
+}
+

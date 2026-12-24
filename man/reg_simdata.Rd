@@ -80,6 +80,11 @@ correlations on the latent scale, icc_g = tau_g^2 / (sum of tau^2 + residual var
 sigma^2 (gaussian), pi^2 / 3 (logit), 1 (probit) or pi^2 / 6 (cloglog, survival); one number for a single term,
 or a named list.
 }
+\section{Lifecycle}{
+
+Experimental: new in the development version; validated against exact results (the power of the t test, parameter recovery), and the interface may change.
+}
+
 \examples{
 set.seed(1)
 d <- reg_design(clusters = 20, cluster_size = 15, arms = 2, allocation = "cluster")
