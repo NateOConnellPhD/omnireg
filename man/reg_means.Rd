@@ -19,7 +19,7 @@ reg_means(
 )
 }
 \arguments{
-\item{fit}{an regfit}
+\item{fit}{a model fitted by reg()}
 
 \item{specs}{formula naming the factors (and "| by" factors), e.g. ~ A, ~ A | B, ~ A * B}
 

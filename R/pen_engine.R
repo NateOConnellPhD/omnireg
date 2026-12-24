@@ -38,16 +38,16 @@ pen_family_codes <- function(family) {
 # Engine settings. pf: penalty factors (Inf excludes), rescaled to sum to the number of
 # predictors that are not excluded.
 pen_settings <- function(p, fam, penalty = "lasso", alpha = 1, gamma = NULL, intercept = TRUE, standardize = TRUE,
-                         thresh = 1e-7, maxit = 1e5, penalty.factor = NULL, exclude = NULL,
-                         lower.limits = -Inf, upper.limits = Inf, dfmax = NULL, pmax = NULL,
+                         thresh = 1e-7, maxit = 1e5, penalty_factor = NULL, exclude = NULL,
+                         lower_limits = -Inf, upper_limits = Inf, dfmax = NULL, pmax = NULL,
                          covariance = NULL, fdev = 1e-5, devmax = 0.999, mnlam = 5L, pmin = 1e-9,
-                         early.stop = TRUE, nclass = 1L, grouped = FALSE) {
+                         early_stop = TRUE, nclass = 1L, grouped = FALSE) {
   pcode <- c(lasso = 0L, enet = 0L, mcp = 1L, scad = 2L)[[penalty]]
   if (is.null(gamma)) gamma <- if (pcode == 2L) 3.7 else 3
   if (!is.numeric(alpha) || length(alpha) != 1 || is.na(alpha) || alpha < 0 || alpha > 1) stop("alpha must be in [0, 1]")
-  pf <- if (is.null(penalty.factor)) rep(1, p) else as.numeric(penalty.factor)
-  if (length(pf) != p) stop("penalty.factor must have one value per predictor")
-  if (anyNA(pf) || any(pf < 0)) stop("penalty.factor must be nonnegative")
+  pf <- if (is.null(penalty_factor)) rep(1, p) else as.numeric(penalty_factor)
+  if (length(pf) != p) stop("penalty_factor must have one value per predictor")
+  if (anyNA(pf) || any(pf < 0)) stop("penalty_factor must be nonnegative")
   if (is.null(exclude)) exclude <- integer(0)
   exclude <- sort(unique(c(as.integer(exclude), which(pf == Inf))))
   if (length(exclude) && (any(exclude < 1) || any(exclude > p))) stop("exclude is out of range")
@@ -56,7 +56,7 @@ pen_settings <- function(p, fam, penalty = "lasso", alpha = 1, gamma = NULL, int
   if (max(pf[!ex], 0) <= 0) stop("at least one penalty factor must be positive")
   pf <- pf * p / sum(pf)
   lims <- function(v) { v <- as.numeric(v); if (length(v) == 1) v <- rep(v, p); if (length(v) != p) stop("limits must have length 1 or p"); v }
-  lo <- lims(lower.limits); hi <- lims(upper.limits)
+  lo <- lims(lower_limits); hi <- lims(upper_limits)
   if (any(lo > 0) || any(hi < 0)) stop("lower limits must be nonpositive and upper limits nonnegative")
   if (is.null(dfmax)) dfmax <- p + 1
   if (is.null(pmax)) pmax <- min(dfmax * 2 + 20, p)
@@ -67,22 +67,22 @@ pen_settings <- function(p, fam, penalty = "lasso", alpha = 1, gamma = NULL, int
        maxit = as.numeric(min(maxit, 2^31 - 1)), pf = pf, exclude = ex, lower = lo, upper = hi,
        fdev = if (any(lo == 0 | hi == 0)) 0 else fdev, devmax = devmax, mnlam = as.integer(mnlam),
        dfmax = as.integer(min(dfmax, .Machine$integer.max)), pmax = as.integer(min(pmax, .Machine$integer.max)),
-       covariance = isTRUE(covariance), pmin = pmin, early_stop = isTRUE(early.stop),
+       covariance = isTRUE(covariance), pmin = pmin, early_stop = isTRUE(early_stop),
        nclass = as.integer(nclass), grouped = isTRUE(grouped), cv_stop = 0L)
 }
 
 # A path from the engine; lambda NULL gives the default sequence.
-pen_run <- function(x, y, w, off, sp, lambda = NULL, nlambda = 100, lambda.min.ratio = NULL, extra = list(),
+pen_run <- function(x, y, w, off, sp, lambda = NULL, nlambda = 100, lambda_min_ratio = NULL, extra = list(),
                     warm = NULL, nresp = 1L) {
   n <- nrow(x); p <- ncol(x)
   if (is.null(lambda)) {
-    if (is.null(lambda.min.ratio)) lambda.min.ratio <- if (n < p) 0.01 else 1e-4
+    if (is.null(lambda_min_ratio)) lambda_min_ratio <- if (n < p) 0.01 else 1e-4
     lam <- numeric(0); nl <- as.integer(nlambda)
-  } else { lam <- sort(as.numeric(lambda), decreasing = TRUE); nl <- length(lam); lambda.min.ratio <- 1 }
+  } else { lam <- sort(as.numeric(lambda), decreasing = TRUE); nl <- length(lam); lambda_min_ratio <- 1 }
   off <- if (is.null(off)) numeric(0) else as.numeric(off)
   # squared error: an offset moves the response
   if (length(off) && sp$family %in% c(0L, 5L)) { y <- as.numeric(y) - off; off <- numeric(0) }
-  if (is.null(warm)) pen_fit_cpp(x, as.numeric(y), nresp, as.numeric(w), off, sp, lam, nl, lambda.min.ratio, extra)
-  else pen_fit_cpp(x, as.numeric(y), nresp, as.numeric(w), off, sp, lam, nl, lambda.min.ratio, extra,
+  if (is.null(warm)) pen_fit_cpp(x, as.numeric(y), nresp, as.numeric(w), off, sp, lam, nl, lambda_min_ratio, extra)
+  else pen_fit_cpp(x, as.numeric(y), nresp, as.numeric(w), off, sp, lam, nl, lambda_min_ratio, extra,
                    as.numeric(warm$beta), as.numeric(warm$a0), warm$lambda)
 }

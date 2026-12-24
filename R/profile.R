@@ -253,7 +253,7 @@ prof_interval <- function(fdev, est, D0, z, step, lo, hi) {
 #'
 #' The ML deviance is profiled (REML fits are refitted by ML first, as lme4 does). Intervals for
 #' fixed effects, random-effect SDs and correlations, structure parameters and the residual SD.
-#' @param fit an regfit
+#' @param fit a model fitted by reg()
 #' @param level confidence level
 #' @param which "all", "fixed" or "random"
 #' @export

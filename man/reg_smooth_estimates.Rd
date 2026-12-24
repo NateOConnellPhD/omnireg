@@ -10,13 +10,13 @@ reg_smooth_estimates(
   n = 200,
   n2 = 60,
   level = 0.95,
-  too.far = 0.1,
+  too_far = 0.1,
   unconditional = FALSE,
   part = c("cond", "zi", "disp")
 )
 }
 \arguments{
-\item{fit}{an regfit with smooth terms}
+\item{fit}{a model fitted by reg() with smooth terms}
 
 \item{term}{smooth labels (as in \code{reg_smooths()}); default all one- and two-variable smooths}
 
@@ -26,7 +26,7 @@ reg_smooth_estimates(
 
 \item{level}{interval level}
 
-\item{too.far}{for two-variable smooths, drop grid points farther than this from any observation
+\item{too_far}{for two-variable smooths, drop grid points farther than this from any observation
 (axes scaled to the unit square; 0 keeps every point)}
 
 \item{unconditional}{use the covariance corrected for smoothing-parameter uncertainty (Wood, Pya

@@ -5,6 +5,29 @@
 # effects are fitted by the same engine with a zero-variance dummy term, so every method applies.
 # ---------------------------------------------------------------------------------------------
 
+# A family or penalty argument written as a call to (or the name of) an exported omnireg constructor, such as
+# `cox()` or `ridge()`, means omnireg's constructor even when a package attached after omnireg masks the name
+# (survival::ridge, timereg::cox, glmmTMB::nbinom2, ...). Returns list(value) for such an argument, NULL otherwise
+# (the argument is then evaluated as usual). A bare symbol bound to a non-function, a call through `::`, and an
+# object passed by do.call() are left alone.
+own_ctor <- function(e, env) {
+  sym <- if (is.call(e) && is.symbol(e[[1]])) e[[1]] else if (is.symbol(e)) e else return(NULL)
+  f <- as.character(sym)
+  ns <- asNamespace("omnireg")
+  if (!f %in% getNamespaceExports(ns)) return(NULL)
+  own <- get(f, envir = ns)
+  if (!is.function(own)) return(NULL)
+  if (is.symbol(e)) {
+    v <- get0(f, envir = env)
+    if (!is.function(v) || identical(v, own)) return(NULL)
+    return(list(own))
+  }
+  g <- get0(f, envir = env, mode = "function")
+  if (!is.null(g) && identical(g, own)) return(NULL)
+  e[[1]] <- own
+  list(eval(e, env))
+}
+
 #' Fit a regression model, with or without random effects
 #'
 #' `reg()` fits linear, generalized linear, ordinal, beta and zero-inflated models, with or
@@ -28,7 +51,9 @@
 #' @param family gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(),
 #'   cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an
 #'   ordered-factor response is modeled as continuous on its level codes 1, ..., K (with a warning when `family`
-#'   is not given, pointing to cumulative()); an unordered factor or character response stops.
+#'   is not given, pointing to cumulative()); an unordered factor or character response stops. A family written
+#'   as a call to its constructor, such as `cox()` or `nbinom2()`, is omnireg's even where a package attached
+#'   later (timereg, glmmTMB, VGAM) has a function of that name; so is a penalty such as `ridge()` (survival).
 #' @param REML restricted maximum likelihood. The default (NULL) is TRUE for linear mixed models (profiled REML)
 #'   and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in
 #'   the Laplace approximation (flat prior), as glmmTMB's REML = TRUE.
@@ -89,7 +114,7 @@
 #' @param waves GEE: position of each observation within its cluster (time); default the data order
 #' @param Mv GEE: number of lags for "m-dependent"
 #' @param R GEE: the working correlation matrix for corstr = "fixed" (one row per wave)
-#' @param scale.fix,scale.value GEE: fix the scale parameter at scale.value instead of estimating it
+#' @param scale_fix,scale_value GEE: fix the scale parameter at scale_value instead of estimating it
 #' @param pql fit binomial and poisson models by penalized quasi-likelihood (performance iteration, as
 #'   \code{mgcv::bam}): each step fits the weighted gaussian working model by REML (or ML), with the scale held at 1.
 #'   Much faster than the Laplace fit for large data; the estimates are PQL's, which can be biased for binary data
@@ -100,7 +125,7 @@
 #'   errors. With random effects (one grouping factor, Gaussian, binomial or Poisson), a two-level model by
 #'   multilevel pseudo-likelihood with `svy_design(weights = ~ cluster_weight + unit_weight)` and the design-based
 #'   sandwich covariance
-#' @param mediation causal mediation: [reg_med()] with the mediator models; `formula` is then the outcome model, each
+#' @param mediation causal mediation: [reg_medspec()] with the mediator models; `formula` is then the outcome model, each
 #'   mediator model is fitted with the same data, weights and other arguments, and the result is that of
 #'   [reg_mediate()] on the fits
 #' @param nonlinear nonlinear mixed model: [reg_nlspec()]; `formula` is `response ~ nonlinear expression` (fitted by
@@ -118,11 +143,13 @@
 reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL, offset = NULL, correlation = NULL,
                cov = NULL, ziformula = ~0, dispformula = ~1, penalty = c("none", "firth"), tune = NULL, nAGQ = 1L, contrasts = NULL,
                control = list(), method = c("likelihood", "bayes"), start = NULL,
-               id = NULL, corstr = "independence", waves = NULL, Mv = 1, R = NULL, scale.fix = FALSE, scale.value = 1,
+               id = NULL, corstr = "independence", waves = NULL, Mv = 1, R = NULL, scale_fix = FALSE, scale_value = 1,
                prior = NULL, chains = 4, iter = 2000, warmup = floor(iter / 2), adapt_delta = 0.8, max_treedepth = 10, seed = NULL,
                factorization = c("auto", "sparse", "block"), map = NULL, select = FALSE, discrete = FALSE, pql = FALSE, design = NULL,
                mediation = NULL, nonlinear = NULL, multi = NULL, joint = NULL, causal = NULL, na.action = na.omit) {
   cl <- match.call()
+  if (!missing(family) && !is.null(oc <- own_ctor(substitute(family), parent.frame()))) family <- oc[[1]]
+  if (!missing(penalty) && !is.null(oc <- own_ctor(substitute(penalty), parent.frame()))) penalty <- oc[[1]]
   if (!is.null(mediation)) return(reg_mediation_fit(cl, mediation, parent.frame()))
   if (!is.null(nonlinear) || !is.null(multi) || !is.null(joint) || !is.null(causal))
     return(reg_special_fit(cl, list(nonlinear = nonlinear, multi = multi, joint = joint, causal = causal), parent.frame()))
@@ -195,8 +222,8 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
     return(fit_robust(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (is.list(family) && identical(family$family, "aalen")) {
-    if (method == "bayes") stop("method = 'bayes' is not available for aalen_reg() models")
-    only(c("contrasts", "method"), "aalen_reg() models")
+    if (method == "bayes") stop("method = 'bayes' is not available for aalen() models")
+    only(c("contrasts", "method"), "aalen() models")
     return(fit_aalen(formula, data, family, contrasts, cl))
   }
   if (is.list(family) && identical(family$family, "addhaz")) {
@@ -205,13 +232,13 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
     return(fit_addhaz(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (is.list(family) && identical(family$family, "rmst_reg")) {
-    if (method == "bayes") stop("method = 'bayes' is not available for rmst_reg() models")
-    only(c("weights", "offset", "contrasts", "method"), "rmst_reg() models")
+    if (method == "bayes") stop("method = 'bayes' is not available for rmst() models")
+    only(c("weights", "offset", "contrasts", "method"), "rmst() models")
     return(fit_rmstreg(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (is.list(family) && identical(family$family, "pseudo")) {
-    if (method == "bayes") stop("method = 'bayes' is not available for pseudo_reg() models")
-    only(c("weights", "offset", "contrasts", "method"), "pseudo_reg() models")
+    if (method == "bayes") stop("method = 'bayes' is not available for pseudo_obs() models")
+    only(c("weights", "offset", "contrasts", "method"), "pseudo_obs() models")
     return(fit_pseudo(formula, data, family, w_val, o_val, contrasts, control, cl, parent.frame()))
   }
   if (is.list(family) && identical(family$family, "meta_mh")) {
@@ -280,12 +307,12 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   }
   if (!is.null(id_val)) {
     if (method == "bayes") stop("method = 'bayes' fits the likelihood model; GEE has no likelihood to sample")
-    only(c("id", "waves", "corstr", "Mv", "R", "scale.fix", "scale.value", "weights", "offset", "contrasts", "method"), "GEE")
+    only(c("id", "waves", "corstr", "Mv", "R", "scale_fix", "scale_value", "weights", "offset", "contrasts", "method"), "GEE")
     wv_val <- eval(substitute(waves), data, parent.frame())
-    return(fit_gee(formula, data, family, w_val, o_val, id_val, wv_val, corstr, Mv, R, scale.fix, scale.value, control, contrasts,
+    return(fit_gee(formula, data, family, w_val, o_val, id_val, wv_val, corstr, Mv, R, scale_fix, scale_value, control, contrasts,
                    cl, parent.frame()))
   }
-  only(setdiff(names(formals(reg)), c("waves", "corstr", "Mv", "R", "scale.fix", "scale.value", "tune", "design",
+  only(setdiff(names(formals(reg)), c("waves", "corstr", "Mv", "R", "scale_fix", "scale_value", "tune", "design",
                                       "prior", "chains", "iter", "warmup", "adapt_delta", "max_treedepth", "seed")),
        "models without a GEE id, penalty or survey design")
   fit0 <- fit_model(formula, data, family, REML, w_val, o_val, correlation, cov, match.arg(penalty), nAGQ, contrasts,

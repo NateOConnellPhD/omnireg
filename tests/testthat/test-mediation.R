@@ -56,7 +56,7 @@ test_that("several ordered mediators: joint and path-specific effects equal the 
   expect_equal(unname(rr$potential_all[c("1|1|aas", "1|1|seq2")]), c(th(1, 0, 0), th(1, 0, 1)), tolerance = 1e-9)
   # a binary mediator after a Gaussian one (general recursion), through reg()
   d$mb <- rbinom(n, 1, plogis(-0.2 + 0.5 * d$t + 0.6 * d$m1))
-  r2 <- reg(yb ~ t + m1 + mb + x, d, family = binomial, mediation = reg_med(m1 ~ t + x, mb ~ t + m1, treatment = "t", family = list(gaussian(), binomial())))
+  r2 <- reg(yb ~ t + m1 + mb + x, d, family = binomial, mediation = reg_medspec(m1 ~ t + x, mb ~ t + m1, treatment = "t", family = list(gaussian(), binomial())))
   fm2 <- reg(mb ~ t + m1, d, family = binomial); fy2 <- reg(yb ~ t + m1 + mb + x, d, family = binomial); g2 <- fy2$beta
   th2 <- mean(vapply(seq_len(n), function(i) integrate(function(m) { p <- plogis(fm2$beta[1] + fm2$beta[2] + fm2$beta[3] * m)
     e <- g2[1] + g2[2] + g2[3] * m + g2[5] * d$x[i]; ((1 - p) * plogis(e) + p * plogis(e + g2[4])) * dnorm(m, f1$beta[1] + f1$beta[3] * d$x[i], f1$sigma) },

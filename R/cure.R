@@ -1,6 +1,6 @@
 #' Cure models
 #'
-#' `reg(Surv(time, status) ~ x, data, family = cure_reg("weibull", cure = ~ z))` fits a parametric cure model by
+#' `reg(Surv(time, status) ~ x, data, family = cure("weibull", cure = ~ z))` fits a parametric cure model by
 #' maximum likelihood:
 #'
 #' - `type = "mixture"` (Boag 1949; Farewell 1982): S(t) = pi + (1 - pi) S_u(t), a fraction pi of subjects never has
@@ -24,7 +24,7 @@
 #' @param type "mixture" or "nonmixture"
 #' @param cure one-sided formula for the cure model (default: the formula's right-hand side)
 #' @export
-cure_reg <- function(dist = c("weibull", "lognormal", "loglogistic", "exponential"), type = c("mixture", "nonmixture"), cure = NULL) {
+cure <- function(dist = c("weibull", "lognormal", "loglogistic", "exponential"), type = c("mixture", "nonmixture"), cure = NULL) {
   structure(list(family = "cure", link = "identity", dist = match.arg(dist), type = match.arg(type), cure = cure), class = "family")
 }
 
@@ -32,10 +32,10 @@ fit_cure <- function(formula, data, family, weights, offset, contrasts, control,
   cf <- family$cure
   mf <- build_frame(formula, data, family_info(stats::gaussian()), weights = weights, offset = offset, contrasts = contrasts,
                     env = environment(formula), extra_vars = if (!is.null(cf)) all.vars(cf) else character(0))
-  if (length(mf$re)) stop("cure_reg(): random effects are not available")
-  if (length(mf$smooths)) stop("cure_reg(): smooth terms are not available")
+  if (length(mf$re)) stop("cure(): random effects are not available")
+  if (length(mf$smooths)) stop("cure(): smooth terms are not available")
   ar <- aft_response(mf$yr, list()); n <- mf$n
-  if (any(ar$y <= 0)) stop("cure_reg(): times must be positive")
+  if (any(ar$y <= 0)) stop("cure(): times must be positive")
   y1 <- log(ar$y); y2 <- ifelse(is.finite(ar$up), log(ar$up), Inf); cens <- as.integer(ar$cens)
   ye <- if (is.null(ar$entry)) rep(-Inf, n) else ifelse(is.finite(ar$entry) & ar$entry > 0, log(pmax(ar$entry, 1e-300)), -Inf)
   w <- if (is.null(mf$weights)) rep(1, n) else as.numeric(mf$weights); off <- if (is.null(mf$offset)) rep(0, n) else as.numeric(mf$offset)
@@ -43,7 +43,7 @@ fit_cure <- function(formula, data, family, weights, offset, contrasts, control,
   dsub <- mf$data_orig[mf$rows, , drop = FALSE]
   if (is.null(cf)) { Z <- X } else {
     tz <- stats::terms(cf); Z <- stats::model.matrix(tz, stats::model.frame(tz, dsub, na.action = stats::na.pass), contrasts.arg = contrasts)
-    if (anyNA(Z)) stop("cure_reg(): missing values in the cure-model covariates")
+    if (anyNA(Z)) stop("cure(): missing values in the cure-model covariates")
   }
   pz <- ncol(Z)
   form <- c(weibull = 0L, exponential = 0L, lognormal = 1L, loglogistic = 2L)[[family$dist]]; fix_s <- family$dist == "exponential"
@@ -83,7 +83,7 @@ fit_cure <- function(formula, data, family, weights, offset, contrasts, control,
     f <- tryCatch(newton(c(g0, b0, if (fix_s) NULL else s0)), error = function(e) NULL)
     if (!is.null(f) && (is.null(best) || f$ll > best$ll + 1e-10)) best <- f
   }
-  if (is.null(best)) stop("cure_reg(): the likelihood could not be evaluated at the starting values")
+  if (is.null(best)) stop("cure(): the likelihood could not be evaluated at the starting values")
   par <- best$par; u <- unpack(par)
   zn <- paste0("cure:", colnames(Z)); nm <- c(zn, colnames(X), if (fix_s) NULL else "log(sigma)"); names(par) <- nm
   V <- tryCatch(solve(-best$H), error = function(e) pinv(-best$H)); dimnames(V) <- list(nm, nm)

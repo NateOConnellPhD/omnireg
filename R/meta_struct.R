@@ -18,7 +18,7 @@ meta_struct_parse <- function(random, struct, Rlist, Rscale, d) {
   comps <- list(); si <- 0L
   for (tm in terms) {
     rhs <- tm[[length(tm)]]
-    if (!is.call(rhs) || !identical(rhs[[1]], as.name("|"))) stop("meta_reg(random =): terms like ~ 1 | study or ~ inner | outer")
+    if (!is.call(rhs) || !identical(rhs[[1]], as.name("|"))) stop("meta(random =): terms like ~ 1 | study or ~ inner | outer")
     lhs <- rhs[[2]]; g <- rhs[[3]]; env <- environment(tm)
     if (identical(lhs, 1) || identical(lhs, 1L)) {
       parts <- list(); walk <- function(e) if (is.call(e) && identical(e[[1]], as.name("/"))) { walk(e[[2]]); parts[[length(parts) + 1]] <<- e[[3]] } else parts[[length(parts) + 1]] <<- e
@@ -34,7 +34,7 @@ meta_struct_parse <- function(random, struct, Rlist, Rscale, d) {
     si <- si + 1L
     st <- toupper(if (length(struct) >= si) struct[si] else struct[length(struct)])
     if (!st %in% c("CS", "HCS", "UN", "ID", "DIAG", "AR", "HAR", "CAR", "SPEXP", "SPGAU", "SPLIN", "SPRAT", "SPSPH", "GEN"))
-      stop("meta_reg(): struct ", st, " is not one of CS, HCS, UN, ID, DIAG, AR, HAR, CAR, SPEXP, SPGAU, SPLIN, SPRAT, SPSPH, GEN")
+      stop("meta(): struct ", st, " is not one of CS, HCS, UN, ID, DIAG, AR, HAR, CAR, SPEXP, SPGAU, SPLIN, SPRAT, SPSPH, GEN")
     outer <- interaction(lapply(all.vars(g), function(v) eval(as.name(v), d, env)), drop = TRUE, lex.order = TRUE)
     lab <- paste(deparse(lhs), "|", deparse(g))
     if (st == "GEN") {
@@ -51,8 +51,8 @@ meta_struct_parse <- function(random, struct, Rlist, Rscale, d) {
   # known correlation matrices: ordered by the levels, scaled to correlations
   for (i in seq_along(comps)) if (comps[[i]]$type == "levelR") {
     Rm <- as.matrix(comps[[i]]$R); lv <- levels(comps[[i]]$f)
-    if (is.null(rownames(Rm))) stop("meta_reg(): R matrices need row and column names matching the levels")
-    miss <- setdiff(lv, rownames(Rm)); if (length(miss)) stop("meta_reg(): R lacks levels ", paste(utils::head(miss, 3), collapse = ", "))
+    if (is.null(rownames(Rm))) stop("meta(): R matrices need row and column names matching the levels")
+    miss <- setdiff(lv, rownames(Rm)); if (length(miss)) stop("meta(): R lacks levels ", paste(utils::head(miss, 3), collapse = ", "))
     Rm <- Rm[lv, lv, drop = FALSE]
     if (Rscale %in% c("cor", "cor0")) Rm <- stats::cov2cor(Rm)
     if (Rscale == "cor0") Rm <- (Rm - min(Rm)) / (1 - min(Rm))
@@ -113,7 +113,7 @@ meta_struct_S <- function(cp, th) {
 fit_meta_struct <- function(formula, data, family, cl) {
   mf <- stats::model.frame(formula, data, na.action = stats::na.pass); y <- stats::model.response(mf); X <- stats::model.matrix(formula, mf)
   v <- meta_col(family$vi, data); Vfull <- family$V; if (is.null(v) && !is.null(family$sei)) v <- meta_col(family$sei, data)^2
-  if (is.null(v) && is.null(Vfull)) stop("meta_reg(): give vi or V")
+  if (is.null(v) && is.null(Vfull)) stop("meta(): give vi or V")
   comps <- meta_struct_parse(family$random, family$struct, family$R, family$Rscale, data)
   ok <- !is.na(y) & stats::complete.cases(X)
   for (cp in comps) { g <- if (!is.null(cp$f)) cp$f else cp$outer; ok <- ok & !is.na(g)
@@ -130,7 +130,7 @@ fit_meta_struct <- function(formula, data, family, cl) {
     if (!is.null(cp$coords)) cp$coords <- cp$coords[ok, , drop = FALSE]
     if (!is.null(cp$Z)) cp$Z <- cp$Z[ok, , drop = FALSE]
     comps[[i]] <- cp }
-  method <- family$method; if (!method %in% c("REML", "ML")) stop("meta_reg(random =): method REML or ML")
+  method <- family$method; if (!method %in% c("REML", "ML")) stop("meta(random =): method REML or ML")
   reml <- method == "REML"
   # blocks: rows linked by a shared level or outer cluster, a known R, or the sampling covariance
   par <- seq_len(k); find <- function(i) { while (par[i] != i) { par[i] <<- par[par[i]]; i <- par[i] }; i }
@@ -149,7 +149,7 @@ fit_meta_struct <- function(formula, data, family, cl) {
   th0 <- unlist(lapply(pinfo, `[[`, "start")); lo <- unlist(lapply(pinfo, `[[`, "lower")); up <- unlist(lapply(pinfo, `[[`, "upper"))
   fixed <- rep(NA_real_, length(th0))
   fx <- family$fix; if (!is.null(fx)) for (i in seq_along(fx)) { if (is.null(fx[[i]])) next; ii <- off[i] + seq_len(np[i])
-    if (length(fx[[i]]) != np[i]) stop("meta_reg(fix =): component ", i, " has ", np[i], " parameters"); fixed[ii] <- fx[[i]] }
+    if (length(fx[[i]]) != np[i]) stop("meta(fix =): component ", i, " has ", np[i], " parameters"); fixed[ii] <- fx[[i]] }
   free <- which(is.na(fixed)); gidx <- rep(-1L, length(th0)); gidx[free] <- seq_along(free) - 1L
   build <- function(th) lapply(seq_along(comps), function(i) { cp <- comps[[i]]; t <- th[off[i] + seq_len(np[i])]; pidx <- gidx[off[i] + seq_len(np[i])]
     switch(cp$type,

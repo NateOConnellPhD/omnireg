@@ -18,7 +18,7 @@
 )
 }
 \arguments{
-\item{object}{an regfit}
+\item{object}{a model fitted by reg()}
 
 \item{newdata}{data frame (default: the fitting data)}
 

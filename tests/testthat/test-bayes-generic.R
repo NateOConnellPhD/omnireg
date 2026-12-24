@@ -10,7 +10,7 @@ test_that("Bayesian refits outside the engine: exact log-posterior gradients", {
   d$y <- factor(apply(P, 1, function(p) sample(3, 1, prob = p)))
   expect_lt(gchk(reg(y ~ x + z + (1 | g), d, family = multinomial())), 1e-5)
   d$yq <- 1 + x + rnorm(G)[g] + rnorm(n)
-  expect_lt(gchk(reg(yq ~ x + (1 + x | g), d, family = quantile_reg(0.3))), 1e-5)
+  expect_lt(gchk(reg(yq ~ x + (1 + x | g), d, family = quantile_family(0.3))), 1e-5)
 })
 
 test_that("Bayesian Cox and multinomial posteriors agree with the likelihood fit under flat priors", {

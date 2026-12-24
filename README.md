@@ -46,7 +46,7 @@ reg_docx(`Table 1` = fit, `Table 2` = anova(fit2), `Figure 1` = plot(e), file = 
 reg_surv_ate(cx, treatment = "sex", times = 365, tau = 500)                        # standardized survival and RMST
 reg(y ~ a, d, causal = reg_causalspec(a ~ x1 + x2, estimand = "ATT"))              # IPW, SEs include the PS model
 reg_mediate(reg(m ~ a + x, d), reg(y ~ a * m + x, d, family = binomial()), "a")     # natural direct / indirect effects
-qm <- reg(y ~ x + (1 | g), d, family = quantile_reg(0.9))                           # quantile mixed model
+qm <- reg(y ~ x + (1 | g), d, family = quantile_family(0.9))                           # quantile mixed model
 jm <- reg(marker ~ time + (time | id), long, joint = reg_jmspec(Surv(T, event) ~ trt, surv_data, id = "id", time = "time"))
 ```
 
@@ -73,10 +73,10 @@ not silently dropped; arguments at their default values and settings of the comp
 
 | | |
 |---|---|
-| Families | gaussian (REML/ML; also log and inverse links), binomial (logit, probit, cloglog, log; 0/1, factor, `cbind()`, or proportion with weights), poisson (log, identity, sqrt), Gamma (log, inverse, identity), `nbinom2()`, `nbinom1()`, `nbinom12()`, `genpois()`, `compois()` (Conway-Maxwell-Poisson), `bell()`, `betabinomial()`, `beta_family()`, `ordbeta()` (ordered beta), `t_family()`, `lognormal()`, `skewnormal()`, `tweedie()`, `truncated_poisson()`, `truncated_nbinom2()`, `truncated_nbinom1()`, `truncated_genpois()`, `truncated_compois()`, `cumulative(link, nominal = ~ x, scale = ~ z)` (ordinal: proportional odds, probit/cloglog, with partial proportional odds and scale effects), `cratio(link)` (continuation ratio), `acat(parallel)` (adjacent categories), `multinomial(ref)` (baseline-category logit; VGAM's `multinomial()` and `acat()` are accepted too), `aft(dist)` (accelerated failure time: Weibull, exponential, lognormal, log-logistic, gaussian, logistic), `tobit(left, right)`, `quantile_reg(tau)`. See `?reg_families` |
+| Families | gaussian (REML/ML; also log and inverse links), binomial (logit, probit, cloglog, log; 0/1, factor, `cbind()`, or proportion with weights), poisson (log, identity, sqrt), Gamma (log, inverse, identity), `nbinom2()`, `nbinom1()`, `nbinom12()`, `genpois()`, `compois()` (Conway-Maxwell-Poisson), `bell()`, `betabinomial()`, `beta_family()`, `ordbeta()` (ordered beta), `t_family()`, `lognormal()`, `skewnormal()`, `tweedie()`, `truncated_poisson()`, `truncated_nbinom2()`, `truncated_nbinom1()`, `truncated_genpois()`, `truncated_compois()`, `cumulative(link, nominal = ~ x, scale = ~ z)` (ordinal: proportional odds, probit/cloglog, with partial proportional odds and scale effects), `cratio(link)` (continuation ratio), `acat(parallel)` (adjacent categories), `multinomial(ref)` (baseline-category logit; VGAM's `multinomial()` and `acat()` are accepted too), `aft(dist)` (accelerated failure time: Weibull, exponential, lognormal, log-logistic, gaussian, logistic), `tobit(left, right)`, `quantile_family(tau)`. See `?reg_families` |
 | Survival | `Surv(time, status)`, `Surv(start, stop, status)` (counting process) and `Surv(..., type = "interval2")` responses. Cox models (the default family for a `Surv()` response; `cox(ties = "efron" / "breslow")`) with `strata()`, `cluster()` and random effects (log-normal frailties, random slopes, nested terms; integrated partial likelihood as coxme) or a shared gamma frailty (`cox(frailty = "gamma")`, as coxph); Fine-Gray competing risks with `fine_gray(cause)`; AFT and Tobit models with right, left and interval censoring and random effects. See [Survival models](#survival-models) |
 | Repeated measures (MMRM) | `correlation = us(visit \| subject)`, `toep()`, `toeph()`, `cs()`, `csh()`, `ar1()`, `ar1h()`: residual covariance over visits, as the mmrm package and SAS's REPEATED statement; Satterthwaite (default) or Kenward-Roger df, with `ddf = "KR-observed"` for mmrm's `"Kenward-Roger-Linear"` |
-| Quantile regression | `family = quantile_reg(tau)`: Frisch-Newton interior point (Koenker), purified to the exact LP vertex; SEs `vcov = "nid"` (default), `"iid"`, `"ker"`, `"boot"` (cluster bootstrap with `cluster =`); `reg_quantiles()` fits a grid of quantiles and plots the coefficient paths. With a random-effects term it is a linear quantile mixed model (asymmetric Laplace errors, Gaussian random effects, as lqmm): one random effect per group has an exact marginal likelihood, several use an adaptive Gauss-Hermite rule in the effects other than the intercept, which is still integrated exactly; SEs `vcov = "sandwich"` (cluster sandwich, default), `"model"` or `"boot"` |
+| Quantile regression | `family = quantile_family(tau)`: Frisch-Newton interior point (Koenker), purified to the exact LP vertex; SEs `vcov = "nid"` (default), `"iid"`, `"ker"`, `"boot"` (cluster bootstrap with `cluster =`); `reg_quantiles()` fits a grid of quantiles and plots the coefficient paths. With a random-effects term it is a linear quantile mixed model (asymmetric Laplace errors, Gaussian random effects, as lqmm): one random effect per group has an exact marginal likelihood, several use an adaptive Gauss-Hermite rule in the effects other than the intercept, which is still integrated exactly; SEs `vcov = "sandwich"` (cluster sandwich, default), `"model"` or `"boot"` |
 | Robust regression | `family = robust("MM")` (MM-estimator: fast-S start, bisquare, 95% efficiency, Croux–Dhaene–Hoorelbeke covariance) or `robust("M", psi = "huber" / "bisquare" / "hampel")` (IRLS with MAD scale); with `family = binomial()` or `poisson()` inside, the Cantoni–Ronchetti robust quasi-likelihood. With random effects, a robust linear mixed model by Koller's (2016) design-adaptive scale equations (DAS-tau): Huberized Henderson equations for the fixed and random effects, design-adaptive scale equations for the residual SD and each variance component, for scalar, `diag()` and `homdiag()` terms on crossed or nested factors |
 | Survey designs | `reg(..., design = svy_design(ids = ~ psu, strata = ~ s, weights = ~ w, fpc = ~ N))` for linear models and GLMs: Taylor-linearization covariance with multistage designs, finite-population corrections, lonely-PSU options and domain estimation (`subset`), with design df (survey's `svyglm`). Two-level mixed models (Gaussian, binomial, Poisson) by multilevel pseudo-likelihood with `weights = ~ cluster_weight + unit_weight` and the design-based sandwich (Pfeffermann et al. 1998; Rabe-Hesketh & Skrondal 2006) |
 | Multi-response mixed models | `reg(list(y1 ~ x, y2 ~ x + z), data, multi = reg_mvspec(~ 1 \| id))` (or `reg_multi()`): Gaussian outcomes with their own fixed effects, random effects correlated across outcomes and an unstructured residual covariance across outcomes within a row |
@@ -162,7 +162,7 @@ fg  <- reg(Surv(ftime, fstatus) ~ x, d, family = fine_gray(cause = 1))   # subdi
 fge <- reg(Surv(entry, ftime, fstatus) ~ x, d, family = fine_gray(cause = 1))   # with delayed entry (Geskus)
 wb  <- reg(Surv(time, status) ~ age + (1 | inst), lung, family = aft("weibull"))
 tb  <- reg(durable ~ age + quantity, tobin, family = tobit(left = 0))
-cu  <- reg(Surv(time, status) ~ age, d, family = cure_reg("weibull", cure = ~ stage))   # mixture cure model
+cu  <- reg(Surv(time, status) ~ age, d, family = cure("weibull", cure = ~ stage))   # mixture cure model
 rs  <- reg(Surv(time, status) ~ stage, d, family = flexsurv_rp(k = 3, bhazard = ~ exphaz))   # excess hazard
 reg_zph(fit); residuals(fit, "schoenfeld"); reg_survfit(fit, newdata); plot(fit, "survival", by = "sex")
 reg_surv_ate(wb, "sex", times = 365, tau = 730)                       # standardized survival and RMST
@@ -215,12 +215,12 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
   Efron or Breslow) and `ic_cox()`: the semiparametric Cox model for any mix of exact, left-, right- and
   interval-censored times, with left truncation, strata, weights, offsets and a normal random intercept, its
   nonparametric baseline fitted by a constrained Newton method; profile-likelihood or bootstrap SEs.
-- **Restricted mean and pseudo-observation regression:** `rmst_reg(tau)` models E[min(T, tau) | x] directly
-  (Tian, Zhao and Wei 2014; censoring weights, SEs that account for them); `pseudo_reg("survival", times)` and
-  `pseudo_reg("rmst", tau)` fit jackknife pseudo-observations by GEE (Andersen, Hansen and Klein 2004), and
-  `pseudo_reg("cif", times, cause =)` and `pseudo_reg("rmtl", tau, cause =)` do the same for the cumulative incidence
+- **Restricted mean and pseudo-observation regression:** `rmst(tau)` models E[min(T, tau) | x] directly
+  (Tian, Zhao and Wei 2014; censoring weights, SEs that account for them); `pseudo_obs("survival", times)` and
+  `pseudo_obs("rmst", tau)` fit jackknife pseudo-observations by GEE (Andersen, Hansen and Klein 2004), and
+  `pseudo_obs("cif", times, cause =)` and `pseudo_obs("rmtl", tau, cause =)` do the same for the cumulative incidence
   of a competing cause and the time lost to it (exact leave-one-out Aalen-Johansen values in O(n log n));
-  `addhaz()` is the Lin-Ying additive hazards model and `aalen_reg()` Aalen's nonparametric one, with cumulative
+  `addhaz()` is the Lin-Ying additive hazards model and `aalen()` Aalen's nonparametric one, with cumulative
   coefficients and robust variances.
 - **Results:** `reg_rmst()` restricted mean survival time by group; `reg_logrank()` log-rank and
   Fleming-Harrington G(rho, gamma) tests (stratified, delayed entry, weights, trend); `reg_cif()` cumulative
@@ -231,12 +231,12 @@ pt  <- reg_probtrans(reg_msfit(mfit, newdata = profile, trans = tr)); plot(pt); 
   the mean cumulative function of recurrent events with the Lawless-Nadeau variance.
 - **Relative survival:** `flexsurv_rp(bhazard = ~ h)` and `psurv(bhazard = ~ h)` fit excess hazard models from
   each row's expected hazard.
-- **Meta-analysis:** `reg(yi ~ mods, data, family = meta_reg(~ vi, method = "REML", test = "knha"))` with every
+- **Meta-analysis:** `reg(yi ~ mods, data, family = meta(~ vi, method = "REML", test = "knha"))` with every
   tau^2 estimator of metafor's `rma()`, heterogeneity statistics and their Q-profile intervals, forest and funnel
   plots, Egger's test, trim and fill and leave-one-out analysis; `random = ~ 1 | study/estimate` or `V =` for
   multilevel and multivariate models, structured `~ inner | outer` terms (`struct =` CS, HCS, UN, ID, DIAG, AR, HAR,
   CAR, spatial, GEN random slopes) and known correlation matrices (`R =`, phylogenetic); `meta_mh()` pools 2 x 2 tables by Mantel-Haenszel or Peto.
-- **Cure models:** `cure_reg(dist, type, cure = ~ z)` fits mixture or promotion-time cure models with an AFT latency,
+- **Cure models:** `cure(dist, type, cure = ~ z)` fits mixture or promotion-time cure models with an AFT latency,
   for any censoring type and left truncation.
 - **Multi-state models:** `reg_msprep()` builds counting-process data from one row per subject, `reg_expand_covs()`
   gives transition-specific covariates, a Cox model with `strata(trans)` fits the transition hazards, and
@@ -347,7 +347,7 @@ reg_evalue(1.8, 1.3, 2.5, type = "HR")                    # E-value for the esti
 reg_mediate(fit_m, fit_y, "a", m_cde = c(0, 1), scale = "ratio", ci = "delta")
 reg_mediate(list(fit_m1, fit_m2), fit_y, "a")             # two ordered mediators: joint and path-specific effects
 reg(y ~ a * m + x + (1 | site), d, family = binomial(),   # mediation through reg(); mixed models, marginal effects
-    mediation = reg_med(m ~ a + x + (1 | site), treatment = "a", options = list(random = "marginal")))
+    mediation = reg_medspec(m ~ a + x + (1 | site), treatment = "a", options = list(random = "marginal")))
 reg_mediate(fit_m, fit_cox, "a", time = 5)                # survival probability at 5 (Cox or AFT outcome)
 reg_mediate(fit_m, fit_y, "a", at = list(list(x = -1), list(x = 1)), compare = TRUE)   # moderated mediation
 reg_medsens(fit_m, fit_y, "a")                            # sensitivity to mediator-outcome confounding (rho)
@@ -375,7 +375,7 @@ reg_medsens(fit_m, fit_y, "a")                            # sensitivity to media
   Yamamoto's sensitivity analysis, for linear or probit mediators and outcomes (probit mediator with probit outcome
   included). With linear models the estimates are VanderWeele's closed forms and, with
   one mediator and no interaction, the indirect effect's SE is Sobel's. Mediation runs through `reg()` with
-  `mediation = reg_med(...)`.
+  `mediation = reg_medspec(...)`.
 
 ## Generalized estimating equations
 
@@ -384,7 +384,7 @@ Giving `reg()` an `id` fits GEE instead of a likelihood model (the formula then 
 
 - **Families:** gaussian, binomial (0/1, factor, `cbind()`, proportions with weights), poisson, Gamma, inverse.gaussian and the quasi versions, with their usual links.
 - **Working correlations:** `"independence"` (default), `"exchangeable"`, `"ar1"`, `"m-dependent"` (`Mv =`), `"unstructured"`, `"fixed"` (`R =`). `waves` orders observations within clusters and handles gaps. Exchangeable and AR(1) with consecutive waves use closed-form inverses.
-- **Estimation:** Fisher scoring in C++ alternating with the Liang–Zeger moment estimators (the SAS PROC GENMOD conventions: scale on N − p; α on the number of pairs − p). `scale.fix` / `scale.value` fix the scale.
+- **Estimation:** Fisher scoring in C++ alternating with the Liang–Zeger moment estimators (the SAS PROC GENMOD conventions: scale on N − p; α on the number of pairs − p). `scale_fix` / `scale_value` fix the scale.
 - **Covariance:** `vcov = "robust"` (sandwich, default), `"model"` (naive), `"MD"` (Mancl–DeRouen), `"KC"` (Kauermann–Carroll), `"FG"` (Fay–Graubard, bound 0.75), `"MBN"` (Morel–Bokossa–Neerchal, d = 2, r = 1), `"CR1"`, in `summary()`, `anova()`, `effects()`, `confint()`, `plot()` and `reg_table()`. `ddf = "cluster"` gives t tests on clusters − p df.
 - **QIC:** `reg_qic(fit1, fit2, ...)` gives QIC, QICu and CIC (Pan 2001; unit scale for binomial and Poisson).
 - **Ordinal responses:** `family = cumulative(link)` fits the cumulative-link marginal model; the working association is a global odds ratio between the responses of a cluster (`"exchangeable"`) or one per pair of waves (`"unstructured"`), or `"independence"` (the ML estimates with a cluster-robust covariance). Thresholds get robust SEs too.
@@ -596,8 +596,9 @@ Each part of the package is labeled by how it has been validated:
 
 ## Versioning
 
-omnireg follows semantic versioning. Within 1.x a stable function keeps its arguments and the meaning of its
-results; a change that would break code comes only after a deprecation warning that lasts at least one minor
+omnireg follows semantic versioning from its first CRAN release (the development version renamed some arguments
+and functions before it; NEWS lists them). From then on, within a major version a stable function keeps its
+arguments and the meaning of its results; a change that would break code comes only after a deprecation warning that lasts at least one minor
 release. Experimental parts (above, and the Lifecycle section of their help pages) may change in a minor release,
 with a NEWS entry. Numerical results of stable functions change only when a bug is fixed or an optimum is found more
 accurately, and NEWS says so.

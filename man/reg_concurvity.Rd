@@ -7,7 +7,7 @@
 reg_concurvity(fit, full = TRUE)
 }
 \arguments{
-\item{fit}{an regfit with smooth terms}
+\item{fit}{a model fitted by reg() with smooth terms}
 
 \item{full}{TRUE: each smooth against all other terms ("para" is the parametric part); FALSE: a
 matrix for each pair (list of three matrices: worst, observed, estimate)}

@@ -202,7 +202,7 @@ gee_header <- function(x, digits = 4) {
     return(invisible())
   }
   cat(sprintf("n = %d in %d clusters (size %d to %d, mean %.1f) | scale%s %.*g | %s\n", x$nobs, g$clusters, as.integer(cs["min"]), as.integer(cs["max"]),
-              cs["mean"], if (g$scale.fix) " (fixed)" else "", digits, g$phi, if (identical(x$convergence, 0L)) sprintf("converged in %d iterations", g$iterations) else "NOT converged"))
+              cs["mean"], if (g$scale_fix) " (fixed)" else "", digits, g$phi, if (identical(x$convergence, 0L)) sprintf("converged in %d iterations", g$iterations) else "NOT converged"))
   if (g$corstr %in% c("exchangeable", "ar1")) cat(sprintf("Working correlation (%s): alpha = %.*f\n", g$corstr, digits, g$alpha))
   if (g$corstr == "m-dependent") cat(sprintf("Working correlation (m-dependent): %s\n", paste(sprintf("lag %d: %.*f", seq_along(g$alpha), digits, g$alpha), collapse = ", ")))
   if (g$corstr == "unstructured") { cat("Working correlation (unstructured):\n"); print(round(g$R_unstructured, digits)) }

@@ -27,8 +27,8 @@ reg(
   waves = NULL,
   Mv = 1,
   R = NULL,
-  scale.fix = FALSE,
-  scale.value = 1,
+  scale_fix = FALSE,
+  scale_value = 1,
   prior = NULL,
   chains = 4,
   iter = 2000,
@@ -62,7 +62,9 @@ ns(), bs(), poly() and rcs() can be used as fixed terms.}
 \item{family}{gaussian(), binomial(link), poisson(), nbinom2(), Gamma("log"), beta_family(),
 cumulative(link) (ordinal cumulative link), cratio(link) (continuation ratio). With the gaussian family an
 ordered-factor response is modeled as continuous on its level codes 1, ..., K (with a warning when \code{family}
-is not given, pointing to cumulative()); an unordered factor or character response stops.}
+is not given, pointing to cumulative()); an unordered factor or character response stops. A family written
+as a call to its constructor, such as \code{cox()} or \code{nbinom2()}, is omnireg's even where a package attached
+later (timereg, glmmTMB, VGAM) has a function of that name; so is a penalty such as \code{ridge()} (survival).}
 
 \item{REML}{restricted maximum likelihood. The default (NULL) is TRUE for linear mixed models (profiled REML)
 and FALSE otherwise; TRUE for other families integrates the fixed effects out with the random effects in
@@ -125,7 +127,7 @@ equations; the robust, CR1 and model-based covariances are available}
 
 \item{R}{GEE: the working correlation matrix for corstr = "fixed" (one row per wave)}
 
-\item{scale.fix, scale.value}{GEE: fix the scale parameter at scale.value instead of estimating it}
+\item{scale_fix, scale_value}{GEE: fix the scale parameter at scale_value instead of estimating it}
 
 \item{prior}{priors for method = "bayes", from reg_prior(); default flat on fixed effects, uniform on SDs, LKJ(1)}
 
@@ -166,7 +168,7 @@ errors. With random effects (one grouping factor, Gaussian, binomial or Poisson)
 multilevel pseudo-likelihood with \code{svy_design(weights = ~ cluster_weight + unit_weight)} and the design-based
 sandwich covariance}
 
-\item{mediation}{causal mediation: \code{\link[=reg_med]{reg_med()}} with the mediator models; \code{formula} is then the outcome model, each
+\item{mediation}{causal mediation: \code{\link[=reg_medspec]{reg_medspec()}} with the mediator models; \code{formula} is then the outcome model, each
 mediator model is fitted with the same data, weights and other arguments, and the result is that of
 \code{\link[=reg_mediate]{reg_mediate()}} on the fits}
 

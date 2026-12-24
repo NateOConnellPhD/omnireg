@@ -21,7 +21,7 @@
 )
 }
 \arguments{
-\item{object}{an regfit}
+\item{object}{a model fitted by reg()}
 
 \item{specs}{formula (see above)}
 

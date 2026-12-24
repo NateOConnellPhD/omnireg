@@ -11,13 +11,13 @@
 #' residuals along that covariate, and that k may be too low (Pya and Wood 2016). Neighbours are the
 #' ordered values for one-variable smooths and the three nearest points (axes scaled by the smooth's
 #' mean absolute gradient for tensor products) otherwise. As in mgcv, the p-value is random.
-#' @param fit an regfit with smooth terms
+#' @param fit a model fitted by reg() with smooth terms
 #' @param subsample rows used when there are more (a random subsample)
-#' @param n.rep permutations for the p-value
+#' @param nsim permutations for the p-value
 #' @param seed optional seed (the session's RNG state is restored afterwards)
 #' @return a matrix with columns k', edf, k-index, p-value
 #' @export
-reg_kcheck <- function(fit, subsample = 5000, n.rep = 400, seed = NULL) {
+reg_kcheck <- function(fit, subsample = 5000, nsim = 400, seed = NULL) {
   si <- smooth_index(fit); if (!length(si)) stop("the model has no smooth terms")
   if (!is.null(seed)) {
     has <- exists(".Random.seed", envir = globalenv(), inherits = FALSE); if (has) old <- get(".Random.seed", envir = globalenv())
@@ -37,7 +37,7 @@ reg_kcheck <- function(fit, subsample = 5000, n.rep = 400, seed = NULL) {
     X <- as.matrix(dd[, vars, drop = FALSE])
     if (length(vars) == 1) {
       o <- order(X[, 1]); vobs <- mean(diff(rsd[o])^2) / 2
-      ve <- vapply(seq_len(n.rep), function(i) mean(diff(rsd[sample.int(nr)])^2) / 2, 0)
+      ve <- vapply(seq_len(nsim), function(i) mean(diff(rsd[sample.int(nr)])^2) / 2, 0)
     } else {
       if (!is.null(sm$margin)) {                     # tensor product: scale each axis by the mean absolute gradient
         nd <- dd; f0 <- drop(smooth_design(fit, lab, nd) %*% bsc$est[smooth_coef_map(fit, lab)$nm])
@@ -47,7 +47,7 @@ reg_kcheck <- function(fit, subsample = 5000, n.rep = 400, seed = NULL) {
       }
       ni <- knn_brute(X, 3)
       edev <- function(r) mean(c(r - r[ni[, 1]], r - r[ni[, 2]], r - r[ni[, 3]])^2) / 2
-      vobs <- edev(rsd); ve <- vapply(seq_len(n.rep), function(i) edev(rsd[sample.int(nr)]), 0)
+      vobs <- edev(rsd); ve <- vapply(seq_len(nsim), function(i) edev(rsd[sample.int(nr)]), 0)
     }
     c(kc, edf[[lab]], vobs / mean(rsd^2), mean(ve < vobs))
   }, numeric(4)))
@@ -61,7 +61,7 @@ reg_kcheck <- function(fit, subsample = 5000, n.rep = 400, seed = NULL) {
 #' concurvity): "worst" is the largest squared cosine between the smooth's space and the space of the
 #' other terms, "observed" the share of the fitted smooth that the other terms reproduce, "estimate" a
 #' basis-weighted average in between. Values near 1 signal a problem.
-#' @param fit an regfit with smooth terms
+#' @param fit a model fitted by reg() with smooth terms
 #' @param full TRUE: each smooth against all other terms ("para" is the parametric part); FALSE: a
 #'   matrix for each pair (list of three matrices: worst, observed, estimate)
 #' @export

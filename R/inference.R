@@ -64,13 +64,25 @@ lmm_vp <- function(fit, blocks = TRUE, cache = TRUE) {
   lo <- c(if (np) map$lower, if (nr) rs$lower, 0); up <- c(if (np) map$upper, if (nr) rs$upper, Inf)
   at_bound <- c(if (np) ((map$sdpar & psi_hat < 1e-6) | (map$logsd & psi_hat < map$lower + 0.5)), rep(FALSE, nr), FALSE)
   free <- which(!at_bound)
-  # Hessian of D: central differences of the analytic gradient in psi and r; the sigma row and column
-  # are analytic (d g_psi / d sigma = -2 J' dr2 / sigma^3, d^2 D / d sigma^2 = -2 nn / s^2 + 6 pwrss / s^4)
+  # Hessian of D: differences of the analytic gradient in psi and r; the sigma row and column are analytic
+  # (d g_psi / d sigma = -2 J' dr2 / sigma^3, d^2 D / d sigma^2 = -2 nn / s^2 + 6 pwrss / s^4). Forward differences
+  # (one gradient per parameter, from the gradient at the estimate) with a step of 1e-6 relative; central differences
+  # (two per parameter) with options(omnireg.vp_hessian = "central"), and always with a residual correlation or
+  # variance structure, whose gradient components are themselves difference quotients of D (a forward step of
+  # 1e-6 on those would carry their rounding error into H)
   H <- matrix(0, nv, nv)
+  central <- nr > 0 || identical(getOption("omnireg.vp_hessian"), "central")
+  g0 <- if (!central) grad(vp_hat)
   for (j in setdiff(free, nv)) {
-    h <- 1e-4 * max(abs(vp_hat[j]), 0.05); a <- b <- vp_hat
-    a[j] <- min(a[j] + h, up[j]); b[j] <- max(b[j] - h, lo[j])
-    H[, j] <- (grad(a) - grad(b)) / (a[j] - b[j])
+    if (central) {
+      h <- 1e-4 * max(abs(vp_hat[j]), 0.05); a <- b <- vp_hat
+      a[j] <- min(a[j] + h, up[j]); b[j] <- max(b[j] - h, lo[j])
+      H[, j] <- (grad(a) - grad(b)) / (a[j] - b[j])
+    } else {
+      h <- 1e-6 * max(abs(vp_hat[j]), 0.05); a <- vp_hat
+      a[j] <- if (vp_hat[j] + h <= up[j]) vp_hat[j] + h else vp_hat[j] - h
+      H[, j] <- (grad(a) - g0) / (a[j] - vp_hat[j])
+    }
   }
   s0 <- fit$sigma
   if (nr) set_r(r_hat)

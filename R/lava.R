@@ -33,8 +33,8 @@
 #' @param sigma lava with `tune = "sure"`: the error SD (default: estimated, see [reg_tune()])
 #' @export
 lava <- function(lambda2 = NULL, nlambda2 = 10, sigma = NULL, ...) {
-  bad <- intersect(names(list(...)), c("lower.limits", "upper.limits", "dfmax", "pmax", "type.gaussian", "early.stop",
-                                       "ranef", "ranef.factor", "pql", "exclude"))
+  bad <- intersect(names(list(...)), c("lower_limits", "upper_limits", "dfmax", "pmax", "type_gaussian", "early_stop",
+                                       "ranef", "ranef_factor", "pql", "exclude"))
   if (length(bad)) stop("not used by lava(): ", paste(bad, collapse = ", "))
   if (!is.null(lambda2) && (!is.numeric(lambda2) || anyNA(lambda2) || any(!is.finite(lambda2)) || any(lambda2 <= 0)))
     stop("lambda2 must be positive and finite")
@@ -165,10 +165,10 @@ lava_unscale <- function(pr, Bs) {
 }
 
 lava_settings <- function(pen, q) {
-  pf <- pen$penalty.factor
+  pf <- pen$penalty_factor
   if (!is.null(pf)) pf <- pf
   pen_settings(q, pen_family_codes("gaussian"), penalty = "lasso", alpha = 1, intercept = FALSE, standardize = FALSE,
-               thresh = pen$thresh %||% 1e-7, maxit = pen$maxit %||% 1e6, penalty.factor = pf, early.stop = FALSE,
+               thresh = pen$thresh %||% 1e-7, maxit = pen$maxit %||% 1e6, penalty_factor = pf, early_stop = FALSE,
                covariance = TRUE)
 }
 
@@ -176,12 +176,12 @@ lava_settings <- function(pen, q) {
 # each lambda2 from pen[["lambda"]] or the default sequence of that lambda2's transformed lasso
 lava_setup <- function(pr, pen, l2grid = NULL, l1grids = NULL) {
   b <- lava_basis(pr$Z, pr$ys)
-  pf <- pen$penalty.factor
-  pen2 <- pen; if (!is.null(pf)) pen2$penalty.factor <- pf[pr$keep]
+  pf <- pen$penalty_factor
+  pen2 <- pen; if (!is.null(pf)) pen2$penalty_factor <- pf[pr$keep]
   sp <- lava_settings(pen2, max(1L, b$q))
   if (is.null(l2grid)) l2grid <- pen[["lambda2"]] %||% lava_grid2(b, pen$nlambda2)
   probs <- lapply(l2grid, function(l2) if (length(b$d)) lava_problem(b, l2))
-  lmr <- pen$lambda.min.ratio %||% (if (pr$n < pr$p) 0.01 else 1e-4)
+  lmr <- pen$lambda_min_ratio %||% (if (pr$n < pr$p) 0.01 else 1e-4)
   if (is.null(l1grids)) l1grids <- lapply(probs, function(pb)
     if (!is.null(pen[["lambda"]])) sort(as.numeric(pen[["lambda"]]), decreasing = TRUE)
     else if (is.null(pb)) 0 else lava_lambda1(pb, sp$pf, pen[["nlambda"]] %||% 100, lmr))
@@ -212,7 +212,7 @@ lava_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercept =
   if (p < 1) stop("the model has no predictors to penalize")
   vnames <- pen_colnames(x)
   if (!is.null(w) && (length(w) != n || anyNA(w) || any(w < 0) || sum(w) <= 0)) stop("weights must be nonnegative and not all zero, one per observation")
-  if (!is.null(pen$penalty.factor) && length(pen$penalty.factor) != p) stop("penalty.factor must have one value per predictor")
+  if (!is.null(pen$penalty_factor) && length(pen$penalty_factor) != p) stop("penalty_factor must have one value per predictor")
   tune <- as_reg_tune(tune)
   method <- tune$method
   if (method == "auto") method <- "cv"

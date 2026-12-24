@@ -4,10 +4,10 @@
 \alias{reg_equivalence}
 \title{Equivalence and non-inferiority tests (TOST)}
 \usage{
-reg_equivalence(x, bounds, alpha = 0.05, which = c("contrasts", "means"))
+reg_equivalence(fit, bounds, alpha = 0.05, which = c("contrasts", "means"))
 }
 \arguments{
-\item{x}{a fit, an effects() result, or a data frame with estimate, std.error (and df)}
+\item{fit}{a fit, an effects() result, or a data frame with estimate, std.error (and df)}
 
 \item{bounds}{c(lower, upper) equivalence margins; a single value m means c(-m, m)}
 

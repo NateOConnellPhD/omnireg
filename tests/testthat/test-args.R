@@ -8,7 +8,7 @@ test_that("arguments a kind of model cannot use are errors; defaults and computa
   expect_error(reg(y ~ x, d, tune = "cv"), "`tune` has no effect")
   expect_error(reg(y ~ x, d, corstr = "ar1"), "`corstr` has no effect")
   expect_error(reg(y ~ x, d, penalty = lasso(), ziformula = ~ 1), "penalized fits: `ziformula` has no effect")
-  expect_error(reg(y ~ x, d, family = quantile_reg(0.5), cov = list()), "quantile regression: `cov` has no effect")
+  expect_error(reg(y ~ x, d, family = quantile_family(0.5), cov = list()), "quantile regression: `cov` has no effect")
   # the same arguments at their defaults, and how the fit is computed, are accepted
   f0 <- reg(y ~ x + (1 | g), d)
   f1 <- reg(y ~ x + (1 | g), d, corstr = "independence", tune = NULL, ziformula = ~ 0, chains = 4, penalty = "none",

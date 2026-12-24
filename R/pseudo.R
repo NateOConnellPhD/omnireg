@@ -5,7 +5,7 @@
 
 #' Restricted mean survival time regression
 #'
-#' `reg(Surv(time, status) ~ x, data, family = rmst_reg(tau))` models the restricted mean survival time
+#' `reg(Surv(time, status) ~ x, data, family = rmst(tau))` models the restricted mean survival time
 #' E\[min(T, tau) | x\] directly (Tian, Zhao and Wei 2014): g(E\[min(T, tau) | x\]) = x'beta with g the identity
 #' (differences in mean time) or log (ratios). The estimating equation weights each subject whose restricted time
 #' is observed (an event before tau, or follow-up reaching tau) by the inverse of the Kaplan-Meier estimate of the
@@ -15,8 +15,8 @@
 #' @param tau restriction time
 #' @param link "identity" or "log"
 #' @export
-rmst_reg <- function(tau, link = c("identity", "log")) {
-  if (missing(tau) || !is.numeric(tau) || length(tau) != 1 || !(tau > 0)) stop("rmst_reg(): give tau > 0")
+rmst <- function(tau, link = c("identity", "log")) {
+  if (missing(tau) || !is.numeric(tau) || length(tau) != 1 || !(tau > 0)) stop("rmst(): give tau > 0")
   structure(list(family = "rmst_reg", link = match.arg(link), tau = tau), class = "family")
 }
 
@@ -35,9 +35,9 @@ cens_km <- function(y, d, w) {
 
 fit_rmstreg <- function(formula, data, family, weights, offset, contrasts, control, cl, env) {
   mf <- build_frame(formula, data, family_info(stats::gaussian()), weights = weights, offset = offset, contrasts = contrasts, env = environment(formula))
-  if (length(mf$re)) stop("rmst_reg(): random effects are not available")
+  if (length(mf$re)) stop("rmst(): random effects are not available")
   sv <- surv_parts(mf$yr)
-  if (any(is.finite(sv$start))) stop("rmst_reg(): right-censored Surv(time, status) data")
+  if (any(is.finite(sv$start))) stop("rmst(): right-censored Surv(time, status) data")
   n <- mf$n; tau <- family$tau; y <- sv$stop; d <- sv$status
   w <- if (is.null(mf$weights)) rep(1, n) else as.numeric(mf$weights)
   off <- if (is.null(mf$offset)) rep(0, n) else as.numeric(mf$offset)
@@ -47,7 +47,7 @@ fit_rmstreg <- function(formula, data, family, weights, offset, contrasts, contr
   Gm_i <- ck$Gm[findInterval(yt, ck$ut, left.open = TRUE) + 1L]  # G at the left limit of min(y, tau)
   Gm_i[findInterval(yt, ck$ut, left.open = TRUE) == 0] <- 1
   ipcw <- ifelse(obs, 1 / Gm_i, 0)
-  if (any(obs & !is.finite(ipcw))) stop("rmst_reg(): the censoring distribution reaches zero before tau; choose a smaller tau")
+  if (any(obs & !is.finite(ipcw))) stop("rmst(): the censoring distribution reaches zero before tau; choose a smaller tau")
   a <- w * ipcw
   lk <- stats::make.link(family$link)
   # estimating equation sum a_i x_i (yt_i - g^-1(eta_i)) = 0
@@ -99,12 +99,12 @@ fit_rmstreg <- function(formula, data, family, weights, offset, contrasts, contr
 
 #' Pseudo-observation regression for survival, restricted mean survival, cumulative incidence and time lost
 #'
-#' `reg(Surv(time, status) ~ x, data, family = pseudo_reg("survival", times = c(1, 2, 3)))` replaces each subject's
+#' `reg(Surv(time, status) ~ x, data, family = pseudo_obs("survival", times = c(1, 2, 3)))` replaces each subject's
 #' outcome by its jackknife pseudo-observation of the Kaplan-Meier estimate (Andersen, Hansen and Klein 2004):
 #' n S(t) - (n - 1) S_(-i)(t), at each time, or of the restricted mean (the integral of S from 0 to tau) with
-#' `pseudo_reg("rmst", tau =)`. With competing risks, `Surv(time, cause)` (a factor whose first level is censoring)
-#' and `pseudo_reg("cif", times, cause =)` use the Aalen-Johansen cumulative incidence of the cause (Andersen, Klein and
-#' Rosthoj 2003; Klein and Andersen 2005), and `pseudo_reg("rmtl", tau =, cause =)` the restricted mean time lost to
+#' `pseudo_obs("rmst", tau =)`. With competing risks, `Surv(time, cause)` (a factor whose first level is censoring)
+#' and `pseudo_obs("cif", times, cause =)` use the Aalen-Johansen cumulative incidence of the cause (Andersen, Klein and
+#' Rosthoj 2003; Klein and Andersen 2005), and `pseudo_obs("rmtl", tau =, cause =)` the restricted mean time lost to
 #' the cause (the integral of its cumulative incidence to tau; Andersen 2013). The leave-one-out estimators are exact
 #' closed forms in O(n log n).
 #' The pseudo-observations are fitted by a GEE with independence working correlation over subjects (robust
@@ -117,11 +117,11 @@ fit_rmstreg <- function(formula, data, family, weights, offset, contrasts, contr
 #' @param cause the cause of interest (cif, rmtl): a level of the status factor
 #' @param link link function of the mean model
 #' @export
-pseudo_reg <- function(type = c("survival", "rmst", "cif", "rmtl"), times = NULL, tau = NULL, link = NULL, cause = NULL) {
+pseudo_obs <- function(type = c("survival", "rmst", "cif", "rmtl"), times = NULL, tau = NULL, link = NULL, cause = NULL) {
   type <- match.arg(type)
-  if (type %in% c("survival", "cif") && (is.null(times) || !all(times > 0))) stop("pseudo_reg('", type, "'): give times > 0")
-  if (type %in% c("rmst", "rmtl") && (is.null(tau) || length(tau) != 1 || !(tau > 0))) stop("pseudo_reg('", type, "'): give tau > 0")
-  if (type %in% c("cif", "rmtl") && (is.null(cause) || length(cause) != 1)) stop("pseudo_reg('", type, "'): give the cause of interest")
+  if (type %in% c("survival", "cif") && (is.null(times) || !all(times > 0))) stop("pseudo_obs('", type, "'): give times > 0")
+  if (type %in% c("rmst", "rmtl") && (is.null(tau) || length(tau) != 1 || !(tau > 0))) stop("pseudo_obs('", type, "'): give tau > 0")
+  if (type %in% c("cif", "rmtl") && (is.null(cause) || length(cause) != 1)) stop("pseudo_obs('", type, "'): give the cause of interest")
   if (is.null(link)) link <- switch(type, survival = "cloglog", cif = "cloglog", "identity")
   structure(list(family = "pseudo", type = type, times = sort(times), tau = tau, link = link, cause = cause), class = "family")
 }
@@ -144,19 +144,19 @@ km_pseudo <- function(time, status, times = numeric(0), tau = NULL) {
 }
 
 fit_pseudo <- function(formula, data, family, weights, offset, contrasts, control, cl, env) {
-  if (!is.null(weights)) stop("pseudo_reg(): case weights are not available (the jackknife is over subjects)")
+  if (!is.null(weights)) stop("pseudo_obs(): case weights are not available (the jackknife is over subjects)")
   mf <- build_frame(formula, data, family_info(stats::gaussian()), weights = NULL, offset = offset, contrasts = contrasts, env = environment(formula))
-  if (length(mf$re)) stop("pseudo_reg(): random effects are not available")
+  if (length(mf$re)) stop("pseudo_obs(): random effects are not available")
   n <- mf$n; yr <- mf$yr; cr <- family$type %in% c("cif", "rmtl")
   if (cr) {
-    if (!inherits(yr, "Surv") || attr(yr, "type") != "mright") stop("pseudo_reg('", family$type, "'): the response is Surv(time, cause) with a factor cause whose first level is censoring")
+    if (!inherits(yr, "Surv") || attr(yr, "type") != "mright") stop("pseudo_obs('", family$type, "'): the response is Surv(time, cause) with a factor cause whose first level is censoring")
     ci <- match(as.character(family$cause), attr(yr, "states"))
-    if (is.na(ci)) stop("pseudo_reg(): cause '", family$cause, "' is not a level of the status (", paste(attr(yr, "states"), collapse = ", "), ")")
+    if (is.na(ci)) stop("pseudo_obs(): cause '", family$cause, "' is not a level of the status (", paste(attr(yr, "states"), collapse = ", "), ")")
     yr <- unclass(yr)
     pv <- aj_pseudo(yr[, "time"], yr[, "status"], ci, if (family$type == "cif") family$times else numeric(0), family$tau)
   } else {
     sv <- surv_parts(yr)
-    if (any(is.finite(sv$start))) stop("pseudo_reg(): right-censored Surv(time, status) data")
+    if (any(is.finite(sv$start))) stop("pseudo_obs(): right-censored Surv(time, status) data")
     pv <- km_pseudo(sv$stop, sv$status, if (family$type == "survival") family$times else numeric(0), family$tau)
   }
   timed <- family$type %in% c("survival", "cif")
@@ -232,7 +232,7 @@ fit_addhaz <- function(formula, data, family, weights, offset, contrasts, contro
 
 #' Aalen's nonparametric additive hazards model
 #'
-#' `reg(Surv(time, status) ~ x, data, family = aalen_reg())` fits lambda(t | x) = b0(t) + x'b(t) with every coefficient
+#' `reg(Surv(time, status) ~ x, data, family = aalen())` fits lambda(t | x) = b0(t) + x'b(t) with every coefficient
 #' an unspecified function of time (Aalen 1989): the estimates are the cumulative coefficients
 #' \eqn{B(t) = \int_0^t b(s) ds}, a step function with steps \eqn{(X'Y X)^{-1} X' dN} at the event times, where the rows
 #' of X are the subjects at risk. Variances: model-based (Aalen's, \eqn{\sum X^- \mathrm{diag}(dN) X^{-\prime}}) and
@@ -244,15 +244,15 @@ fit_addhaz <- function(formula, data, family, weights, offset, contrasts, contro
 #' [addhaz()].
 #' @param vcov "robust" (default) or "model": which variance gives the reported intervals
 #' @export
-aalen_reg <- function(vcov = c("robust", "model")) structure(list(family = "aalen", link = "identity", vcov = match.arg(vcov)), class = "family")
+aalen <- function(vcov = c("robust", "model")) structure(list(family = "aalen", link = "identity", vcov = match.arg(vcov)), class = "family")
 
 fit_aalen <- function(formula, data, family, contrasts, cl) {
   mf <- build_frame(formula, data, family_info(stats::gaussian()), contrasts = contrasts, env = environment(formula))
-  if (length(mf$re)) stop("aalen_reg(): random effects are not available")
+  if (length(mf$re)) stop("aalen(): random effects are not available")
   sv <- surv_parts(mf$yr); en <- sv$start; en[!is.finite(en)] <- -Inf
   r <- aalen_np_cpp(as.numeric(en), as.numeric(sv$stop), as.integer(sv$status), mf$X, seq_len(mf$n) - 1L, mf$n)
   cn <- colnames(mf$X); B <- r$B; dimnames(B) <- list(NULL, cn); V <- r$var; R <- r$robvar; dimnames(V) <- dimnames(R) <- dimnames(B)
-  if (r$kmax < length(unique(sv$stop[sv$status == 1]))) warning("aalen_reg(): the at-risk design loses rank after time ", format(max(r$time)), "; estimates stop there", call. = FALSE)
+  if (r$kmax < length(unique(sv$stop[sv$status == 1]))) warning("aalen(): the at-risk design loses rank after time ", format(max(r$time)), "; estimates stop there", call. = FALSE)
   structure(list(call = cl, formula = formula, type = "aalen", time = r$time, cum = B, var = V, robvar = R, vcov_type = family$vcov,
                  nobs = mf$n, nevent = sum(sv$status)), class = "reg_aalen")
 }
@@ -294,7 +294,7 @@ plot.reg_aalen <- function(x, level = 0.95, ...) {
 #' subject, or one row `Surv(stop, event)` per event gap), for each group of the right-hand side, with the robust
 #' variance of Lawless and Nadeau (1995) (each subject's residual process summed over its rows), pointwise intervals on
 #' the log scale, and each group's difference from the first. It is Aalen's additive model with an intercept only,
-#' clustered by subject, computed by the same one-sweep engine as [aalen_reg()].
+#' clustered by subject, computed by the same one-sweep engine as [aalen()].
 #' @param formula `Surv(start, stop, event) ~ group` (or `~ 1`)
 #' @param data data frame
 #' @param id name of the subject identifier

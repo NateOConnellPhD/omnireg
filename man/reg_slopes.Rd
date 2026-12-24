@@ -16,7 +16,7 @@ reg_slopes(
 )
 }
 \arguments{
-\item{fit}{an regfit}
+\item{fit}{a model fitted by reg()}
 
 \item{var}{name of the numeric predictor}
 

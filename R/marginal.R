@@ -166,17 +166,17 @@ reg_hypothesis <- function(fit, expr, null = 0, vcov = NULL, cluster = NULL, lev
 #' Two one-sided tests that an estimate lies within `bounds` (Schuirmann 1987): p = max of the two one-sided
 #' p-values, with the (1 - 2 alpha) confidence interval. Works on the coefficients of a fit, on the
 #' contrasts or means of effects(), or on any table with estimate, std.error and df columns.
-#' @param x a fit, an effects() result, or a data frame with estimate, std.error (and df)
+#' @param fit a fit, an effects() result, or a data frame with estimate, std.error (and df)
 #' @param bounds c(lower, upper) equivalence margins; a single value m means c(-m, m)
 #' @param alpha significance level of each one-sided test
 #' @param which for effects() results, "contrasts" (default) or "means"
 #' @export
-reg_equivalence <- function(x, bounds, alpha = 0.05, which = c("contrasts", "means")) {
+reg_equivalence <- function(fit, bounds, alpha = 0.05, which = c("contrasts", "means")) {
   which <- match.arg(which)
   if (length(bounds) == 1) bounds <- c(-abs(bounds), abs(bounds))
-  tab <- if (inherits(x, "regfit")) summary(x)$fixed
-         else if (inherits(x, "reg_effects")) { tb <- x[[which]]; if (is.null(tb)) stop("no ", which, " in this effects object"); as.data.frame(tb) }
-         else as.data.frame(x)
+  tab <- if (inherits(fit, "regfit")) summary(fit)$fixed
+         else if (inherits(fit, "reg_effects")) { tb <- fit[[which]]; if (is.null(tb)) stop("no ", which, " in this effects object"); as.data.frame(tb) }
+         else as.data.frame(fit)
   if (!all(c("estimate", "std.error") %in% names(tab))) stop("need estimate and std.error columns")
   df <- if (!is.null(tab$df)) tab$df else rep(Inf, nrow(tab))
   pt_ <- function(q, d) ifelse(is.finite(d), stats::pt(q, d), stats::pnorm(q))

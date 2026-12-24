@@ -9,7 +9,7 @@
 #' each random-effects term is averaged over the observations' design rows. Observation-level
 #' variance: residual variance (gaussian), pi^2/3 (logit), 1 (probit), pi^2/6 (cloglog),
 #' log(1 + 1/mu) (Poisson, lognormal approximation at the mean).
-#' @param fit an regfit
+#' @param fit a model fitted by reg()
 #' @export
 reg_r2 <- function(fit) {
   fam <- fit$family

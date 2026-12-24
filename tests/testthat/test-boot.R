@@ -2,7 +2,7 @@
 
 test_that("case bootstrap intervals equal boot.ci on the same replicates", {
   set.seed(42); n <- 60; d <- data.frame(x = rnorm(n)); d$y <- 1 + 0.5 * d$x + rnorm(n)
-  b <- reg_boot(reg(y ~ x, d), nsim = 399, seed = 3, ci = "bca", parallel = FALSE)
+  b <- reg_boot(reg(y ~ x, d), B = 399, seed = 3, ci = "bca", parallel = FALSE)
   expect_equal(b$type, "case")
   expect_equal(dim(b$replicates), c(399L, 3L))
   # boot::boot.ci(type = c("perc", "bca", "basic", "norm")) on these replicates (clean session, boot 1.3)
@@ -18,13 +18,13 @@ test_that("mixed models resample clusters by default; seeds reproduce; confint(m
   set.seed(1); d <- data.frame(g = factor(rep(1:15, each = 6)), x = rnorm(90))
   d$y <- 1 + 0.5 * d$x + rnorm(15)[d$g] + rnorm(90)
   f <- reg(y ~ x + (1 | g), d)
-  b1 <- reg_boot(f, nsim = 60, seed = 7, parallel = FALSE)
-  b2 <- reg_boot(f, nsim = 60, seed = 7, parallel = FALSE)
+  b1 <- reg_boot(f, B = 60, seed = 7, parallel = FALSE)
+  b2 <- reg_boot(f, B = 60, seed = 7, parallel = FALSE)
   expect_equal(b1$type, "cluster"); expect_identical(b1$replicates, b2$replicates)
-  ci <- confint(f, method = "boot", nsim = 60, seed = 7)
+  ci <- confint(f, method = "boot", B = 60, seed = 7)
   expect_equal(unname(ci[1:2, 1]), unname(confint(b1)[1:2, 1]), tolerance = 1e-10)
   # a statistic of the refit: the slope over the intercept
-  r <- reg_boot(f, nsim = 40, seed = 2, statistic = function(m) c(ratio = unname(m$beta[2] / m$beta[1])), parallel = FALSE)
+  r <- reg_boot(f, B = 40, seed = 2, statistic = function(m) c(ratio = unname(m$beta[2] / m$beta[1])), parallel = FALSE)
   expect_equal(colnames(r$replicates), "ratio")
 })
 
@@ -40,7 +40,7 @@ test_that("parametric, residual and wild bootstraps run; residual needs a linear
 
 test_that("data mode bootstraps any statistic of a data frame", {
   set.seed(4); d <- data.frame(g = rep(1:20, each = 3), y = rexp(60))
-  b <- reg_boot(d, nsim = 80, seed = 1, cluster = "g", statistic = function(dd) c(med = median(dd$y)), parallel = FALSE)
+  b <- reg_boot(d, B = 80, seed = 1, cluster = "g", statistic = function(dd) c(med = median(dd$y)), parallel = FALSE)
   expect_equal(unname(b$estimate), median(d$y))
   expect_equal(b$units, 20)
 })

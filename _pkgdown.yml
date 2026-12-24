@@ -20,7 +20,7 @@ reference:
       - rcs
       - reg_nl
       - reg_multi
-      - quantile_reg
+      - quantile_family
       - reg_quantiles
       - robust
       - svy_design
@@ -48,12 +48,12 @@ reference:
       - flexsurv_rp
       - pw_exp
       - psurv
-      - rmst_reg
-      - pseudo_reg
+      - rmst
+      - pseudo_obs
       - addhaz
-      - aalen_reg
-      - cure_reg
-      - meta_reg
+      - aalen
+      - cure
+      - meta
       - meta_mh
       - reg_egger
       - reg_leave1out
@@ -86,7 +86,7 @@ reference:
       - reg_aipw
       - reg_evalue
       - reg_mediate
-      - reg_med
+      - reg_medspec
       - reg_medsens
       - reg_specs
   - title: Inference and tests

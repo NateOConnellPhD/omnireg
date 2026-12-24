@@ -1,6 +1,6 @@
 #' Meta-analysis and meta-regression
 #'
-#' `reg(yi ~ mods, data, family = meta_reg(~ vi))` fits the random-effects (or fixed-effect) meta-analysis model
+#' `reg(yi ~ mods, data, family = meta(~ vi))` fits the random-effects (or fixed-effect) meta-analysis model
 #' y_i = x_i'beta + u_i + e_i, u_i ~ N(0, tau^2), e_i ~ N(0, v_i) with known sampling variances v_i (as metafor's
 #' `rma()`). `yi ~ 1` is the meta-analysis of the average effect; covariates give a meta-regression.
 #'
@@ -38,9 +38,9 @@
 #'   of that component's parameters with `NA` for those to estimate and values for those held fixed (variances; for
 #'   the heteroscedastic structures, SDs; correlations; CAR/spatial: tau^2 and rho)
 #' @export
-meta_reg <- function(vi = NULL, method = c("REML", "ML", "DL", "HE", "SJ", "PM", "EB", "HS", "FE"), test = c("z", "knha"), sei = NULL, slab = NULL,
+meta <- function(vi = NULL, method = c("REML", "ML", "DL", "HE", "SJ", "PM", "EB", "HS", "FE"), test = c("z", "knha"), sei = NULL, slab = NULL,
                      random = NULL, V = NULL, struct = "CS", R = NULL, Rscale = c("cor", "none", "cor0", "cov0"), fix = NULL) {
-  if (is.null(vi) && is.null(sei) && is.null(V)) stop("meta_reg(): give the sampling variances vi (or standard errors sei, or the covariance V)")
+  if (is.null(vi) && is.null(sei) && is.null(V)) stop("meta(): give the sampling variances vi (or standard errors sei, or the covariance V)")
   structure(list(family = "meta", link = "identity", vi = vi, sei = sei, method = match.arg(method), test = match.arg(test), slab = slab,
                  random = random, V = V, struct = struct, R = R, Rscale = match.arg(Rscale), fix = fix), class = "family")
 }
@@ -120,10 +120,10 @@ fit_meta <- function(formula, data, family, cl) {
   v <- meta_col(family$vi, data); if (is.null(v)) { s <- meta_col(family$sei, data); v <- s^2 }
   v <- as.numeric(v); slab <- meta_col(family$slab, data)
   ok <- !is.na(y) & !is.na(v) & stats::complete.cases(X)
-  if (any(v[ok] < 0)) stop("meta_reg(): negative sampling variances")
+  if (any(v[ok] < 0)) stop("meta(): negative sampling variances")
   y <- y[ok]; X <- X[ok, , drop = FALSE]; v <- v[ok]
   slab <- if (is.null(slab)) paste("Study", which(ok)) else as.character(slab)[ok]
-  k <- length(y); p <- ncol(X); if (k <= p) stop("meta_reg(): fewer studies than coefficients")
+  k <- length(y); p <- ncol(X); if (k <= p) stop("meta(): fewer studies than coefficients")
   tm <- meta_tau2(y, X, v, family$method); tau2 <- tm$tau2
   ps <- meta_pieces(y, X, v, tau2); P0 <- meta_pieces(y, X, v, 0)
   vb <- ps$vb; s2 <- 1
@@ -220,7 +220,7 @@ predict.reg_meta <- function(object, newmods = NULL, level = 0.95, ...) {
 #' pooled estimate. `reg_egger(fit)` adds the standard error as a moderator to the model (Egger's test, its
 #' mixed-effects version: same tau^2 estimator and test), reporting the test of its coefficient and the limit
 #' estimate as the standard error goes to 0 (as metafor's `regtest()`).
-#' @param fit a meta-analysis from `reg(..., family = meta_reg())`
+#' @param fit a meta-analysis from `reg(..., family = meta())`
 #' @param level confidence level
 #' @export
 reg_egger <- function(fit, level = 0.95) {
@@ -256,7 +256,7 @@ reg_funnel <- function(fit, level = 0.95) {
 #' Leave-one-out meta-analysis
 #'
 #' The model refitted without each study in turn: estimates, CIs, tau^2, I^2 and the heterogeneity test.
-#' @param fit a meta-analysis from `reg(..., family = meta_reg())`
+#' @param fit a meta-analysis from `reg(..., family = meta())`
 #' @export
 reg_leave1out <- function(fit) {
   fam <- fit$family; fam$vi <- ~ .v; fam$sei <- NULL; fam$slab <- NULL
@@ -375,7 +375,7 @@ vcov.reg_meta_mh <- function(object, ...) matrix(object$se^2, 1, 1, dimnames = l
 #' extreme studies on the other side until the count is stable, and the missing studies are imputed as mirror images
 #' of the trimmed ones about the trimmed estimate. The side defaults to the one indicated by Egger's test. The SE of
 #' the count is Duval and Tweedie's; with `"R0"`, the test of no missing studies has p = 2^-(R0 + 1).
-#' @param fit a meta-analysis from `reg(yi ~ 1, data, family = meta_reg(~ vi))`
+#' @param fit a meta-analysis from `reg(yi ~ 1, data, family = meta(~ vi))`
 #' @param side "left" or "right" (side of the missing studies)
 #' @param estimator "L0", "R0" or "Q0"
 #' @param maxiter maximum iterations
@@ -426,7 +426,7 @@ meta_levels <- function(random, d) {
   out <- list()
   for (tm in terms) {
     rhs <- tm[[length(tm)]]
-    if (!is.call(rhs) || !identical(rhs[[1]], as.name("|"))) stop("meta_reg(random =): terms like ~ 1 | study or ~ 1 | study/estimate")
+    if (!is.call(rhs) || !identical(rhs[[1]], as.name("|"))) stop("meta(random =): terms like ~ 1 | study or ~ 1 | study/estimate")
     g <- rhs[[3]]
     parts <- list(); walk <- function(e) if (is.call(e) && identical(e[[1]], as.name("/"))) { walk(e[[2]]); parts[[length(parts) + 1]] <<- e[[3]] } else parts[[length(parts) + 1]] <<- e
     walk(g)
@@ -512,7 +512,7 @@ fit_meta_mv <- function(formula, data, family, cl) {
   if (structured || !is.null(family$R) || !is.null(family$fix)) return(fit_meta_struct(formula, data, family, cl))
   mf <- stats::model.frame(formula, data, na.action = stats::na.pass); y <- stats::model.response(mf); X <- stats::model.matrix(formula, mf)
   v <- meta_col(family$vi, data); Vfull <- family$V; if (is.null(v) && !is.null(family$sei)) v <- meta_col(family$sei, data)^2
-  if (is.null(v) && is.null(Vfull)) stop("meta_reg(): give vi or V")
+  if (is.null(v) && is.null(Vfull)) stop("meta(): give vi or V")
   levs <- meta_levels(family$random, data)
   ok <- !is.na(y) & stats::complete.cases(X) & Reduce(`&`, lapply(levs, function(f) !is.na(f)))
   if (!is.null(v)) ok <- ok & !is.na(v)
@@ -520,7 +520,7 @@ fit_meta_mv <- function(formula, data, family, cl) {
   if (!is.null(Vfull)) { Vfull <- as.matrix(Vfull)[ok, ok, drop = FALSE]; v <- diag(Vfull)
     if (all(Vfull[upper.tri(Vfull)] == 0)) Vfull <- NULL } else v <- as.numeric(v)[ok]
   k <- length(y); p <- ncol(X); m <- length(levs); reml <- family$method != "ML"
-  if (!family$method %in% c("REML", "ML")) stop("meta_reg(random =): method REML or ML")
+  if (!family$method %in% c("REML", "ML")) stop("meta(random =): method REML or ML")
   obj <- function(s) -meta_mv_eval(s, y, X, v, Vfull, levs, reml, FALSE)$ll
   gr <- function(s) -meta_mv_eval(s, y, X, v, Vfull, levs, reml, TRUE)$grad
   s0 <- rep(max(stats::var(y) / (m + 1), 1e-4), m)

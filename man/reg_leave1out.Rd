@@ -7,7 +7,7 @@
 reg_leave1out(fit)
 }
 \arguments{
-\item{fit}{a meta-analysis from \code{reg(..., family = meta_reg())}}
+\item{fit}{a meta-analysis from \code{reg(..., family = meta())}}
 }
 \description{
 The model refitted without each study in turn: estimates, CIs, tau^2, I^2 and the heterogeneity test.

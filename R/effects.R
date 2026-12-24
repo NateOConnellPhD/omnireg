@@ -75,7 +75,7 @@ lin_table <- function(fit, es, L, off = 0, level = 0.95) {
 #' Model-based means for each combination of the named factors, averaged over the other factors in
 #' the model (equal weights by default) with numeric covariates at their means.
 #'
-#' @param fit an regfit
+#' @param fit a model fitted by reg()
 #' @param specs formula naming the factors (and "| by" factors), e.g. ~ A, ~ A | B, ~ A * B
 #' @param at list of values for covariates (numeric covariates are held at their means otherwise)
 #' @param type "link" or "response" (back-transformed); "prob" for ordinal models
@@ -176,7 +176,7 @@ ordinal_mean_prob <- function(fit, g, key, Wm, rows, level) {
 
 #' Slopes (trends) of a numeric predictor, by factor levels
 #'
-#' @param fit an regfit
+#' @param fit a model fitted by reg()
 #' @param var name of the numeric predictor
 #' @param by formula or character vector of factors within which slopes are estimated
 #' @param at,ddf,vcov,cluster,level as in reg_means
@@ -473,7 +473,7 @@ reg_contrasts <- function(mtab, fit, method = "pairwise", interaction = FALSE, r
 #'                     (differences of differences)
 #'   ~ x | A           slope of the numeric predictor x within each level of A, and pairwise
 #'                     differences between slopes
-#' @param object an regfit
+#' @param object a model fitted by reg()
 #' @param specs formula (see above)
 #' @param contrast contrast method (see reg_contrasts); "none" for means only
 #' @param ref reference level for trt.vs.ctrl

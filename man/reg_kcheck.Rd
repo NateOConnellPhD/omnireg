@@ -4,14 +4,14 @@
 \alias{reg_kcheck}
 \title{Basis-dimension check for smooth terms}
 \usage{
-reg_kcheck(fit, subsample = 5000, n.rep = 400, seed = NULL)
+reg_kcheck(fit, subsample = 5000, nsim = 400, seed = NULL)
 }
 \arguments{
-\item{fit}{an regfit with smooth terms}
+\item{fit}{a model fitted by reg() with smooth terms}
 
 \item{subsample}{rows used when there are more (a random subsample)}
 
-\item{n.rep}{permutations for the p-value}
+\item{nsim}{permutations for the p-value}
 
 \item{seed}{optional seed (the session's RNG state is restored afterwards)}
 }

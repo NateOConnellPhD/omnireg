@@ -16,9 +16,9 @@
 
 # A path from the engine as an object: coefficients (rows: predictors, linear predictor by linear
 # predictor), intercepts, penalties, fraction of deviance explained.
-pen_path <- function(x, y, w, off, sp, lambda = NULL, nlambda = 100, lambda.min.ratio = NULL, extra = list(),
+pen_path <- function(x, y, w, off, sp, lambda = NULL, nlambda = 100, lambda_min_ratio = NULL, extra = list(),
                      warm = NULL, nresp = 1L, vnames = NULL, lpnames = NULL) {
-  res <- pen_run(x, y, w, off, sp, lambda, nlambda, lambda.min.ratio, extra, warm, nresp)
+  res <- pen_run(x, y, w, off, sp, lambda, nlambda, lambda_min_ratio, extra, warm, nresp)
   as_pen_path(res, ncol(x), vnames %||% pen_colnames(x), lpnames, sum(w))
 }
 
@@ -157,7 +157,7 @@ check_classes <- function(y01, w, foldid) {
 # binomial; squared error: any offset already taken out of y), off numeric(0) or an offset; w:
 # weights; sp: engine settings (pen_settings). Returns the tuning object.
 pen_oconnell <- function(x, resp, w, sp, nfolds = 2, nrep = 20, certify = TRUE, eta = 0.1, gamma = 0.05, budget = 640,
-                         vars = NULL, candidates = NULL, at = NULL, lambda = NULL, nlambda = 100, lambda.min.ratio = NULL,
+                         vars = NULL, candidates = NULL, at = NULL, lambda = NULL, nlambda = 100, lambda_min_ratio = NULL,
                          foldid = NULL, groups = NULL, stratify = FALSE, nthreads = NULL, nsim = 5000, vnames = NULL) {
   n <- nrow(x); p <- ncol(x)
   vnames <- vnames %||% pen_colnames(x)
@@ -194,7 +194,7 @@ pen_oconnell <- function(x, resp, w, sp, nfolds = 2, nrep = 20, certify = TRUE, 
 
   # the full-data path sets the grid; the path at a_K times the grid holds the model reported at
   # each grid point and, through its knots, the coefficients' status boundaries
-  fit_engine <- function(lam, warm = NULL, spec = sp, nl = nlambda, lmr = lambda.min.ratio)
+  fit_engine <- function(lam, warm = NULL, spec = sp, nl = nlambda, lmr = lambda_min_ratio)
     pen_path(x, y, w, off, spec, lam, nl, lmr, warm = warm, vnames = vnames)
   if (is.null(lambda)) {
     if (nlambda < 3) stop("nlambda must be at least 3")
@@ -351,7 +351,7 @@ pen_oconnell <- function(x, resp, w, sp, nfolds = 2, nrep = 20, certify = TRUE, 
     warning("fold paths ended before the end of the grid in ", warns["short"], " fold fits; those penalties are excluded from the search", call. = FALSE)
   if (lam_hat <= min(lamS) * (1 + 1e-12))
     warning("the averaged curve is smallest at the smallest penalty of the search; supply a grid that extends lower ",
-            "(lambda, or a smaller lambda.min.ratio)", call. = FALSE)
+            "(lambda, or a smaller lambda_min_ratio)", call. = FALSE)
   if (lam_hat >= max(lamS) * (1 - 1e-12))
     warning("the averaged curve is smallest at the largest penalty of the search; the conditional law and the certification ",
             "rule assume a minimum inside it", call. = FALSE)
@@ -844,7 +844,7 @@ ridge_cv_svd <- function(x, y, w, sp, foldid, lambda) {
 }
 
 pen_cvstd <- function(x, resp, w, sp, nfolds = 10, nrep = 1, rule = c("min", "1se"), lambda = NULL, nlambda = 100,
-                      lambda.min.ratio = NULL, foldid = NULL, groups = NULL, stratify = FALSE, nthreads = NULL, vnames = NULL,
+                      lambda_min_ratio = NULL, foldid = NULL, groups = NULL, stratify = FALSE, nthreads = NULL, vnames = NULL,
                       fitter = NULL, ycls = NULL, stop_after = 10) {
   rule <- match.arg(rule)
   n <- nrow(x); p <- ncol(x)
@@ -866,7 +866,7 @@ pen_cvstd <- function(x, resp, w, sp, nfolds = 10, nrep = 1, rule = c("min", "1s
   } else if (ridge_svd) {
     # squared-error ridge: the full path from the engine, and every fold's whole path in closed form
     full <- pen_path(x, y, w, NULL, sp, if (is.null(lambda)) NULL else sort(unique(as.numeric(lambda)), decreasing = TRUE),
-                     nlambda, lambda.min.ratio, vnames = vnames)
+                     nlambda, lambda_min_ratio, vnames = vnames)
     cv <- ridge_cv_svd(x, y, w, sp, foldid, full$lambda)
     cv$full <- full; cv$grid <- full$lambda; cv$maxit <- 0
   } else {
@@ -876,7 +876,7 @@ pen_cvstd <- function(x, resp, w, sp, nfolds = 10, nrep = 1, rule = c("min", "1s
     run_cv <- function(stop) {
       spc <- sp; spc$cv_stop <- as.integer(stop)
       if (is.null(lambda)) {
-        lmr <- lambda.min.ratio %||% (if (n < p) 0.01 else 1e-4)
+        lmr <- lambda_min_ratio %||% (if (n < p) 0.01 else 1e-4)
         cv <- pen_cv_default_cpp(x, y, w, spc, foldid, as.integer(nlambda), lmr, nthreads, off)
       } else {
         lam <- sort(unique(as.numeric(lambda)), decreasing = TRUE)

@@ -7,7 +7,7 @@
 reg_r2(fit)
 }
 \arguments{
-\item{fit}{an regfit}
+\item{fit}{a model fitted by reg()}
 }
 \description{
 Nakagawa & Schielzeth (2013) with Johnson's (2014) extension to random slopes: the variance of

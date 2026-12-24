@@ -14,7 +14,7 @@
   ...
 )
 
-tidy.reg_pen(x, ...)
+\method{tidy}{reg_pen}(x, ...)
 }
 \arguments{
 \item{x}{a penalized \code{reg()} fit}

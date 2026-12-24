@@ -46,7 +46,7 @@ fit_ordgee <- function(formula, data, family, weights, offset, id, waves, corstr
   fit$call <- cl; fit$type <- "gee"; fit$beta <- beta; fit$thresholds <- th; fit$vcov <- Vs$robust; fit$vcov_thresholds <- Vth$robust
   fit$eta <- eta; fit$eta_fixed <- eta
   fit$fitted <- if (!is.null(f0$fitted)) drop(ordinal_probs(fit, eta) %*% seq_len(K)) else NULL
-  fit$gee <- list(corstr = cs, alpha = if (cs == "independence") numeric(0) else psi, odds_ratio = cs != "independence", phi = 1, scale.fix = TRUE,
+  fit$gee <- list(corstr = cs, alpha = if (cs == "independence") numeric(0) else psi, odds_ratio = cs != "independence", phi = 1, scale_fix = TRUE,
                   V = Vs, Vth = Vth, Vfull = Vf, clusters = G, cluster_sizes = c(min = min(csize), mean = mean(csize), max = max(csize)),
                   iterations = res$iter, converged = res$converged, qic = qic, id = idv, waves = wnum, ordinal = TRUE)
   fit$logLik <- NA_real_; fit$deviance <- NA_real_; fit$ngrps <- c(clusters = G); fit$sigma <- 1

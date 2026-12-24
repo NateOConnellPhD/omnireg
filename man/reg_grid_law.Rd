@@ -5,8 +5,8 @@
 \title{The grid law of a model chosen by O'Connell's procedure}
 \usage{
 reg_grid_law(
-  object,
-  R = NULL,
+  fit,
+  nrep = NULL,
   newdata = NULL,
   type = c("link", "response"),
   cov = FALSE,
@@ -14,9 +14,9 @@ reg_grid_law(
 )
 }
 \arguments{
-\item{object}{a \code{reg()} fit tuned by O'Connell's procedure}
+\item{fit}{a \code{reg()} fit tuned by O'Connell's procedure}
 
-\item{R}{number of partitions in the rerun (default the number used), or \code{"single"} for the
+\item{nrep}{number of partitions in the rerun (default the number used), or \code{"single"} for the
 observed frequencies of the stored partitions taken one at a time}
 
 \item{newdata}{optional data at which to give the mean and standard deviation of predictions}

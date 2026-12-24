@@ -4,10 +4,10 @@
 \alias{reg_tidy}
 \title{Tidy coefficient table}
 \usage{
-reg_tidy(x, effects = c("fixed", "random", "all"), ...)
+reg_tidy(fit, effects = c("fixed", "random", "all"), ...)
 }
 \arguments{
-\item{x}{an regfit}
+\item{fit}{a model fitted by reg()}
 
 \item{effects}{"fixed", "random" or "all"}
 

@@ -19,7 +19,7 @@
 
 fit_penalized_glmm_laplace <- function(formula, data, family, pen, tune, weights, offset, contrasts, cl, env) {
   if (!pen$type %in% c("enet", "mcp", "scad")) stop("penalized mixed models: lasso, ridge, elastic net, adaptive lasso, MCP and SCAD penalties")
-  for (a in c("exclude", "lower.limits", "upper.limits"))
+  for (a in c("exclude", "lower_limits", "upper_limits"))
     if (!is.null(pen[[a]])) stop("penalized mixed models: '", a, "' is not available")
   ob <- fit_model(formula, data, family, FALSE, weights, offset, NULL, NULL, "none", 1L, contrasts, list(), "auto", NULL, cl, env,
                   devFunOnly = TRUE)
@@ -32,9 +32,9 @@ fit_penalized_glmm_laplace <- function(formula, data, family, pen, tune, weights
   ic <- which(cn == "(Intercept)"); pen_cols <- setdiff(seq_len(p), ic)
   if (!length(pen_cols)) stop("penalized mixed models: no penalized columns")
   pf <- rep(1, p); pf[ic] <- 0
-  if (!is.null(pen$penalty.factor)) {
-    if (length(pen$penalty.factor) != length(pen_cols)) stop("penalty.factor: one value per penalized column (", length(pen_cols), ")")
-    pf[pen_cols] <- pen$penalty.factor
+  if (!is.null(pen$penalty_factor)) {
+    if (length(pen$penalty_factor) != length(pen_cols)) stop("penalty_factor: one value per penalized column (", length(pen_cols), ")")
+    pf[pen_cols] <- pen$penalty_factor
   }
   sdx <- rep(1, p)
   if (isTRUE(pen$standardize %||% TRUE)) { mu <- colMeans(Xe); sd0 <- sqrt(pmax(colMeans(Xe^2) - mu^2, 0))
@@ -145,10 +145,10 @@ fit_penalized_glmm_laplace <- function(formula, data, family, pen, tune, weights
     if (!is.null(pen$adaptive)) {
       b_init <- if (!is.null(pen$adaptive$weights)) pen$adaptive$weights * sdx[pen_cols] else s0$x[ib][pen_cols]
       pf[pen_cols] <- 1 / pmax(abs(b_init), 1e-10)^pen$adaptive$power
-      if (!is.null(pen$penalty.factor)) pf[pen_cols] <- pf[pen_cols] * pen$penalty.factor
+      if (!is.null(pen$penalty_factor)) pf[pen_cols] <- pf[pen_cols] * pen$penalty_factor
       pfs <- scale_pf(pf)
     }
-    if (sel_re) rpen[sel] <- (pen$ranef.factor %||% 1) / pmax(s0$x[sel], 1e-10)^(pen$adaptive$power %||% 1)
+    if (sel_re) rpen[sel] <- (pen$ranef_factor %||% 1) / pmax(s0$x[sel], 1e-10)^(pen$adaptive$power %||% 1)
     x0 <- s0$x
   }
   xun <- x0
@@ -159,7 +159,7 @@ fit_penalized_glmm_laplace <- function(formula, data, family, pen, tune, weights
   lam_max <- max(abs(g0[ib][ok]) / pfs[ok]) / max(alpha, 1e-3) / n
   nl <- pen$nlambda %||% 50
   lam <- if (!is.null(pen[["lambda"]])) sort(pen[["lambda"]], decreasing = TRUE) else
-    lam_max * exp(seq(0, log(pen$lambda.min.ratio %||% (if (n < p) 0.05 else 1e-4)), length.out = nl))
+    lam_max * exp(seq(0, log(pen$lambda_min_ratio %||% (if (n < p) 0.05 else 1e-4)), length.out = nl))
   sols <- vector("list", length(lam)); x <- st$x; conv <- logical(length(lam))
   for (k in seq_along(lam)) { s <- solve_at(lam[k], x, pfs, rpen); x <- s$x; conv[k] <- s$converged; sols[[k]] <- finish(x) }
   B <- vapply(sols, function(s) s$beta / sdx, numeric(p)); if (!is.matrix(B)) B <- matrix(B, nrow = p)

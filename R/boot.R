@@ -84,7 +84,7 @@ boot_try <- function(expr, env) {
 #' sample; or a data frame, with `statistic` the whole analysis from the data to the numbers of interest.
 #'
 #' The statistic is any function of the refitted model returning a numeric vector (named, ideally): estimated
-#' marginal means or contrasts from [effects()], marginal effects, predictions at given covariate values, the AUC,
+#' marginal means or contrasts from [effects.regfit()], marginal effects, predictions at given covariate values, the AUC,
 #' R-squared, an ICC, survival or RMST at a time point, mediation effects, a ratio of two coefficients, and so on.
 #' A function of two arguments gets the refit and the resampled data. The default is the fixed effects, the
 #' thresholds of ordinal models, the random-effect standard deviations and correlations, and the residual SD.
@@ -113,15 +113,15 @@ boot_try <- function(expr, env) {
 #' installed; the results depend on `seed`, not on the number of workers. Refits that fail are dropped and counted;
 #' refits with warnings are counted. Variables used in the model's call (weights, offsets) must be columns of the
 #' data, so that they are resampled with it.
-#' @param x a model fitted by reg(), or a data frame
-#' @param nsim number of bootstrap replicates
+#' @param fit a model fitted by reg(), or a data frame
+#' @param B number of bootstrap replicates
 #' @param seed random seed
 #' @param level confidence level
 #' @param FUN optional function of list(beta, sigma, varcor) of each refit (fast with the parametric bootstrap of
 #'   mixed models); use `statistic` for anything else
 #' @param type resampling: "case", "cluster", "parametric", "residual" or "wild" (default: "cluster" for mixed models
 #'   and GEE, "case" otherwise)
-#' @param statistic function of the refit (or of the refit and its data; of the data when `x` is a data frame)
+#' @param statistic function of the refit (or of the refit and its data; of the data when `fit` is a data frame)
 #'   returning a numeric vector
 #' @param ci interval type: "percentile", "bca", "basic" or "normal"
 #' @param cluster name of the cluster variable for "cluster" and "wild" resampling
@@ -129,29 +129,30 @@ boot_try <- function(expr, env) {
 #' @param null null value(s) for the p values (one per statistic, or one for all)
 #' @param parallel use future.apply under the current plan when it is installed
 #' @return an object of class "reg_boot": `ci` (term, estimate, boot.se, bias, conf.low, conf.high, p.value),
-#'   `replicates` (nsim x statistics; failed refits are NA rows), `estimate`, and the settings
+#'   `replicates` (B x statistics; failed refits are NA rows), `estimate`, and the settings
 #' @examples
 #' set.seed(1)
 #' d <- data.frame(g = factor(rep(1:20, each = 6)), trt = rep(c("a", "b"), 60), x = rnorm(120))
 #' d$y <- rnorm(20)[d$g] + 0.5 * (d$trt == "b") + d$x + rnorm(120)
 #' f <- reg(y ~ trt + x + (1 | g), d)
-#' reg_boot(f, nsim = 200, seed = 1)                          # clusters resampled
+#' reg_boot(f, B = 200, seed = 1)                          # clusters resampled
 #' # any quantity: the contrast of the two arms
-#' reg_boot(f, nsim = 200, seed = 1, ci = "bca",
+#' reg_boot(f, B = 200, seed = 1, ci = "bca",
 #'          statistic = function(m) effects(m, ~ trt, adjust = "none")$contrasts$estimate)
 #' # any analysis of the data
-#' reg_boot(d, nsim = 200, seed = 1, cluster = "g",
+#' reg_boot(d, B = 200, seed = 1, cluster = "g",
 #'          statistic = function(dd) diff(tapply(dd$y, dd$trt, median)))
 #' @export
-reg_boot <- function(x, nsim = 500, seed = NULL, level = 0.95, FUN = NULL, type = NULL, statistic = NULL,
+reg_boot <- function(fit, B = 500, seed = NULL, level = 0.95, FUN = NULL, type = NULL, statistic = NULL,
                      ci = c("percentile", "bca", "basic", "normal"), cluster = NULL, weights = c("rademacher", "mammen", "webb"),
                      null = 0, parallel = TRUE) {
   ci <- match.arg(ci); wkind <- match.arg(weights)
-  data_mode <- is.data.frame(x) && !inherits(x, "regfit")
+  obj <- fit
+  data_mode <- is.data.frame(obj) && !inherits(obj, "regfit")
   if (data_mode && is.null(statistic)) stop("reg_boot(): with a data frame, give statistic = a function of the data")
-  if (!data_mode && identical(x$type, "bayes")) stop("reg_boot(): Bayesian fits have posterior draws; bootstrap the likelihood fit instead")
-  fit <- if (data_mode) NULL else x
-  d <- if (data_mode) as.data.frame(x) else boot_data_of(fit)
+  if (!data_mode && identical(obj$type, "bayes")) stop("reg_boot(): Bayesian fits have posterior draws; bootstrap the likelihood fit instead")
+  fit <- if (data_mode) NULL else obj
+  d <- if (data_mode) as.data.frame(obj) else boot_data_of(fit)
   if (is.null(type)) type <- if (!is.null(cluster) || (!data_mode && length(boot_group_vars(fit)))) "cluster" else "case"
   type <- match.arg(type, c("case", "cluster", "parametric", "residual", "wild"))
   if (data_mode && type %in% c("parametric", "residual", "wild")) stop("reg_boot(): '", type, "' resampling needs a fitted model")
@@ -218,8 +219,8 @@ reg_boot <- function(x, nsim = 500, seed = NULL, level = 0.95, FUN = NULL, type 
         else { dd <- d; dd$.ysim <- if (is.matrix(ys)) ys[, 1] else ys; f <- boot_try(stats::update(fit, formula = sim_formula, data = dd), env)
           if (is.null(f)) NULL else boot_try(stat_of(f, dd), env) } })
   }
-  csize <- max(1L, min(25L, ceiling(nsim / 8)))
-  chunks <- split(seq_len(nsim), ceiling(seq_len(nsim) / csize))
+  csize <- max(1L, min(25L, ceiling(B / 8)))
+  chunks <- split(seq_len(B), ceiling(seq_len(B) / csize))
   seeds <- sample.int(.Machine$integer.max, length(chunks))
   run_chunk <- function(ci_) {
     sim_seed(seeds[ci_]); env <- new.env(); env$nwarn <- 0L
@@ -233,10 +234,10 @@ reg_boot <- function(x, nsim = 500, seed = NULL, level = 0.95, FUN = NULL, type 
          else lapply(seq_along(chunks), run_chunk)
   vals <- unlist(lapply(res, `[[`, "vals"), recursive = FALSE); nwarn <- sum(vapply(res, `[[`, 0L, "nwarn"))
   ok <- !vapply(vals, is.null, NA)
-  B <- matrix(NA_real_, nsim, length(t0), dimnames = list(NULL, nm))
-  if (any(ok)) B[ok, ] <- do.call(rbind, vals[ok])
+  Rmat <- matrix(NA_real_, B, length(t0), dimnames = list(NULL, nm))
+  if (any(ok)) Rmat[ok, ] <- do.call(rbind, vals[ok])
   units <- if (!is.null(rowlist)) length(rowlist) else nrow(d)
-  out <- structure(list(estimate = stats::setNames(as.numeric(t0), nm), replicates = B, n_ok = sum(ok), nsim = nsim, n_warn = nwarn,
+  out <- structure(list(estimate = stats::setNames(as.numeric(t0), nm), replicates = Rmat, n_ok = sum(ok), B = B, n_warn = nwarn,
                         level = level, type = type, ci_type = ci, cluster = cl_var, units = units, null = null, weights = if (type == "wild") wkind,
                         jack = NULL),
                    class = "reg_boot")
@@ -289,7 +290,7 @@ print.reg_boot <- function(x, digits = 4, ...) {
   lab <- switch(x$type, case = "rows resampled", cluster = sprintf("%d clusters of %s resampled", x$units, x$cluster),
                 parametric = "responses simulated from the fit", residual = "residuals resampled",
                 wild = sprintf("wild, %s weights%s", x$weights, if (is.null(x$cluster)) "" else sprintf(" by %s", x$cluster)))
-  cat(sprintf("Bootstrap (%s): %d of %d refits succeeded%s; %g%% %s intervals\n", lab, x$n_ok, x$nsim,
+  cat(sprintf("Bootstrap (%s): %d of %d refits succeeded%s; %g%% %s intervals\n", lab, x$n_ok, x$B,
               if (x$n_warn) sprintf(" (%d with warnings)", x$n_warn) else "", 100 * x$level, x$ci_type))
   if (identical(x$ci_type, "bca") && isTRUE(x$jack$grouped)) cat(sprintf("BCa acceleration from the jackknife over %d units in 300 blocks\n", x$jack$units))
   y <- x$ci; for (v in c("estimate", "boot.se", "bias", "conf.low", "conf.high")) y[[v]] <- signif(y[[v]], digits)

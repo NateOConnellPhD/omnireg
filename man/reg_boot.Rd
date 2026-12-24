@@ -5,8 +5,8 @@
 \title{Bootstrap any model, any quantity computed from it, or any analysis}
 \usage{
 reg_boot(
-  x,
-  nsim = 500,
+  fit,
+  B = 500,
   seed = NULL,
   level = 0.95,
   FUN = NULL,
@@ -20,9 +20,9 @@ reg_boot(
 )
 }
 \arguments{
-\item{x}{a model fitted by reg(), or a data frame}
+\item{fit}{a model fitted by reg(), or a data frame}
 
-\item{nsim}{number of bootstrap replicates}
+\item{B}{number of bootstrap replicates}
 
 \item{seed}{random seed}
 
@@ -34,7 +34,7 @@ mixed models); use \code{statistic} for anything else}
 \item{type}{resampling: "case", "cluster", "parametric", "residual" or "wild" (default: "cluster" for mixed models
 and GEE, "case" otherwise)}
 
-\item{statistic}{function of the refit (or of the refit and its data; of the data when \code{x} is a data frame)
+\item{statistic}{function of the refit (or of the refit and its data; of the data when \code{fit} is a data frame)
 returning a numeric vector}
 
 \item{ci}{interval type: "percentile", "bca", "basic" or "normal"}
@@ -49,7 +49,7 @@ returning a numeric vector}
 }
 \value{
 an object of class "reg_boot": \code{ci} (term, estimate, boot.se, bias, conf.low, conf.high, p.value),
-\code{replicates} (nsim x statistics; failed refits are NA rows), \code{estimate}, and the settings
+\code{replicates} (B x statistics; failed refits are NA rows), \code{estimate}, and the settings
 }
 \description{
 Resamples, refits and recomputes, giving bootstrap standard errors, bias, confidence intervals and p values for
@@ -59,7 +59,7 @@ sample; or a data frame, with \code{statistic} the whole analysis from the data 
 }
 \details{
 The statistic is any function of the refitted model returning a numeric vector (named, ideally): estimated
-marginal means or contrasts from \code{\link[=effects]{effects()}}, marginal effects, predictions at given covariate values, the AUC,
+marginal means or contrasts from \code{\link[=effects.regfit]{effects.regfit()}}, marginal effects, predictions at given covariate values, the AUC,
 R-squared, an ICC, survival or RMST at a time point, mediation effects, a ratio of two coefficients, and so on.
 A function of two arguments gets the refit and the resampled data. The default is the fixed effects, the
 thresholds of ordinal models, the random-effect standard deviations and correlations, and the residual SD.
@@ -96,11 +96,11 @@ set.seed(1)
 d <- data.frame(g = factor(rep(1:20, each = 6)), trt = rep(c("a", "b"), 60), x = rnorm(120))
 d$y <- rnorm(20)[d$g] + 0.5 * (d$trt == "b") + d$x + rnorm(120)
 f <- reg(y ~ trt + x + (1 | g), d)
-reg_boot(f, nsim = 200, seed = 1)                          # clusters resampled
+reg_boot(f, B = 200, seed = 1)                          # clusters resampled
 # any quantity: the contrast of the two arms
-reg_boot(f, nsim = 200, seed = 1, ci = "bca",
+reg_boot(f, B = 200, seed = 1, ci = "bca",
          statistic = function(m) effects(m, ~ trt, adjust = "none")$contrasts$estimate)
 # any analysis of the data
-reg_boot(d, nsim = 200, seed = 1, cluster = "g",
+reg_boot(d, B = 200, seed = 1, cluster = "g",
          statistic = function(dd) diff(tapply(dd$y, dd$trt, median)))
 }

@@ -7,7 +7,7 @@
 reg_profile(fit, level = 0.95, which = c("all", "fixed", "random"))
 }
 \arguments{
-\item{fit}{an regfit}
+\item{fit}{a model fitted by reg()}
 
 \item{level}{confidence level}
 

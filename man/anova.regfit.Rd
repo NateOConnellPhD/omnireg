@@ -14,7 +14,7 @@
 )
 }
 \arguments{
-\item{object}{an regfit}
+\item{object}{a model fitted by reg()}
 
 \item{...}{further regfit objects for likelihood-ratio tests}
 

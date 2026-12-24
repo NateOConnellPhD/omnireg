@@ -15,6 +15,7 @@
 #'   exponentiated estimate, exp(b) SE(b), as broom.mixed; broom's glm tidier leaves it on the link scale)
 #' @param ddf,vcov,cluster as summary()
 #' @param ... unused
+#' @method tidy regfit
 #' @export
 tidy.regfit <- function(x, effects = c("fixed", "ran_pars"), conf.int = TRUE, conf.level = 0.95, exponentiate = FALSE, ddf = NULL, vcov = NULL, cluster = NULL, ...) {
   out <- list(); mixed <- has_vc(x)
@@ -59,6 +60,7 @@ tibble_or_df <- function(d) if (requireNamespace("tibble", quietly = TRUE)) tibb
 #' also r.squared, adj.r.squared and the overall F test; for mixed models the marginal and conditional R2.
 #' @param x a fitted model
 #' @param ... unused
+#' @method glance regfit
 #' @export
 glance.regfit <- function(x, ...) {
   ll <- x$logLik; k <- x$npar; n <- x$nobs
@@ -88,6 +90,7 @@ glance.regfit <- function(x, ...) {
 #' @param newdata new data to predict for (no residuals)
 #' @param type.predict "response" or "link"
 #' @param ... unused
+#' @method augment regfit
 #' @export
 augment.regfit <- function(x, data = NULL, newdata = NULL, type.predict = c("response", "link"), ...) {
   type.predict <- match.arg(type.predict)

@@ -61,12 +61,12 @@ print.reg_mi <- function(x, digits = 4, ...) {
 summary.reg_mi <- function(object, ...) object$pooled
 
 #' @rdname reg_mi
-#' @param x a reg_mi result
+#' @param fit a reg_mi result
 #' @param specs passed to effects()
 #' @param ... further arguments to reg() (reg_mi) or effects() (reg_mi_effects)
 #' @export
-reg_mi_effects <- function(x, specs, ..., level = 0.95) {
-  ef <- lapply(x$fits, function(f) effects(f, specs, ...))
+reg_mi_effects <- function(fit, specs, ..., level = 0.95) {
+  ef <- lapply(fit$fits, function(f) effects(f, specs, ...))
   pool_tab <- function(key) {
     tabs <- lapply(ef, function(e) as.data.frame(e[[key]])); if (is.null(tabs[[1]]) || !nrow(tabs[[1]])) return(NULL)
     lab <- tabs[[1]][!vapply(tabs[[1]], is.numeric, NA)]
@@ -75,7 +75,7 @@ reg_mi_effects <- function(x, specs, ..., level = 0.95) {
                   terms = seq_len(nrow(tabs[[1]])))
     cbind(lab, pt[, -1])
   }
-  structure(list(means = pool_tab("means"), contrasts = pool_tab("contrasts"), m = x$m), class = "reg_mi_effects")
+  structure(list(means = pool_tab("means"), contrasts = pool_tab("contrasts"), m = fit$m), class = "reg_mi_effects")
 }
 
 #' @export

@@ -10,7 +10,7 @@ reg_egger(fit, level = 0.95)
 reg_funnel(fit, level = 0.95)
 }
 \arguments{
-\item{fit}{a meta-analysis from \code{reg(..., family = meta_reg())}}
+\item{fit}{a meta-analysis from \code{reg(..., family = meta())}}
 
 \item{level}{confidence level}
 }

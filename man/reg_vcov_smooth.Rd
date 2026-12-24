@@ -7,7 +7,7 @@
 reg_vcov_smooth(fit, unconditional = FALSE)
 }
 \arguments{
-\item{fit}{an regfit with smooth terms}
+\item{fit}{a model fitted by reg() with smooth terms}
 
 \item{unconditional}{apply the smoothing-parameter correction}
 }

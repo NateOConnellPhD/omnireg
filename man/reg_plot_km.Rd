@@ -8,10 +8,10 @@ reg_plot_km(
   formula,
   data,
   fun = c("surv", "event"),
-  conf.int = TRUE,
+  conf_int = TRUE,
   level = 0.95,
-  conf.type = c("log", "log-log", "plain"),
-  risk.table = TRUE,
+  conf_type = c("log", "log-log", "plain"),
+  risk_table = TRUE,
   censor = TRUE,
   pval = TRUE,
   breaks = NULL,
@@ -27,11 +27,11 @@ reg_plot_km(
 
 \item{fun}{"surv" (survival) or "event" (cumulative incidence 1 - S)}
 
-\item{conf.int}{draw confidence bands}
+\item{conf_int}{draw confidence bands}
 
-\item{level, conf.type}{confidence level and scale (as reg_km_table())}
+\item{level, conf_type}{confidence level and scale (as reg_km_table())}
 
-\item{risk.table}{add the numbers at risk}
+\item{risk_table}{add the numbers at risk}
 
 \item{censor}{mark censored times}
 

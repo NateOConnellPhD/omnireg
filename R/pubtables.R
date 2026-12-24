@@ -218,9 +218,9 @@ km_groups <- function(formula, data) {
 }
 
 # KM table of one group with confidence limits ("log": on log S, as survival::survfit; "log-log"; "plain")
-km_ci <- function(start, stop, status, level, conf.type) {
+km_ci <- function(start, stop, status, level, conf_type) {
   k <- km_fast(start, stop, status); z <- stats::qnorm(1 - (1 - level) / 2); se <- sqrt(k$varH)
-  lims <- switch(conf.type,
+  lims <- switch(conf_type,
     log = cbind(pmin(1, k$surv * exp(-z * se)), pmin(1, k$surv * exp(z * se))),
     `log-log` = { ll <- log(-log(k$surv)); sl <- se / abs(log(k$surv)); cbind(exp(-exp(ll + z * sl)), exp(-exp(ll - z * sl))) },
     plain = cbind(pmax(0, k$surv - z * k$surv * se), pmin(1, k$surv + z * k$surv * se)))
@@ -243,19 +243,19 @@ km_quantile <- function(time, curve, p = 0.5) {
 #' @param data data frame
 #' @param times optional times for survival probabilities
 #' @param level confidence level
-#' @param conf.type "log" (default, as survfit), "log-log" or "plain"
+#' @param conf_type "log" (default, as survfit), "log-log" or "plain"
 #' @param digits decimals of times; survival probabilities get `pct_digits` decimals as percentages
 #' @param pct_digits see digits
 #' @param format,file,title as reg_table1()
 #' @export
-reg_km_table <- function(formula, data, times = NULL, level = 0.95, conf.type = c("log", "log-log", "plain"), digits = 1, pct_digits = 1,
+reg_km_table <- function(formula, data, times = NULL, level = 0.95, conf_type = c("log", "log-log", "plain"), digits = 1, pct_digits = 1,
                          format = c("html", "latex", "markdown", "docx", "data.frame"), file = NULL, title = NULL) {
-  conf.type <- match.arg(conf.type); format <- match.arg(format)
+  conf_type <- match.arg(conf_type); format <- match.arg(format)
   kg <- km_groups(formula, data); lv <- levels(kg$g)
   ci <- sprintf("%g%% CI", 100 * level)
   num <- function(x) ifelse(is.na(x), "NR", formatC(x, digits = digits, format = "f"))
   raw <- list(); rows <- lapply(lv, function(l) {
-    i <- which(kg$g == l); k <- km_ci(kg$start[i], kg$stop[i], kg$status[i], level, conf.type)
+    i <- which(kg$g == l); k <- km_ci(kg$start[i], kg$stop[i], kg$status[i], level, conf_type)
     med <- km_quantile(k$time, k$surv); mlo <- km_quantile(k$time, k$lower); mhi <- km_quantile(k$time, k$upper)
     r <- c(Group = l, N = format(length(i)), Events = format(sum(kg$status[i] == 1)), Median = sprintf("%s (%s, %s)", num(med), num(mlo), num(mhi)))
     st <- NULL
@@ -271,7 +271,7 @@ reg_km_table <- function(formula, data, times = NULL, level = 0.95, conf.type = 
   names(disp)[4] <- sprintf("Median (%s)", ci)
   if (length(times)) names(disp)[-(1:4)] <- sprintf("%s (%s)", names(disp)[-(1:4)], ci)
   names(disp)[1] <- if (length(kg$rhs)) paste(kg$rhs, collapse = ", ") else " "
-  notes <- c(sprintf("Kaplan-Meier estimates; %g%% confidence intervals on the %s scale; NR: not reached.", 100 * level, switch(conf.type, log = "log survival", `log-log` = "log(-log survival)", plain = "survival")))
+  notes <- c(sprintf("Kaplan-Meier estimates; %g%% confidence intervals on the %s scale; NR: not reached.", 100 * level, switch(conf_type, log = "log survival", `log-log` = "log(-log survival)", plain = "survival")))
   if (length(lv) >= 2) { lr <- reg_logrank(formula, data); notes <- c(notes, sprintf("Log-rank test: chi-square = %.2f on %d df, p %s.", lr$statistic, lr$df, p_eq(lr$p.value, 3))) }
   out <- new_pubtab(disp, notes = notes, title = title, data = raw, class = "reg_km_table")
   pubtab_finish(out, format, file, title)
@@ -285,28 +285,28 @@ reg_km_table <- function(formula, data, times = NULL, level = 0.95, conf.type = 
 #' @param formula Surv(time, status) ~ groups (or ~ 1)
 #' @param data data frame
 #' @param fun "surv" (survival) or "event" (cumulative incidence 1 - S)
-#' @param conf.int draw confidence bands
-#' @param level,conf.type confidence level and scale (as reg_km_table())
-#' @param risk.table add the numbers at risk
+#' @param conf_int draw confidence bands
+#' @param level,conf_type confidence level and scale (as reg_km_table())
+#' @param risk_table add the numbers at risk
 #' @param censor mark censored times
 #' @param pval print the log-rank p value
 #' @param breaks time axis breaks (also the times of the numbers at risk)
 #' @param xlab,ylab axis titles
 #' @param palette colours of the groups (default: Okabe-Ito)
 #' @export
-reg_plot_km <- function(formula, data, fun = c("surv", "event"), conf.int = TRUE, level = 0.95, conf.type = c("log", "log-log", "plain"),
-                        risk.table = TRUE, censor = TRUE, pval = TRUE, breaks = NULL, xlab = "Time", ylab = NULL, palette = NULL) {
-  fun <- match.arg(fun); conf.type <- match.arg(conf.type)
+reg_plot_km <- function(formula, data, fun = c("surv", "event"), conf_int = TRUE, level = 0.95, conf_type = c("log", "log-log", "plain"),
+                        risk_table = TRUE, censor = TRUE, pval = TRUE, breaks = NULL, xlab = "Time", ylab = NULL, palette = NULL) {
+  fun <- match.arg(fun); conf_type <- match.arg(conf_type)
   kg <- km_groups(formula, data); lv <- levels(kg$g); G <- length(lv)
   tmax <- max(kg$stop); if (is.null(breaks)) { breaks <- pretty(c(0, tmax)); breaks <- breaks[breaks <= tmax * 1.0001] }
   tr <- function(s) if (fun == "surv") s else 1 - s
   curves <- list(); bands <- list(); cens <- list(); risk <- list()
   for (l in lv) {
-    i <- which(kg$g == l); k <- km_ci(kg$start[i], kg$stop[i], kg$status[i], level, conf.type); te <- max(kg$stop[i])
+    i <- which(kg$g == l); k <- km_ci(kg$start[i], kg$stop[i], kg$status[i], level, conf_type); te <- max(kg$stop[i])
     # step coordinates from (0, 1) to the last follow-up time
     tt <- c(0, k$time, te); ss <- c(1, k$surv, utils::tail(c(1, k$surv), 1))
     curves[[l]] <- data.frame(time = tt, y = tr(ss), group = l)
-    if (conf.int && nrow(k)) { x2 <- c(0, rep(k$time, each = 2), te); lo <- c(1, k$lower); hi <- c(1, k$upper); nk <- nrow(k)
+    if (conf_int && nrow(k)) { x2 <- c(0, rep(k$time, each = 2), te); lo <- c(1, k$lower); hi <- c(1, k$upper); nk <- nrow(k)
       idx <- c(1, as.vector(rbind(seq_len(nk), seq_len(nk) + 1)), nk + 1)
       ylo <- tr(lo[idx]); yhi <- tr(hi[idx]); bands[[l]] <- data.frame(time = x2, ymin = pmin(ylo, yhi), ymax = pmax(ylo, yhi), group = l) }
     if (censor) { ci0 <- i[kg$status[i] == 0]; if (length(ci0)) cens[[l]] <- data.frame(time = kg$stop[ci0], y = tr(km_at(k, kg$stop[ci0])), group = l) }
@@ -319,7 +319,7 @@ reg_plot_km <- function(formula, data, fun = c("surv", "event"), conf.int = TRUE
   ylab <- ylab %||% if (fun == "surv") "Survival probability" else "Cumulative incidence"
   g <- ggplot2::ggplot(cd, ggplot2::aes(.data$time, .data$y, colour = .data$group)) +
     ggplot2::geom_hline(data = data.frame(y = c(0.25, 0.5, 0.75), .panel = "curve"), ggplot2::aes(yintercept = .data$y), inherit.aes = FALSE, colour = "grey90", linewidth = 0.3)
-  if (conf.int && length(bands)) { bd <- do.call(rbind, bands); bd$group <- factor(bd$group, levels = lv); bd$.panel <- "curve"
+  if (conf_int && length(bands)) { bd <- do.call(rbind, bands); bd$group <- factor(bd$group, levels = lv); bd$.panel <- "curve"
     g <- g + ggplot2::geom_ribbon(data = bd, ggplot2::aes(x = .data$time, ymin = .data$ymin, ymax = .data$ymax, fill = .data$group), inherit.aes = FALSE, alpha = 0.15, colour = NA) }
   g <- g + ggplot2::geom_step(linewidth = 0.8, direction = "hv")
   if (censor && length(cens)) { ce <- do.call(rbind, cens); ce$group <- factor(ce$group, levels = lv); ce$.panel <- "curve"
@@ -329,7 +329,7 @@ reg_plot_km <- function(formula, data, fun = c("surv", "event"), conf.int = TRUE
   g <- g + ggplot2::scale_colour_manual(values = pal, name = lt) + ggplot2::scale_fill_manual(values = pal, name = lt, guide = "none") +
     ggplot2::labs(x = xlab, y = ylab, subtitle = sub) + reg_theme() + ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
   if (G == 1) g <- g + ggplot2::theme(legend.position = "none")
-  if (!risk.table) return(g + ggplot2::scale_x_continuous(breaks = breaks) + ggplot2::scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25)))
+  if (!risk_table) return(g + ggplot2::scale_x_continuous(breaks = breaks) + ggplot2::scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25)))
   u <- 0.085
   rk <- do.call(rbind, risk); rk$row <- match(rk$group, lv); rk$y <- -(rk$row + 0.45) * u; rk$group <- factor(rk$group, levels = lv); rk$.panel <- "risk"
   hd <- data.frame(time = 0, y = -0.3 * u, .panel = "risk")

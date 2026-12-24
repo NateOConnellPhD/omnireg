@@ -4,10 +4,10 @@
 \alias{reg_sampling_law}
 \title{Sampling variation of the selection (O'Connell's procedure)}
 \usage{
-reg_sampling_law(object, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
+reg_sampling_law(fit, signals = NULL, nsim = 300, ncopy = 100, seed = 1)
 }
 \arguments{
-\item{object}{a \code{reg()} fit tuned by O'Connell's procedure (lasso, with an intercept, without
+\item{fit}{a \code{reg()} fit tuned by O'Connell's procedure (lasso, with an intercept, without
 observation weights; gaussian, binomial or Poisson)}
 
 \item{signals}{optional names or indices of the coefficients to treat as signals}

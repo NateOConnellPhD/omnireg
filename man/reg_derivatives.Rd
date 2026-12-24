@@ -17,7 +17,7 @@ reg_derivatives(
 )
 }
 \arguments{
-\item{fit}{an regfit with smooth terms}
+\item{fit}{a model fitted by reg() with smooth terms}
 
 \item{term}{smooth labels; default every one-variable smooth}
 

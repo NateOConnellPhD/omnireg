@@ -5,8 +5,8 @@
 # Penalties
 # ------------------------------------------------------------------------------------------------
 
-pen_common_args <- c("penalty.factor", "exclude", "lower.limits", "upper.limits", "standardize", "thresh", "maxit",
-                     "dfmax", "pmax", "nlambda", "lambda.min.ratio", "lambda", "type.gaussian", "early.stop", "relax", "ranef", "ranef.factor", "pql")
+pen_common_args <- c("penalty_factor", "exclude", "lower_limits", "upper_limits", "standardize", "thresh", "maxit",
+                     "dfmax", "pmax", "nlambda", "lambda_min_ratio", "lambda", "type_gaussian", "early_stop", "relax", "ranef", "ranef_factor", "pql")
 
 new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multiplier = NULL, mix = NULL, adaptive = NULL) {
   args <- list(...)
@@ -64,18 +64,18 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #'   (Theorem 3.2). `coef(fit, part = "dense")` and `part = "sparse"` give the two parts; `which = "relaxed"` (or
 #'   `relax = TRUE`) gives post-lava, the least-squares refit of the sparse part on its support with the dense part
 #'   held (the paper's Section 3.4). `coef()` and `predict()` also take `lambda1` and `lambda2`, refitted exactly.
-#'   Shared arguments used by lava: `penalty.factor` (of the sparse part), `standardize`, `thresh`, `maxit`,
-#'   `nlambda`, `lambda.min.ratio`, `lambda` (\eqn{\lambda_1}: a value or a grid) and `relax`.
+#'   Shared arguments used by lava: `penalty_factor` (of the sparse part), `standardize`, `thresh`, `maxit`,
+#'   `nlambda`, `lambda_min_ratio`, `lambda` (\eqn{\lambda_1}: a value or a grid) and `relax`.
 #'
-#' Arguments shared by all penalties (passed through `...`): `penalty.factor` (relative penalty of
+#' Arguments shared by all penalties (passed through `...`): `penalty_factor` (relative penalty of
 #' each column, rescaled to sum to the number of columns as in glmnet; 0 leaves a column
-#' unpenalized, `Inf` excludes it), `exclude`, `lower.limits`, `upper.limits`, `standardize`
+#' unpenalized, `Inf` excludes it), `exclude`, `lower_limits`, `upper_limits`, `standardize`
 #' (default `TRUE`; coefficients are reported on the original scale), `thresh` (convergence
 #' threshold, default `1e-7`), `maxit`, `dfmax`, `pmax`, `nlambda` (default 100),
-#' `lambda.min.ratio`, `lambda` (a penalty level, which fixes the fit, or a grid),
-#' `type.gaussian` (`"covariance"` or `"naive"` updates for squared error) and `relax` (report the
+#' `lambda_min_ratio`, `lambda` (a penalty level, which fixes the fit, or a grid),
+#' `type_gaussian` (`"covariance"` or `"naive"` updates for squared error) and `relax` (report the
 #' relaxed fit: the unpenalized refit on the selected support); for mixed models also `ranef` and
-#' `ranef.factor` (random-effect selection, below).
+#' `ranef_factor` (random-effect selection, below).
 #'
 #' @section Mixed models:
 #' With random-effects terms in the formula (`(1 + t | g)`, nested and crossed terms, the covariance
@@ -104,7 +104,7 @@ new_penalty <- function(type, alpha = 1, gamma = NULL, ..., groups = NULL, multi
 #' `ranef = TRUE` also selects random effects: the variances of independent random-effect components
 #' (terms `(1 | g)`, `(1 + x || g)` or `diag(1 + x | g)`) get the penalty
 #' \eqn{n\lambda\sum_k r_k\tau_k} on \eqn{\tau_k \ge 0} (relative variances for linear mixed models),
-#' with adaptive weights \eqn{r_k = f / \tilde\tau_k^{power}} from the unpenalized fit (`ranef.factor`
+#' with adaptive weights \eqn{r_k = f / \tilde\tau_k^{power}} from the unpenalized fit (`ranef_factor`
 #' = \eqn{f}, default 1). A variance is zero exactly when its one-sided score at zero is below its
 #' penalty, so the selection is a penalized boundary score test; the deviance is smooth in the variance
 #' on \eqn{\tau \ge 0}. With selection the penalty is chosen on relaxed fits (`relax`, default `TRUE`
@@ -407,15 +407,15 @@ pen_fit_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercep
                 mgaussian = pen_family_codes("mgaussian"), fk$codes)
   ptype <- switch(pen$type, enet = "lasso", mcp = "mcp", scad = "scad", group_lasso = "lasso", group_mcp = "mcp",
                   group_scad = "scad", sgl = "lasso")
-  pf <- pen$penalty.factor
+  pf <- pen$penalty_factor
   if (!is.null(pen$adaptive)) pf <- adaptive_weights(x, y, family, pen, w, off, intercept, pf)
   nclass <- if (fk$kind == "multinomial") resp$nclass else if (fk$kind == "mgaussian") resp$nresp else 1L
   sp <- pen_settings(p, fam, penalty = ptype, alpha = pen$alpha, gamma = pen$gamma, intercept = intercept && fk$kind != "cox",
                      standardize = pen$standardize %||% TRUE, thresh = pen$thresh %||% 1e-7, maxit = pen$maxit %||% 1e5,
-                     penalty.factor = pf, exclude = pen$exclude, lower.limits = pen$lower.limits %||% -Inf,
-                     upper.limits = pen$upper.limits %||% Inf, dfmax = pen$dfmax, pmax = pen$pmax,
-                     covariance = if (is.null(pen$type.gaussian)) NULL else pen$type.gaussian == "covariance",
-                     early.stop = pen$early.stop %||% TRUE, nclass = nclass, grouped = isTRUE(pen$grouped_multinomial))
+                     penalty_factor = pf, exclude = pen$exclude, lower_limits = pen$lower_limits %||% -Inf,
+                     upper_limits = pen$upper_limits %||% Inf, dfmax = pen$dfmax, pmax = pen$pmax,
+                     covariance = if (is.null(pen$type_gaussian)) NULL else pen$type_gaussian == "covariance",
+                     early_stop = pen$early_stop %||% TRUE, nclass = nclass, grouped = isTRUE(pen$grouped_multinomial))
   extra <- resp$extra
   if (!is.null(strata)) extra$strata <- as.integer(factor(strata)) - 1L
   if (grouped) {
@@ -456,7 +456,7 @@ pen_fit_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercep
   nth <- pen_threads(tune$nthreads)
   lpnames <- if (fk$kind %in% c("multinomial", "mgaussian")) resp$classnames else NULL
   path_fn <- function(lambda = NULL, warm = NULL)
-    pen_path(x, resp$y, w, if (is.null(offv)) NULL else as.numeric(offv), sp, lambda, pen$nlambda %||% 100, pen$lambda.min.ratio,
+    pen_path(x, resp$y, w, if (is.null(offv)) NULL else as.numeric(offv), sp, lambda, pen$nlambda %||% 100, pen$lambda_min_ratio,
              extra = extra, warm = warm, nresp = resp$nresp, vnames = vnames, lpnames = lpnames)
   tres <- NULL
   if (method == "oconnell") {
@@ -464,7 +464,7 @@ pen_fit_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercep
                          nfolds = tune$nfolds %||% 2, nrep = tune$nrep %||% 20, certify = tune$certify, eta = tune$eta,
                          gamma = tune$gamma, budget = tune$budget, vars = tune$vars, candidates = tune$candidates, at = tune$at,
                          lambda = if (length(lam_fixed) > 1) lam_fixed else NULL, nlambda = pen$nlambda %||% 100,
-                         lambda.min.ratio = pen$lambda.min.ratio, foldid = tune$foldid, groups = tune$groups,
+                         lambda_min_ratio = pen$lambda_min_ratio, foldid = tune$foldid, groups = tune$groups,
                          stratify = tune$stratify, nthreads = nth, nsim = tune$nsim, vnames = vnames)
     path <- tres$fit
     sel <- tres$refit
@@ -475,7 +475,7 @@ pen_fit_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercep
     tres <- pen_cvstd(x, list(y = if (single) resp$y else NULL, off = if (is.null(offv)) numeric(0) else as.numeric(offv)), w, sp,
                       nfolds = tune$nfolds %||% 10, nrep = tune$nrep %||% 1, rule = tune$rule,
                       lambda = if (length(lam_fixed) > 1) lam_fixed else NULL, nlambda = pen$nlambda %||% 100,
-                      lambda.min.ratio = pen$lambda.min.ratio, foldid = tune$foldid, groups = tune$groups,
+                      lambda_min_ratio = pen$lambda_min_ratio, foldid = tune$foldid, groups = tune$groups,
                       stratify = if (fk$kind == "cox") FALSE else tune$stratify, nthreads = nth, vnames = vnames, fitter = fitter,
                       ycls = if (fk$kind %in% c("binomial", "multinomial")) resp$y else NULL, stop_after = tune$stop_after %||% 10)
     path <- tres$fit
@@ -566,7 +566,7 @@ pen_cv_fitter <- function(x, resp, w, offv, sp, extra, fk, vnames, lpnames, pen,
   }
   function(foldid, lambda) {
     full <- if (is.null(lambda)) pen_path(x, resp$y, w, if (is.null(offv)) NULL else as.numeric(offv), sp, NULL, pen$nlambda %||% 100,
-                                          pen$lambda.min.ratio, extra = extra, nresp = resp$nresp, vnames = vnames, lpnames = lpnames)
+                                          pen$lambda_min_ratio, extra = extra, nresp = resp$nresp, vnames = vnames, lpnames = lpnames)
             else pen_path(x, resp$y, w, if (is.null(offv)) NULL else as.numeric(offv), sp, lambda, extra = extra, nresp = resp$nresp,
                           vnames = vnames, lpnames = lpnames)
     grid <- full$lambda
@@ -685,6 +685,8 @@ fit_penalized <- function(formula, data, family, pen, tune, weights, offset, con
 reg_penalized <- function(x, y, family = "gaussian", penalty = lasso(), tune = reg_tune(), weights = NULL, offset = NULL,
                           intercept = TRUE, strata = NULL) {
   cl <- match.call()
+  if (!missing(family) && !is.null(oc <- own_ctor(substitute(family), parent.frame()))) family <- oc[[1]]
+  if (!missing(penalty) && !is.null(oc <- own_ctor(substitute(penalty), parent.frame()))) penalty <- oc[[1]]
   if (!inherits(penalty, "reg_penalty")) stop("penalty must be lasso(), elastic_net(), ridge(), mcp(), scad(), group_lasso(), lava(), ...")
   x <- pen_prepare_x(x)
   if (anyNA(y)) stop("the response has missing values")
@@ -928,8 +930,8 @@ print.summary.reg_pen <- function(x, digits = 3, ...) {
 #' under \eqn{\beta_{(k)}} with probability \eqn{\tilde\pi_k}. Variation over partitions, with the
 #' data held fixed.
 #'
-#' @param object a `reg()` fit tuned by O'Connell's procedure
-#' @param R number of partitions in the rerun (default the number used), or `"single"` for the
+#' @param fit a `reg()` fit tuned by O'Connell's procedure
+#' @param nrep number of partitions in the rerun (default the number used), or `"single"` for the
 #'   observed frequencies of the stored partitions taken one at a time
 #' @param newdata optional data at which to give the mean and standard deviation of predictions
 #' @param type "link" or "response" for the predictions
@@ -937,31 +939,31 @@ print.summary.reg_pen <- function(x, digits = 3, ...) {
 #' @param nsim Monte Carlo draws for the selection probabilities
 #' @return a list of class `"reg_grid_law"`
 #' @export
-reg_grid_law <- function(object, R = NULL, newdata = NULL, type = c("link", "response"), cov = FALSE, nsim = 5000) {
-  if (!inherits(object, "reg_pen") || !identical(object$method, "oconnell")) stop("object must be a reg() fit tuned by O'Connell's procedure")
+reg_grid_law <- function(fit, nrep = NULL, newdata = NULL, type = c("link", "response"), cov = FALSE, nsim = 5000) {
+  if (!inherits(fit, "reg_pen") || !identical(fit$method, "oconnell")) stop("fit must be a reg() fit tuned by O'Connell's procedure")
   type <- match.arg(type)
-  tn <- object$tune
-  R <- R %||% tn$nrep
+  tn <- fit$tune
+  R <- nrep %||% tn$nrep
   se <- tn$search
   grid <- se$lambda
   single <- identical(R, "single")
   okS <- rep(TRUE, length(grid))
   prob <- if (single) single_probs(se$curves, okS) else grid_probs(se$curves, okS, R, nsim)
   Bm <- interp_coef(se$path, NULL)
-  rownames(Bm) <- c("(Intercept)", object$vnames)
+  rownames(Bm) <- c("(Intercept)", fit$vnames)
   mo <- law_moments(Bm, prob)
   pinc <- pmin(1, pmax(0, drop((Bm != 0) %*% prob)))
-  pen <- !object$settings$exclude & object$settings$pf > 0
-  out <- list(R = R, law = data.frame(lambda = grid, corrected = tn$a * grid, prob = prob),
+  pen <- !fit$settings$exclude & fit$settings$pf > 0
+  out <- list(nrep = R, law = data.frame(lambda = grid, corrected = tn$a * grid, prob = prob),
               coefficients = data.frame(coefficient = rownames(Bm), mean = mo$mean, sd = mo$sd, p.include = pinc, row.names = NULL),
               expected.disagreements = sum((2 * pinc * (1 - pinc))[-1][pen]))
   if (cov) { V <- Bm %*% (prob * t(Bm)) - tcrossprod(mo$mean); dimnames(V) <- list(rownames(Bm), rownames(Bm)); out$cov <- V }
   if (!is.null(newdata)) {
     use <- which(prob > 0)
-    X <- pen_newx(object, newdata)
+    X <- pen_newx(fit, newdata)
     eta <- as.matrix(X %*% Bm[-1, use, drop = FALSE]); eta <- sweep(eta, 2, Bm[1, use], "+")
-    if (type == "response") eta <- switch(object$family$kind, gaussian = eta, binomial = stats::plogis(eta), poisson = exp(eta),
-                                          glm = object$family$family$linkinv(eta))
+    if (type == "response") eta <- switch(fit$family$kind, gaussian = eta, binomial = stats::plogis(eta), poisson = exp(eta),
+                                          glm = fit$family$family$linkinv(eta))
     mp <- law_moments(eta, prob[use])
     out$predictions <- data.frame(mean = mp$mean, sd = mp$sd)
   }
@@ -970,7 +972,7 @@ reg_grid_law <- function(object, R = NULL, newdata = NULL, type = c("link", "res
 
 #' @export
 print.reg_grid_law <- function(x, digits = 3, ...) {
-  cat("Grid law of the reported model, ", if (identical(x$R, "single")) "single partitions (observed selections)" else paste0(x$R, " partitions"), "\n", sep = "")
+  cat("Grid law of the reported model, ", if (identical(x$nrep, "single")) "single partitions (observed selections)" else paste0(x$nrep, " partitions"), "\n", sep = "")
   law <- x$law
   cdf <- cumsum(law$prob[order(law$lambda)])
   lo <- sort(law$lambda)[min(which(cdf >= 0.025))]; hi <- sort(law$lambda)[min(which(cdf >= 0.975))]
@@ -1092,6 +1094,7 @@ plot.reg_pen <- function(x, y, type = c("path", "cv", "law", "stability"), max_c
 }
 
 #' @rdname plot.reg_pen
+#' @method tidy reg_pen
 #' @export
 tidy.reg_pen <- function(x, ...) {
   b <- coef(x)
@@ -1135,7 +1138,7 @@ glance.reg_pen <- function(x, ...) {
 #' result is conditional on that classification and, like the theorem it simulates, a
 #' fixed-dimensional approximation.
 #'
-#' @param object a `reg()` fit tuned by O'Connell's procedure (lasso, with an intercept, without
+#' @param fit a `reg()` fit tuned by O'Connell's procedure (lasso, with an intercept, without
 #'   observation weights; gaussian, binomial or Poisson)
 #' @param signals optional names or indices of the coefficients to treat as signals
 #' @param nsim number of simulated datasets (scores)
@@ -1146,20 +1149,20 @@ glance.reg_pen <- function(x, ...) {
 #'   `target` (mean and standard deviation over datasets of the target penalty, on the scale of
 #'   \eqn{\hat\lambda}), `expected.disagreements` and `signals`
 #' @export
-reg_sampling_law <- function(object, signals = NULL, nsim = 300, ncopy = 100, seed = 1) {
-  if (!inherits(object, "reg_pen") || !identical(object$method, "oconnell")) stop("object must be a reg() fit tuned by O'Connell's procedure")
-  sp <- object$settings
+reg_sampling_law <- function(fit, signals = NULL, nsim = 300, ncopy = 100, seed = 1) {
+  if (!inherits(fit, "reg_pen") || !identical(fit$method, "oconnell")) stop("fit must be a reg() fit tuned by O'Connell's procedure")
+  sp <- fit$settings
   if (!isTRUE(sp$intercept)) stop("reg_sampling_law needs a fit with an intercept")
-  if (any(object$weights != object$weights[1])) stop("reg_sampling_law does not cover observation weights")
+  if (any(fit$weights != fit$weights[1])) stop("reg_sampling_law does not cover observation weights")
   if (!isTRUE(all.equal(sp$alpha, 1))) stop("reg_sampling_law covers the lasso (alpha = 1)")
-  fam <- object$family$kind
+  fam <- fit$family$kind
   if (!fam %in% c("gaussian", "binomial", "poisson")) stop("reg_sampling_law covers gaussian, binomial and Poisson fits")
-  x <- as.matrix(object$design)
+  x <- as.matrix(fit$design)
   n <- nrow(x); p <- ncol(x)
-  yv <- object$resp$y
-  off <- if (is.null(object$offset)) numeric(n) else as.numeric(object$offset)
-  b <- coef(object)
-  beta <- as.numeric(b[object$vnames]); a0 <- b[["(Intercept)"]]
+  yv <- fit$resp$y
+  off <- if (is.null(fit$offset)) numeric(n) else as.numeric(fit$offset)
+  b <- coef(fit)
+  beta <- as.numeric(b[fit$vnames]); a0 <- b[["(Intercept)"]]
   eta <- a0 + drop(x %*% beta) + off
   mu <- switch(fam, gaussian = eta, binomial = stats::plogis(eta), poisson = exp(eta))
   gw <- switch(fam, gaussian = rep(1, n), binomial = mu * (1 - mu), poisson = mu)
@@ -1173,7 +1176,7 @@ reg_sampling_law <- function(object, signals = NULL, nsim = 300, ncopy = 100, se
   H <- crossprod(Xt, gw * Xt) / n
   retained <- beta[use] != 0
   phi <- if (fam == "gaussian") sum((yv - eta)^2) / max(1, n - sum(retained) - 1) else 1
-  vn <- object$vnames[use]
+  vn <- fit$vnames[use]
   if (is.null(signals)) {
     A <- which(retained & vp > 0)
     if (length(A) + 1 >= n) stop("too many retained coefficients for the unpenalized refit; give `signals`")
@@ -1200,7 +1203,7 @@ reg_sampling_law <- function(object, signals = NULL, nsim = 300, ncopy = 100, se
   isnull <- c(FALSE, role == "null")
   zlin <- numeric(d); zlin[1L + sig] <- vp[sig] * sign(beta[use][sig])
   thr <- c(0, vp)
-  tn <- object$tune
+  tn <- fit$tune
   K <- tn$nfolds; a <- tn$a
   ug <- sqrt(n) * a * tn$lambda.grid[tn$searchable]
   Lc <- t(chol(phi * H))

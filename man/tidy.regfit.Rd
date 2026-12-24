@@ -8,7 +8,7 @@
 \alias{tidy.reg_mi}
 \title{Tidy a fitted model}
 \usage{
-tidy.regfit(
+\method{tidy}{regfit}(
   x,
   effects = c("fixed", "ran_pars"),
   conf.int = TRUE,

@@ -118,19 +118,19 @@ standardized design, or \code{lambda2}). Both penalties are chosen by cross-vali
 (Theorem 3.2). \code{coef(fit, part = "dense")} and \code{part = "sparse"} give the two parts; \code{which = "relaxed"} (or
 \code{relax = TRUE}) gives post-lava, the least-squares refit of the sparse part on its support with the dense part
 held (the paper's Section 3.4). \code{coef()} and \code{predict()} also take \code{lambda1} and \code{lambda2}, refitted exactly.
-Shared arguments used by lava: \code{penalty.factor} (of the sparse part), \code{standardize}, \code{thresh}, \code{maxit},
-\code{nlambda}, \code{lambda.min.ratio}, \code{lambda} (\eqn{\lambda_1}: a value or a grid) and \code{relax}.
+Shared arguments used by lava: \code{penalty_factor} (of the sparse part), \code{standardize}, \code{thresh}, \code{maxit},
+\code{nlambda}, \code{lambda_min_ratio}, \code{lambda} (\eqn{\lambda_1}: a value or a grid) and \code{relax}.
 }
 
-Arguments shared by all penalties (passed through \code{...}): \code{penalty.factor} (relative penalty of
+Arguments shared by all penalties (passed through \code{...}): \code{penalty_factor} (relative penalty of
 each column, rescaled to sum to the number of columns as in glmnet; 0 leaves a column
-unpenalized, \code{Inf} excludes it), \code{exclude}, \code{lower.limits}, \code{upper.limits}, \code{standardize}
+unpenalized, \code{Inf} excludes it), \code{exclude}, \code{lower_limits}, \code{upper_limits}, \code{standardize}
 (default \code{TRUE}; coefficients are reported on the original scale), \code{thresh} (convergence
 threshold, default \code{1e-7}), \code{maxit}, \code{dfmax}, \code{pmax}, \code{nlambda} (default 100),
-\code{lambda.min.ratio}, \code{lambda} (a penalty level, which fixes the fit, or a grid),
-\code{type.gaussian} (\code{"covariance"} or \code{"naive"} updates for squared error) and \code{relax} (report the
+\code{lambda_min_ratio}, \code{lambda} (a penalty level, which fixes the fit, or a grid),
+\code{type_gaussian} (\code{"covariance"} or \code{"naive"} updates for squared error) and \code{relax} (report the
 relaxed fit: the unpenalized refit on the selected support); for mixed models also \code{ranef} and
-\code{ranef.factor} (random-effect selection, below).
+\code{ranef_factor} (random-effect selection, below).
 }
 \section{Lifecycle}{
 
@@ -167,7 +167,7 @@ is solved exactly at each update of the working response.
 \code{ranef = TRUE} also selects random effects: the variances of independent random-effect components
 (terms \code{(1 | g)}, \code{(1 + x || g)} or \code{diag(1 + x | g)}) get the penalty
 \eqn{n\lambda\sum_k r_k\tau_k} on \eqn{\tau_k \ge 0} (relative variances for linear mixed models),
-with adaptive weights \eqn{r_k = f / \tilde\tau_k^{power}} from the unpenalized fit (\code{ranef.factor}
+with adaptive weights \eqn{r_k = f / \tilde\tau_k^{power}} from the unpenalized fit (\code{ranef_factor}
 = \eqn{f}, default 1). A variance is zero exactly when its one-sided score at zero is below its
 penalty, so the selection is a penalized boundary score test; the deviance is smooth in the variance
 on \eqn{\tau \ge 0}. With selection the penalty is chosen on relaxed fits (\code{relax}, default \code{TRUE}

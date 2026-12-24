@@ -7,7 +7,7 @@
 \method{summary}{regfit}(object, ddf = NULL, vcov = NULL, cluster = NULL, level = 0.95, ...)
 }
 \arguments{
-\item{object}{an regfit}
+\item{object}{a model fitted by reg()}
 
 \item{ddf}{denominator df: "Satterthwaite" (default for linear mixed models), "Kenward-Roger",
 "between-within", "residual", or "asymptotic" (z tests; default for non-gaussian families)}

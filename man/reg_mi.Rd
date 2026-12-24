@@ -7,7 +7,7 @@
 \usage{
 reg_mi(formula, data, ..., dfcom = NULL, level = 0.95)
 
-reg_mi_effects(x, specs, ..., level = 0.95)
+reg_mi_effects(fit, specs, ..., level = 0.95)
 }
 \arguments{
 \item{formula}{model formula, passed to reg()}
@@ -20,7 +20,7 @@ reg_mi_effects(x, specs, ..., level = 0.95)
 
 \item{level}{confidence level}
 
-\item{x}{a reg_mi result}
+\item{fit}{a reg_mi result}
 
 \item{specs}{passed to effects()}
 }

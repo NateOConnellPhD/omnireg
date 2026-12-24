@@ -140,7 +140,7 @@ re_table <- function(fit, level = 0.95) {
 
 #' Summary of a fitted model
 #'
-#' @param object an regfit
+#' @param object a model fitted by reg()
 #' @param ddf denominator df: "Satterthwaite" (default for linear mixed models), "Kenward-Roger",
 #'   "between-within", "residual", or "asymptotic" (z tests; default for non-gaussian families)
 #' @param vcov "model" (default) or cluster-robust "CR0", "CR1", "CR2" (Bell-McCaffrey / Pustejovsky-Tipton) or "CR3" (models without random effects)
@@ -323,12 +323,12 @@ print.summary.regfit <- function(x, digits = 4, ...) {
 }
 
 #' Tidy coefficient table
-#' @param x an regfit
+#' @param fit a model fitted by reg()
 #' @param effects "fixed", "random" or "all"
 #' @param ... passed to summary(): ddf, vcov, cluster, level
 #' @export
-reg_tidy <- function(x, effects = c("fixed", "random", "all"), ...) {
-  effects <- match.arg(effects); s <- summary(x, ...)
+reg_tidy <- function(fit, effects = c("fixed", "random", "all"), ...) {
+  effects <- match.arg(effects); s <- summary(fit, ...)
   if (effects == "fixed") return(s$fixed)
   if (effects == "random") return(s$random)
   list(fixed = s$fixed, random = s$random)
@@ -336,23 +336,23 @@ reg_tidy <- function(x, effects = c("fixed", "random", "all"), ...) {
 
 #' Confidence intervals
 #'
-#' @param object an regfit
+#' @param object a model fitted by reg()
 #' @param parm optional subset of parameter names
 #' @param level confidence level
 #' @param method "Wald" (fixed effects, with the chosen df and covariance), "profile" (profile
 #'   likelihood for fixed effects and variance parameters) or "boot" (bootstrap intervals from [reg_boot()]: rows, or
 #'   clusters for mixed models and GEE, percentile unless `ci` is given)
 #' @param ddf,vcov,cluster settings for Wald intervals (see summary.regfit)
-#' @param nsim,seed bootstrap settings
+#' @param B,seed bootstrap settings (replicates, seed)
 #' @param ... with method = "boot", further arguments to reg_boot() (type, ci, cluster, statistic)
 #' @export
 confint.regfit <- function(object, parm, level = 0.95, method = c("Wald", "profile", "boot"), ddf = NULL, vcov = NULL,
-                          cluster = NULL, nsim = 500, seed = NULL, ...) {
+                          cluster = NULL, B = 500, seed = NULL, ...) {
   method <- match.arg(method)
   if (method != "Wald" && identical(object$type, "bayes")) stop("Bayesian fits: the intervals are posterior credible intervals (method = \"Wald\" returns them)")
   if (method == "profile" && identical(object$type, "gee")) stop("GEE fits have no likelihood: use method = \"Wald\" or \"boot\"")
   if (method != "Wald") {
-    tab <- if (method == "profile") reg_profile(object, level) else reg_boot(object, nsim, seed, level, ...)$ci
+    tab <- if (method == "profile") reg_profile(object, level) else reg_boot(object, B, seed, level, ...)$ci
     out <- cbind(tab$conf.low, tab$conf.high); rownames(out) <- tab$term
     colnames(out) <- sprintf("%.1f %%", 100 * c((1 - level) / 2, 1 - (1 - level) / 2))
     if (!missing(parm)) out <- out[parm, , drop = FALSE]
@@ -442,7 +442,7 @@ wald_F <- function(fit, L, ddf, vtype = "model", cluster = NULL) {
 #' With one model: Type III tests of each fixed-effect term (coding-invariant), with the chosen
 #' denominator df. With several models: likelihood-ratio tests (REML fits of linear mixed models
 #' with different fixed effects are refitted by ML).
-#' @param object an regfit
+#' @param object a model fitted by reg()
 #' @param ... further regfit objects for likelihood-ratio tests
 #' @param type "III" (default; tests that do not depend on the contrast coding), "II" (hierarchical, SAS / lmerTest
 #'   containment) or "I" (sequential); also 3, 2, 1

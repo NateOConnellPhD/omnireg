@@ -25,7 +25,7 @@
 )
 }
 \arguments{
-\item{x}{an regfit}
+\item{x}{a reg() fit}
 
 \item{type}{"forest" (fixed effects with CIs), "ranef" (caterpillar plot of random effects),
 "diagnostics" (residuals vs fitted, normal QQ, scale-location, random-effects QQ),
@@ -59,7 +59,7 @@ coefficients for "added-variable"}
 otherwise)}
 
 \item{...}{passed to effects() for type = "effects"; for type = "smooths": term, residuals (add
-partial residuals), n2, too.far, unconditional, rug, part ("cond", "zi", "disp"); for type = "derivatives": term, order,
+partial residuals), n2, too_far, unconditional, rug, part ("cond", "zi", "disp"); for type = "derivatives": term, order,
 interval ("pointwise" or "simultaneous"), nsim, seed}
 }
 \value{

@@ -63,7 +63,7 @@ test_that("reg_km_table and reg_plot_km match survfit", {
     expect_equal(raw[[k]]$survival$upper, s$upper, tolerance = 1e-10)
   }
   sfl <- survival::survfit(survival::Surv(time, status) ~ arm, d, conf.type = "log-log")
-  kl <- reg_km_table(Surv(time, status) ~ arm, d, times = 15, conf.type = "log-log")
+  kl <- reg_km_table(Surv(time, status) ~ arm, d, times = 15, conf_type = "log-log")
   expect_equal(attr(kl, "data")[[1]]$survival$lower, summary(sfl[1], times = 15)$lower, tolerance = 1e-10)
   g <- reg_plot_km(Surv(time, status) ~ arm, d, breaks = c(0, 10, 20, 30))
   expect_s3_class(g, "ggplot"); b <- ggplot2::ggplot_build(g)
@@ -71,7 +71,7 @@ test_that("reg_km_table and reg_plot_km match survfit", {
   txt <- txt[txt$label != "Number at risk", ]
   nr <- summary(sf, times = c(10, 20, 30))
   expect_equal(sort(as.numeric(txt$label[txt$x %in% c(10, 20, 30)])), sort(nr$n.risk))
-  expect_s3_class(reg_plot_km(Surv(time, status) ~ stage, d, fun = "event", risk.table = FALSE), "ggplot")
+  expect_s3_class(reg_plot_km(Surv(time, status) ~ stage, d, fun = "event", risk_table = FALSE), "ggplot")
   expect_s3_class(reg_plot_km(Surv(time, status) ~ 1, d), "ggplot")
 })
 

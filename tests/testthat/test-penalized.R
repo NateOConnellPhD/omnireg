@@ -200,7 +200,7 @@ test_that("followed path knots are the bisection's knots, and exact", {
   y <- eta + rnorm(150); yb <- rbinom(150, 1, plogis(eta)); yp <- rpois(150, exp(eta / 3))
   pf <- c(0, rep(1, 29)); w <- runif(150, 0.5, 2); off <- rnorm(150, 0, 0.2)
   for (case in list(list(y, "gaussian", 1), list(y, "gaussian", 0.5), list(yb, "binomial", 1), list(yb, binomial("probit"), 0.8), list(yp, "poisson", 1))) {
-    sp <- ps(30, pfc(case[[2]]), alpha = case[[3]], penalty.factor = pf)
+    sp <- ps(30, pfc(case[[2]]), alpha = case[[3]], penalty_factor = pf)
     lam <- 0.7 * pr(x, case[[1]], w, NULL, sp)$lambda[1:60]
     same(kn(x, case[[1]], sp, if (identical(case[[2]], "gaussian") && case[[3]] == 1) lam else scan(lam), w = w,
             off = if (identical(case[[2]], "gaussian")) numeric(0) else off))
@@ -277,9 +277,9 @@ test_that("reg() with a penalty: formula, factors, groups from terms, prediction
   expect_true(all(predict(cvb, d[1:4, ], type = "response") > 0 & predict(cvb, d[1:4, ], type = "response") < 1))
 })
 
-test_that("lambda.min.ratio is not read as a fixed lambda", {
+test_that("lambda_min_ratio is not read as a fixed lambda", {
   set.seed(1); x <- matrix(rnorm(400), 100); y <- x[, 1] + rnorm(100)
-  f <- reg_penalized(x, y, penalty = lasso(lambda.min.ratio = 0.01), tune = reg_tune("cv", nfolds = 5))
+  f <- reg_penalized(x, y, penalty = lasso(lambda_min_ratio = 0.01), tune = reg_tune("cv", nfolds = 5))
   expect_identical(f$method, "cv")
   expect_equal(min(f$path$lambda) / max(f$path$lambda), 0.01, tolerance = 1e-8)
   expect_error(lasso(lambda = NA), "nonnegative")

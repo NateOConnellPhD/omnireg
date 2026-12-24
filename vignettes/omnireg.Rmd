@@ -58,7 +58,7 @@ reg_avg_comparisons(g, variables = "trt", comparison = "ratio")   # g-computatio
 ```
 
 Counts with overdispersion, ordinal outcomes, multinomial outcomes, quantiles and censored data use
-the same call with another family: `nbinom2()`, `cumulative()`, `multinomial()`, `quantile_reg(tau)`,
+the same call with another family: `nbinom2()`, `cumulative()`, `multinomial()`, `quantile_family(tau)`,
 `aft("weibull")`, and a `Surv()` response gives a Cox model. `?reg_families` lists them.
 
 ## Diagnostics and tables

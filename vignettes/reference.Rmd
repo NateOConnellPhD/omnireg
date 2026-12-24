@@ -42,17 +42,17 @@ another kind of model, so nothing needs a second fitting function:
 | Residual correlation within clusters (gls/lme) | `reg(y ~ x + (1 \| g), d, correlation = corAR1(form = ~ t \| g))` |
 | GEE (also ordinal; IPW for dropout) | `reg(y ~ x, d, family = binomial, id = g, corstr = "exchangeable")`, `reg_ipw_gee()` |
 | Survey-weighted models | `reg(y ~ x, design = svy_design(...))` |
-| Robust and quantile regression | `reg(y ~ x, d, family = robust())`, `reg(y ~ x + (1 \| g), d, family = quantile_reg(0.5))` |
+| Robust and quantile regression | `reg(y ~ x, d, family = robust())`, `reg(y ~ x + (1 \| g), d, family = quantile_family(0.5))` |
 | Cox, Fine-Gray, frailty, interval-censored Cox | `reg(Surv(t, d) ~ x + strata(s) + (1 \| g), d)`, `family = fine_gray("cause")`, `ic_cox()` |
 | Parametric survival (AFT, flexible, piecewise) | `family = aft("weibull")`, `psurv("gengamma")`, `flexsurv_rp()`, `pw_exp()` |
-| RMST regression, pseudo-observations, additive hazards | `family = rmst_reg(tau)`, `pseudo_reg(...)`, `addhaz()` |
+| RMST regression, pseudo-observations, additive hazards | `family = rmst(tau)`, `pseudo_obs(...)`, `addhaz()` |
 | Penalized regression (also with random effects) | `reg(y ~ ., d, penalty = lasso())` |
 | Bayesian fits of any of the likelihood models | `reg(..., method = "bayes", prior = reg_prior(...))` |
 | Nonlinear mixed models | `reg(y ~ SSlogis(x, A, m, s), d, nonlinear = reg_nlspec(...))` |
 | Several responses with shared random effects | `reg(list(y1 ~ x, y2 ~ x), d, multi = reg_mvspec(~ 1 \| id))` |
 | Joint longitudinal and survival models | `reg(y ~ t + (1 \| id), long, joint = reg_jmspec(...))` |
 | Average treatment effects (IPW, AIPW) | `reg(y ~ a, d, causal = reg_causalspec(a ~ x))` |
-| Causal mediation | `reg(y ~ a + m + x, d, mediation = reg_med(m ~ a + x, treatment = "a"))` |
+| Causal mediation | `reg(y ~ a + m + x, d, mediation = reg_medspec(m ~ a + x, treatment = "a"))` |
 
 The arguments of `reg()`:
 
@@ -87,8 +87,8 @@ knitr::kable(tab, row.names = FALSE)
 
 "zero part" says what `ziformula` adds: zero inflation (`zi`) or a hurdle (zeros only from the zero model). Further
 families: `multinomial()`, `acat()` (adjacent category), `tobit(left, right)`, `fine_gray(cause)`, `cox()`,
-`robust()` (MM and Huber estimation), `quantile_reg(tau)`, `psurv()`, `flexsurv_rp()`, `pw_exp()`,
-`rmst_reg()`, `pseudo_reg()`, `addhaz()`. Each has a help page in Part II.
+`robust()` (MM and Huber estimation), `quantile_family(tau)`, `psurv()`, `flexsurv_rp()`, `pw_exp()`,
+`rmst()`, `pseudo_obs()`, `addhaz()`. Each has a help page in Part II.
 
 Factor responses. Binomial models take a two-level factor (the second level is the event), multinomial models an
 unordered factor, ordinal families an ordered factor. With the gaussian family an ordered factor is modeled as a
@@ -128,7 +128,7 @@ they combine with every other part of a model. Fixed-term splines: `ns()`, `bs()
 ## 5. Penalties and tuning
 
 `lasso()`, `elastic_net()`, `ridge()`, `mcp()`, `scad()`, `group_lasso()`, `sparse_group_lasso()`,
-`adaptive_lasso()`, with shared arguments (`penalty.factor`, `lambda`, `nlambda`, `standardize`, limits, `relax`).
+`adaptive_lasso()`, with shared arguments (`penalty_factor`, `lambda`, `nlambda`, `standardize`, limits, `relax`).
 `reg_tune()` chooses the penalty: O'Connell's certified repeated K-fold procedure (default for the lasso and elastic
 net), cross-validation, or BIC/AIC for mixed models. With random-effects terms the penalties act on the fixed effects
 of linear and generalized linear mixed models (penalized Laplace likelihood for GLMMs), and `ranef = TRUE` selects
@@ -156,12 +156,12 @@ frailties and random slopes (any lme4-style term, integrated partial likelihood 
 frailty fits (`reg_survfit(marginal = TRUE)`). Joint frailty models for recurrent and terminal events
 (`reg_joint_frailty()`). Fine-Gray models (`fine_gray()`, delayed entry included; interval-censored competing risks
 with `event =`), cure models
-(`cure_reg()`), relative survival (`bhazard =` in `flexsurv_rp()` and `psurv()`), Markov multi-state models
+(`cure()`), relative survival (`bhazard =` in `flexsurv_rp()` and `psurv()`), Markov multi-state models
 (`reg_msprep()`, `reg_msfit()`, `reg_probtrans()`, `reg_elos()`; semi-Markov prediction by simulation,
 `reg_mssample()`). `ic_cox()`: semiparametric Cox for any censoring, by the constrained Newton method. Parametric models: AFT
 families with left truncation, `psurv()` (generalized gamma, generalized F, Gompertz), `flexsurv_rp()` (Royston-Parmar),
-`pw_exp()`. Restricted means: `reg_rmst()`, `rmst_reg()`; pseudo-observations of survival, RMST, cumulative incidence
-and time lost (`pseudo_reg()`); additive hazards (`addhaz()`); log-rank tests (`reg_logrank()`); curves
+`pw_exp()`. Restricted means: `reg_rmst()`, `rmst()`; pseudo-observations of survival, RMST, cumulative incidence
+and time lost (`pseudo_obs()`); additive hazards (`addhaz()`); log-rank tests (`reg_logrank()`); curves
 (`reg_survfit()`). Kaplan-Meier summary tables and plots with the numbers at risk are in section 10.
 
 ## 8. Causal inference and mediation

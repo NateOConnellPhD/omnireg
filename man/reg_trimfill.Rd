@@ -7,7 +7,7 @@
 reg_trimfill(fit, side = NULL, estimator = c("L0", "R0", "Q0"), maxiter = 100)
 }
 \arguments{
-\item{fit}{a meta-analysis from \code{reg(yi ~ 1, data, family = meta_reg(~ vi))}}
+\item{fit}{a meta-analysis from \code{reg(yi ~ 1, data, family = meta(~ vi))}}
 
 \item{side}{"left" or "right" (side of the missing studies)}
 

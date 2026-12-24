@@ -7,7 +7,7 @@
 reg_ranef(fit)
 }
 \arguments{
-\item{fit}{an regfit}
+\item{fit}{a model fitted by reg()}
 }
 \description{
 Conditional modes of the random effects with their conditional SDs

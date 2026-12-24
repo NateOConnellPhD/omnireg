@@ -654,7 +654,7 @@ plot.reg_medsens <- function(x, ...) {
 
 #' Mediator models for reg()
 #'
-#' The mediation specification for `reg(outcome_formula, data, mediation = reg_med(...))`: the mediator models in causal
+#' The mediation specification for `reg(outcome_formula, data, mediation = reg_medspec(...))`: the mediator models in causal
 #' order, the treatment, and the options of [reg_mediate()].
 #' @param ... mediator formulas, in causal order (a later mediator's formula may contain earlier mediators); they may
 #'   have random-effects terms
@@ -667,21 +667,21 @@ plot.reg_medsens <- function(x, ...) {
 #' set.seed(1); n <- 300
 #' d <- data.frame(x = rnorm(n), t = rbinom(n, 1, 0.5))
 #' d$m <- 0.5 * d$t + rnorm(n); d$y <- d$t + d$m + rnorm(n)
-#' reg(y ~ t + m + x, d, mediation = reg_med(m ~ t + x, treatment = "t"))
+#' reg(y ~ t + m + x, d, mediation = reg_medspec(m ~ t + x, treatment = "t"))
 #' @export
-reg_med <- function(..., treatment, family = gaussian(), args = list(), options = list()) {
+reg_medspec <- function(..., treatment, family = gaussian(), args = list(), options = list()) {
   fs <- list(...)
   extra <- fs[!vapply(fs, inherits, NA, "formula")]; fs <- fs[vapply(fs, inherits, NA, "formula")]
-  if (!length(fs)) stop("reg_med(): give the mediator formulas")
+  if (!length(fs)) stop("reg_medspec(): give the mediator formulas")
   if (length(extra)) options <- c(options, extra)
   fam <- if (inherits(family, "family") || is.function(family) || is.character(family)) rep(list(family), length(fs)) else family
-  if (length(fam) != length(fs)) stop("reg_med(): one family per mediator")
+  if (length(fam) != length(fs)) stop("reg_medspec(): one family per mediator")
   structure(list(formulas = fs, family = fam, treatment = treatment, args = args, options = options), class = "reg_med")
 }
 
 reg_mediation_fit <- function(cl, med, env) {
   if (!inherits(med, "reg_med")) med <- eval(med, env)
-  if (!inherits(med, "reg_med")) stop("mediation must be reg_med(...)")
+  if (!inherits(med, "reg_med")) stop("mediation must be reg_medspec(...)")
   cy <- cl; cy$mediation <- NULL; fy <- eval(cy, env)
   keep <- setdiff(names(cy), c("", "formula", "family", "REML", "ziformula", "dispformula", "correlation", "cov", "penalty", "tune", "map", "start"))
   fms <- lapply(seq_along(med$formulas), function(j) {

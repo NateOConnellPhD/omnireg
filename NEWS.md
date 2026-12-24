@@ -44,6 +44,47 @@
 * `confint(fit, method = "boot")` passes further arguments to `reg_boot()` (`type`, `ci`, `cluster`, `statistic`)
   and works for GEE fits (cluster bootstrap over the id).
 
+## Renamed arguments and functions
+
+Made before the first CRAN release, with no aliases: code written for 1.0.0 that uses the old names needs the new
+ones.
+
+* Replicate counts: `B` for bootstrap replicates (`reg_boot(nsim =)` and `confint(method = "boot", nsim =)` are now
+  `B =`), `nsim` for simulation draws (`reg_kcheck(n.rep =)` is `nsim =`), `nrep` for cross-validation partitions
+  (`reg_grid_law(R =)` is `nrep =`).
+* The fitted model is the first argument `fit` of `reg_boot()`, `reg_tidy()`, `reg_equivalence()`,
+  `reg_mi_effects()`, `reg_grid_law()` and `reg_sampling_law()` (it was `x` or `object`).
+* Arguments omnireg defines are in snake case: `scale_fix` and `scale_value` (GEE, in `reg()`); `conf_type`
+  (`reg_km_table()`, `reg_plot_km()`), `conf_int` and `risk_table` (`reg_plot_km()`); `too_far`
+  (`reg_smooth_estimates()` and the smooth plots); and the penalty arguments `penalty_factor`, `lower_limits`,
+  `upper_limits`, `lambda_min_ratio`, `type_gaussian`, `early_stop` and `ranef_factor`. Names that are R-wide
+  conventions are unchanged: `na.action`, `re.form`, `Boundary.knots`, `warn.outside` (`bs()`, as in splines) and
+  broom's `conf.int`, `conf.level` and `type.predict` in `tidy()` and `augment()`.
+* Model-type families without the `_reg` suffix, as the other model families (`cox()`, `aft()`, `robust()`,
+  `fine_gray()`): `cure()`, `rmst()`, `aalen()` and `meta()` (were `cure_reg()`, `rmst_reg()`, `aalen_reg()`,
+  `meta_reg()`); `pseudo_obs()` (was `pseudo_reg()`; `pseudo()` is a function of survival); and `quantile_family()`
+  (was `quantile_reg()`; `quantile()` would mask `stats::quantile()`, as `beta_family()` and `t_family()` avoid
+  masking `beta()` and `t()`).
+* In `reg()` and `reg_penalized()`, a family or penalty written as a call to its constructor (`family = cox()`,
+  `penalty = ridge()`) is omnireg's even when a package attached later masks the name: survival (`ridge()`),
+  timereg (`cox()`, `aalen()`), metafor (`robust()`), glmmTMB and VGAM (`nbinom2()`, `tweedie()`, `cumulative()`,
+  `multinomial()` and the other families of the same names). Before, `library(survival)` after `library(omnireg)`
+  made `penalty = ridge()` call `survival::ridge()` and fail.
+* `reg_medspec()` (was `reg_med()`), matching the other specifications for `reg()` (`reg_nlspec()`, `reg_mvspec()`,
+  `reg_jmspec()`, `reg_causalspec()`), whose names are those of the fitters they call.
+* `tidy.regfit()`, `glance.regfit()`, `augment.regfit()` and `tidy.reg_pen()` are registered methods of the generics
+  and no longer exported as functions; `generics::tidy(fit)` and `broom::tidy(fit)` are unchanged.
+
+## Faster Satterthwaite degrees of freedom
+
+* The Hessian of the REML criterion in the variance parameters, which the Satterthwaite df need, now takes one
+  gradient evaluation per parameter (forward differences of the exact gradient, step 1e-6 relative) instead of two,
+  for models without a residual correlation or variance structure (with one, part of the gradient is itself a
+  difference quotient, and central differences stay).
+  The coefficient table of the maximal crossed model of the benchmarks (64,000 rows, 21 covariance parameters)
+  went from 4.0 s to 2.2 s; the df agree with the central differences to about 4e-6 relative and with lmerTest
+  within the tolerances of the tests. `options(omnireg.vp_hessian = "central")` restores central differences.
+
 ## Convergence, optimization and identifiability
 
 * `reg_convergence(fit)` reports how a fit ended: the optimizer's message, the largest gradient component in units
@@ -104,8 +145,8 @@
   gives each fold's sums and cross-products, each training set's standardized Gram matrix follows by subtraction,
   and one eigendecomposition gives its coefficients at every penalty. 10-fold ridge CV with n = 5,000 and p = 300
   went from 0.83 s to 0.38 s; the curves equal the coordinate-descent ones to 1e-7 (relative).
-* Fixed: a penalty given `lambda.min.ratio` but no `lambda` (for example `lasso(lambda.min.ratio = 0.01)`) read
-  `lambda.min.ratio` as a fixed penalty, by R's partial matching of `$`, and skipped the tuning. The same applied to
+* Fixed: a penalty given `lambda_min_ratio` but no `lambda` (for example `lasso(lambda_min_ratio = 0.01)`) read
+  `lambda_min_ratio` as a fixed penalty, by R's partial matching of `$`, and skipped the tuning. The same applied to
   penalized mixed models. A missing or negative `lambda` is now an error.
 
 ## Interoperability
@@ -340,7 +381,7 @@
 
 ## Meta-analysis
 
-* `reg(yi ~ mods, data, family = meta_reg(~ vi))`: random-effects (or fixed-effect) meta-analysis and
+* `reg(yi ~ mods, data, family = meta(~ vi))`: random-effects (or fixed-effect) meta-analysis and
   meta-regression with known sampling variances, as metafor's `rma()`: tau^2 by REML, ML (Fisher scoring on the
   exact score), DerSimonian-Laird, Hedges, Sidik-Jonkman, Paule-Mandel, empirical Bayes or Hunter-Schmidt;
   Knapp-Hartung tests; Q, I^2 and H^2 with Q-profile intervals (`confint()`); pooled and moderator-specific
@@ -351,7 +392,7 @@
   ratio with the Robins-Breslow-Greenland variance, risk ratio, risk difference) and Peto's odds ratio, with Cochran's
   Q, I^2, the CMH test and Tarone's test; equal to metafor's `rma.mh()` and `rma.peto()` to 1e-14, zero cells
   included.
-* Multilevel and multivariate meta-analysis: `meta_reg(~ vi, random = ~ 1 | study/estimate)` (nested), a list of
+* Multilevel and multivariate meta-analysis: `meta(~ vi, random = ~ 1 | study/estimate)` (nested), a list of
   terms (crossed), or a known sampling covariance `V = `, by REML or ML with the exact gradient, as metafor's
   `rma.mv()` (equal to its convergence tolerance, log-likelihoods equal or higher). Levels with one row each join
   the diagonal of the sampling covariance and the rest enter through the Woodbury identity without forming the
@@ -496,12 +537,12 @@ omnireg's own code.
   1975) and Gompertz models, with right, left and interval censoring, left truncation, weights and offsets, in
   flexsurv's parametrization; the coefficients' score and information are exact. They reach flexsurv's maximum or
   a higher one (by up to 1.6e-3 for the generalized F, whose maximum here is on the gamma boundary).
-* `rmst_reg(tau, link)`: regression on the restricted mean survival time (Tian, Zhao and Wei 2014), identity
+* `rmst(tau, link)`: regression on the restricted mean survival time (Tian, Zhao and Wei 2014), identity
   (differences) or log (ratios) link, with inverse-probability-of-censoring weights from the Kaplan-Meier estimate
   of censoring and sandwich standard errors that include the term for that estimate (they agree with the
   bootstrap; with an intercept only the estimate is the Kaplan-Meier restricted mean and its SE that of the
   restricted mean).
-* `pseudo_reg("survival", times) / pseudo_reg("rmst", tau)`: pseudo-observation regression (Andersen, Hansen and Klein
+* `pseudo_obs("survival", times) / pseudo_obs("rmst", tau)`: pseudo-observation regression (Andersen, Hansen and Klein
   2004) through a GEE with robust standard errors. The leave-one-out Kaplan-Meier estimates for all subjects take
   O(n log n) in all (closed-form factors before, at and after each subject's time) and equal the refits to 1e-13.
 * `addhaz()`: the Lin-Ying (1994) additive hazards model, in closed form from one sweep over the sorted entry
@@ -509,10 +550,10 @@ omnireg's own code.
   counting-process data. Equal to timereg's `aalen()` with `const()` terms to 1e-10 (estimates and both
   covariances).
 * `Surv(type = "interval2")` treats infinite limits as open ends, as survival does.
-* `pseudo_reg("cif", times, cause =)` and `pseudo_reg("rmtl", tau, cause =)`: pseudo-observations of the Aalen-Johansen
+* `pseudo_obs("cif", times, cause =)` and `pseudo_obs("rmtl", tau, cause =)`: pseudo-observations of the Aalen-Johansen
   cumulative incidence of a cause and of the restricted mean time lost to it, for competing-risks data
   `Surv(time, cause)`; the leave-one-out estimators are exact closed forms in O(n log n), equal to refits to 1e-15.
-* `aalen_reg()`: Aalen's nonparametric additive hazards model (cumulative coefficients with model-based and robust
+* `aalen()`: Aalen's nonparametric additive hazards model (cumulative coefficients with model-based and robust
   variances), equal to timereg's `aalen()` to 1e-14, with delayed entry.
 * `reg_surv_ate()` takes parametric survival models (`aft()` with Weibull, exponential, lognormal or log-logistic
   errors, `flexsurv_rp()`, `pw_exp()`, `psurv()`): standardized survival, risk and RMST with delta-method SEs from
@@ -552,7 +593,7 @@ omnireg's own code.
   survfit.coxph does.
 * Relative survival: `flexsurv_rp(bhazard = ~ h)` and `psurv(bhazard = ~ h)` model the excess hazard over an
   expected (life-table) hazard, as flexsurv's and rstpm2's `bhazard`; log-likelihoods equal or above flexsurv's.
-* `cure_reg()`: parametric cure models. Mixture (logit cure probability) and promotion-time (non-mixture) models with
+* `cure()`: parametric cure models. Mixture (logit cure probability) and promotion-time (non-mixture) models with
   Weibull, lognormal, log-logistic or exponential AFT latency and separate covariates for the cure part; right-,
   left- and interval-censored times, left truncation, weights and offsets. Exact score and information from one C++
   pass, so Newton converges in 5-7 iterations: 0.7 s at n = 100,000. Equal to direct maximization of the
@@ -675,7 +716,7 @@ omnireg's own code.
 * `reg_medsens()`: sensitivity analysis for sequential ignorability (Imai, Keele and Yamamoto 2010), with and without
   a treatment-mediator interaction; equal to the mediation package's `medsens()` at rho = 0 and to 1e-4 elsewhere
   (residual-variance conventions).
-* `reg(..., mediation = reg_med(...))` fits the mediator models alongside the outcome model and returns the
+* `reg(..., mediation = reg_medspec(...))` fits the mediator models alongside the outcome model and returns the
   mediation analysis.
 * One general kernel in C++ integrates any chain exactly; a chain of linear Gaussian mediators collapses to one
   Gauss-Hermite sum over the outcome's linear predictor. Two Gaussian mediators with a logistic outcome at 100,000
@@ -694,7 +735,7 @@ omnireg's own code.
 
 * `reg()` fits every model: `nonlinear = reg_nlspec()` (nonlinear mixed models), `multi = reg_mvspec()` (several
   responses with shared random effects), `joint = reg_jmspec()` (joint longitudinal and survival models), `causal =
-  reg_causalspec()` (IPW and AIPW) and `mediation = reg_med()`, each giving the same fit as its dedicated function.
+  reg_causalspec()` (IPW and AIPW) and `mediation = reg_medspec()`, each giving the same fit as its dedicated function.
   Arguments that do not apply to the model are errors.
 
 ## Speed

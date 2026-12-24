@@ -7,7 +7,7 @@
 reg_smooths(fit, part = c("cond", "zi", "disp"))
 }
 \arguments{
-\item{fit}{an regfit with smooth terms}
+\item{fit}{a model fitted by reg() with smooth terms}
 
 \item{part}{"cond" (the model for the mean), "zi" (zero-inflation or hurdle model) or "disp" (dispersion model)}
 }

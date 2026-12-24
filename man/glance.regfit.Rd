@@ -4,7 +4,7 @@
 \alias{glance.regfit}
 \title{Glance at a fitted model}
 \usage{
-glance.regfit(x, ...)
+\method{glance}{regfit}(x, ...)
 }
 \arguments{
 \item{x}{a fitted model}

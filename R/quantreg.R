@@ -6,13 +6,13 @@
 
 #' Quantile regression family
 #'
-#' `reg(y ~ x, data, family = quantile_reg(0.5))` fits the conditional tau-quantile by minimizing the check
+#' `reg(y ~ x, data, family = quantile_family(0.5))` fits the conditional tau-quantile by minimizing the check
 #' loss, as quantreg's rq(). `summary(fit, vcov = )` chooses the standard errors: "nid" (default; Hendricks-
 #' Koenker sandwich with a local sparsity estimate), "iid", "ker" (Powell kernel), "boot" (xy-pairs bootstrap)
 #' or, with a cluster, the cluster bootstrap. `reg_quantiles()` fits several quantiles and plots the
 #' coefficients across them.
 #'
-#' With one random-effects term, `reg(y ~ x + (1 | g), data, family = quantile_reg(tau))` fits a linear quantile
+#' With one random-effects term, `reg(y ~ x + (1 | g), data, family = quantile_family(tau))` fits a linear quantile
 #' mixed model (Geraci and Bottai 2014; lqmm): asymmetric Laplace errors at quantile tau and Gaussian random effects,
 #' so the coefficients are conditional tau-quantile effects given the random effects. One random effect per group
 #' (a random intercept, or a single random slope) has an exact marginal likelihood (no quadrature). With several
@@ -23,7 +23,7 @@
 #' @param tau the quantile, in (0, 1)
 #' @param nK Gauss-Hermite nodes per random-effect dimension (quantile mixed models with several random effects)
 #' @export
-quantile_reg <- function(tau = 0.5, nK = 9L) {
+quantile_family <- function(tau = 0.5, nK = 9L) {
   if (length(tau) != 1 || tau <= 0 || tau >= 1) stop("tau must be one number in (0, 1); use reg_quantiles() for several")
   structure(list(family = "quantile", link = "identity", tau = tau, nK = as.integer(nK)), class = "family")
 }
@@ -114,7 +114,7 @@ rq_V <- function(fit, vtype, cluster = NULL) {
 
 #' Quantile regression at several quantiles
 #'
-#' Fits `reg(formula, data, family = quantile_reg(tau))` for each tau and returns the fits with a table of the
+#' Fits `reg(formula, data, family = quantile_family(tau))` for each tau and returns the fits with a table of the
 #' coefficients and their confidence intervals; `plot()` of the result draws each coefficient against tau
 #' (as quantreg's plot of summary.rqs) with the least-squares estimate for reference.
 #' @param formula,data as in reg()
@@ -124,7 +124,7 @@ rq_V <- function(fit, vtype, cluster = NULL) {
 #' @param ... further arguments to reg()
 #' @export
 reg_quantiles <- function(formula, data, taus = c(0.1, 0.25, 0.5, 0.75, 0.9), vcov = "nid", level = 0.95, ...) {
-  fits <- lapply(taus, function(t) reg(formula, data, family = quantile_reg(t), ...))
+  fits <- lapply(taus, function(t) reg(formula, data, family = quantile_family(t), ...))
   z <- stats::qnorm(1 - (1 - level) / 2)
   tab <- do.call(rbind, lapply(seq_along(taus), function(i) { f <- fits[[i]]; V <- rq_V(f, vcov); se <- sqrt(diag(V))
     data.frame(tau = taus[i], term = names(f$beta), estimate = unname(f$beta), std.error = unname(se), conf.low = unname(f$beta - z * se), conf.high = unname(f$beta + z * se)) }))

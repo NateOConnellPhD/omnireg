@@ -12,13 +12,13 @@
   ddf = NULL,
   vcov = NULL,
   cluster = NULL,
-  nsim = 500,
+  B = 500,
   seed = NULL,
   ...
 )
 }
 \arguments{
-\item{object}{an regfit}
+\item{object}{a model fitted by reg()}
 
 \item{parm}{optional subset of parameter names}
 
@@ -30,7 +30,7 @@ clusters for mixed models and GEE, percentile unless \code{ci} is given)}
 
 \item{ddf, vcov, cluster}{settings for Wald intervals (see summary.regfit)}
 
-\item{nsim, seed}{bootstrap settings}
+\item{B, seed}{bootstrap settings (replicates, seed)}
 
 \item{...}{with method = "boot", further arguments to reg_boot() (type, ci, cluster, statistic)}
 }

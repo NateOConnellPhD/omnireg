@@ -12,8 +12,8 @@ test_that("profile intervals and the bootstrap for REML fits of non-gaussian mod
   d$yc <- 1 + 0.5 * d$x + 0.2 * d$w + rnorm(G)[d$g] + rnorm(200)
   al <- reg(yc ~ x + w + (1 | g), d, map = list(beta = c(1, 2, NA)), start = list(beta = c(0, 0, 0.2))); bl <- reg(yc ~ x + (1 | g), d, offset = 0.2 * w)
   expect_equal(reg_profile(al)$conf.high, reg_profile(bl)$conf.high, tolerance = 1e-6)
-  bo <- reg_boot(o, nsim = 20, seed = 1); expect_gt(bo$n_ok, 15)
-  ba <- reg_boot(a, nsim = 15, seed = 2); bb <- reg_boot(b, nsim = 15, seed = 2)
+  bo <- reg_boot(o, B = 20, seed = 1); expect_gt(bo$n_ok, 15)
+  ba <- reg_boot(a, B = 15, seed = 2); bb <- reg_boot(b, B = 15, seed = 2)
   expect_equal(unname(ba$replicates[, c(1, 2, 4)]), unname(bb$replicates), tolerance = 1e-6)
   # map on a variance parameter: held at its value
   a3 <- reg(y ~ x + (1 | g), d, family = poisson(), offset = 0.2 * w, map = list(theta = NA), start = list(psi = 0.5))

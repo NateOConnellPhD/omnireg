@@ -175,7 +175,7 @@ smooth_vc <- function(fit) {
 #' smoothing parameters (Wood, Pya and Saefken 2016; mgcv's Vc), for REML and ML fits of every family.
 #' Random terms other than smooths count their variance parameters as smoothing parameters (scalar and
 #' diagonal terms through their log precisions, other structures on their own parameter scale).
-#' @param fit an regfit with smooth terms
+#' @param fit a model fitted by reg() with smooth terms
 #' @param unconditional apply the smoothing-parameter correction
 #' @return a covariance matrix named by coefficient (fixed effects, then smooth basis coefficients)
 #' @export

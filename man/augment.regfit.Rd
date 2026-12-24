@@ -4,7 +4,7 @@
 \alias{augment.regfit}
 \title{Augment data with fitted values and residuals}
 \usage{
-augment.regfit(
+\method{augment}{regfit}(
   x,
   data = NULL,
   newdata = NULL,

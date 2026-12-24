@@ -28,7 +28,7 @@ gee_corstr <- function(corstr) {
   list(name = corstr, code = match(corstr, c("independence", "exchangeable", "ar1", "m-dependent", "unstructured", "fixed")) - 1L)
 }
 
-fit_gee <- function(formula, data, family, weights, offset, id, waves, corstr, Mv, Rfixed, scale.fix, scale.value,
+fit_gee <- function(formula, data, family, weights, offset, id, waves, corstr, Mv, Rfixed, scale_fix, scale_value,
                     control, contrasts, cl, env) {
   if (is.function(family) && identical(tryCatch(family()$family, error = function(e) ""), "cumulative")) family <- family()
   if (is.list(family) && identical(family$family, "cumulative"))
@@ -72,7 +72,7 @@ fit_gee <- function(formula, data, family, weights, offset, id, waves, corstr, M
   b0 <- stats::.lm.fit(X * sqrt(w0), eta0 * sqrt(w0))$coefficients; b0[is.na(b0)] <- 0
   t1 <- as.numeric(Sys.time())
   res <- gee_core(X[o, , drop = FALSE], y[o], mf$offset[o], pw[o], as.integer(start), as.integer(wave0), fam$gee_code, fam$gee_link,
-                  cs$code, as.integer(Mv), as.integer(Tm), Rf, b0, isTRUE(scale.fix), as.numeric(scale.value), as.integer(ctrl$maxit),
+                  cs$code, as.integer(Mv), as.integer(Tm), Rf, b0, isTRUE(scale_fix), as.numeric(scale_value), as.integer(ctrl$maxit),
                   ctrl$tol, ctrl$fg_bound)
   t2 <- as.numeric(Sys.time())
   beta <- stats::setNames(drop(res$beta), colnames(X))
@@ -101,7 +101,7 @@ fit_gee <- function(formula, data, family, weights, offset, id, waves, corstr, M
   csize <- diff(start)
   out <- list(call = cl, formula = mf$formula, family = fam, type = "gee",
               beta = beta, vcov = Vs$robust, sigma = if (fam$gee_code == 0L) sqrt(res$phi) else 1,
-              gee = list(corstr = cs$name, Mv = Mv, alpha = alpha, R_unstructured = Rw, phi = res$phi, scale.fix = isTRUE(scale.fix),
+              gee = list(corstr = cs$name, Mv = Mv, alpha = alpha, R_unstructured = Rw, phi = res$phi, scale_fix = isTRUE(scale_fix),
                          V = Vs, clusters = G, cluster_sizes = c(min = min(csize), mean = mean(csize), max = max(csize)),
                          iterations = res$iter, converged = res$converged, qic = qic, id = idv, waves = wnum, pd_adjusted = isTRUE(res$pd_adjusted)),
               varcor = list(), ranef = list(), smooth_coef = list(), smooth_var = list(), thresholds = NULL, extra = numeric(0),

@@ -252,7 +252,7 @@ ordinal_probs <- function(fit, eta) {
 
 #' Predictions from a fitted model
 #'
-#' @param object an regfit
+#' @param object a model fitted by reg()
 #' @param newdata data frame (default: the fitting data)
 #' @param re.form NULL (include all random effects), NA or ~0 (population level), or a formula
 #'   naming the random-effects terms to include. Penalized smooths are always included.
@@ -497,7 +497,7 @@ cond_var <- function(fit) {
 
 #' Simulate responses from a fitted model
 #'
-#' @param object an regfit
+#' @param object a model fitted by reg()
 #' @param nsim number of simulated responses
 #' @param seed random seed
 #' @param re.form NA (default: new random effects drawn from their distribution) or NULL

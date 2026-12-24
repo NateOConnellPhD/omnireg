@@ -7,7 +7,7 @@
 \method{simulate}{regfit}(object, nsim = 1, seed = NULL, re.form = NA, ...)
 }
 \arguments{
-\item{object}{an regfit}
+\item{object}{a model fitted by reg()}
 
 \item{nsim}{number of simulated responses}
 

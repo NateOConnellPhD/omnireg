@@ -28,7 +28,7 @@ smooth_cov <- function(fit, unconditional = FALSE, part = "cond") {
 }
 
 # evaluation grid for one smooth: its variables over their ranges, by-variable at its level (or 1)
-smooth_grid <- function(fit, s1, n, n2, too.far) {
+smooth_grid <- function(fit, s1, n, n2, too_far) {
   sm <- s1$sm; d <- fit$frame$data; vars <- sm$term
   if (length(vars) > 2 || inherits(sm, c("random.effect", "fs.interaction", "mrf.smooth"))) return(NULL)
   if (any(!vapply(vars, function(v) is.numeric(d[[v]]), NA))) return(NULL)
@@ -39,8 +39,8 @@ smooth_grid <- function(fit, s1, n, n2, too.far) {
     r1 <- range(d[[vars[1]]][rows]); r2 <- range(d[[vars[2]]][rows])
     g1 <- seq(r1[1], r1[2], length.out = n2); g2 <- seq(r2[1], r2[2], length.out = n2)
     g <- expand.grid(g1, g2); names(g) <- vars
-    if (is.finite(too.far) && too.far > 0) {
-      far <- sl_exclude_too_far(g[[1]], g[[2]], d[[vars[1]]][rows], d[[vars[2]]][rows], dist = too.far)
+    if (is.finite(too_far) && too_far > 0) {
+      far <- sl_exclude_too_far(g[[1]], g[[2]], d[[vars[1]]][rows], d[[vars[2]]][rows], dist = too_far)
       g <- g[!far, , drop = FALSE]
     }
   }
@@ -54,12 +54,12 @@ smooth_grid <- function(fit, s1, n, n2, too.far) {
 #' identifiability constraint) with pointwise intervals from the joint covariance of its
 #' coefficients, null-space columns included.
 #'
-#' @param fit an regfit with smooth terms
+#' @param fit a model fitted by reg() with smooth terms
 #' @param term smooth labels (as in \code{reg_smooths()}); default all one- and two-variable smooths
 #' @param n grid points for one-variable smooths
 #' @param n2 grid points per axis for two-variable smooths
 #' @param level interval level
-#' @param too.far for two-variable smooths, drop grid points farther than this from any observation
+#' @param too_far for two-variable smooths, drop grid points farther than this from any observation
 #'   (axes scaled to the unit square; 0 keeps every point)
 #' @param unconditional use the covariance corrected for smoothing-parameter uncertainty (Wood, Pya
 #'   and Saefken 2016) when the fit has it
@@ -68,7 +68,7 @@ smooth_grid <- function(fit, s1, n, n2, too.far) {
 #' @return a data frame: smooth, the smooth's variables, by (level of a factor by-variable),
 #'   estimate, std.error, conf.low, conf.high
 #' @export
-reg_smooth_estimates <- function(fit, term = NULL, n = 200, n2 = 60, level = 0.95, too.far = 0.1, unconditional = FALSE,
+reg_smooth_estimates <- function(fit, term = NULL, n = 200, n2 = 60, level = 0.95, too_far = 0.1, unconditional = FALSE,
                                  part = c("cond", "zi", "disp")) {
   part <- match.arg(part)
   si <- smooth_index(fit, part); if (!length(si)) stop("the model has no smooth terms in this part")
@@ -77,7 +77,7 @@ reg_smooth_estimates <- function(fit, term = NULL, n = 200, n2 = 60, level = 0.9
   bsc <- smooth_cov(fit, unconditional, part); z <- stats::qnorm(1 - (1 - level) / 2)
   out <- lapply(term, function(lab) {
     s1 <- smooth_obj(fit, si[[lab]]$terms[1])
-    g <- smooth_grid(fit, s1, n, n2, too.far); if (is.null(g)) return(NULL)
+    g <- smooth_grid(fit, s1, n, n2, too_far); if (is.null(g)) return(NULL)
     Xs <- smooth_design(fit, lab, g, part); nm <- colnames(Xs)
     est <- drop(Xs %*% bsc$est[nm]); se <- sqrt(pmax(rowSums((Xs %*% bsc$V[nm, nm, drop = FALSE]) * Xs), 0))
     vars <- s1$sm$term
@@ -105,7 +105,7 @@ rbind_fill <- function(dl, fixed) {
 #' maximum absolute standardized deviation over the grid, from draws of the coefficients' joint
 #' normal distribution (Ruppert, Wand and Carroll 2003).
 #'
-#' @param fit an regfit with smooth terms
+#' @param fit a model fitted by reg() with smooth terms
 #' @param term smooth labels; default every one-variable smooth
 #' @param order 1 or 2
 #' @param n grid points
@@ -154,7 +154,7 @@ reg_derivatives <- function(fit, term = NULL, order = 1, n = 200, level = 0.95, 
 }
 
 # one ggplot per smooth: line and band (one variable), filled contours (two variables)
-smooth_plots <- function(fit, term = NULL, level = 0.95, residuals = FALSE, n = 200, n2 = 60, too.far = 0.1, unconditional = FALSE, rug = TRUE,
+smooth_plots <- function(fit, term = NULL, level = 0.95, residuals = FALSE, n = 200, n2 = 60, too_far = 0.1, unconditional = FALSE, rug = TRUE,
                          part = "cond") {
   si <- smooth_index(fit, part); if (!length(si)) stop("the model has no smooth terms in this part")
   if (is.null(term)) term <- names(si)
@@ -163,7 +163,7 @@ smooth_plots <- function(fit, term = NULL, level = 0.95, residuals = FALSE, n = 
   wr <- if (residuals && part == "cond") tryCatch(resid_core(fit, "working"), error = function(e) NULL) else NULL
   plots <- list()
   for (lab in term) {
-    es <- tryCatch(reg_smooth_estimates(fit, lab, n, n2, level, too.far, unconditional, part), error = function(e) NULL)
+    es <- tryCatch(reg_smooth_estimates(fit, lab, n, n2, level, too_far, unconditional, part), error = function(e) NULL)
     if (is.null(es)) next
     s1 <- smooth_obj(fit, si[[lab]]$terms[1]); vars <- s1$sm$term
     ttl <- paste0(if (part != "cond") paste0(part, ": "), if (!is.null(edf)) sprintf("%s  (edf %.2f)", lab, edf[[lab]]) else lab)

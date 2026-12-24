@@ -144,7 +144,7 @@ smooth_re_test <- function(fit, lab, bsc, res.df, part = "cond") {
 #' (Ref.df), and Wood's (2013) Wald-type test that the whole smooth (null-space columns included)
 #' is zero, as in \code{mgcv::summary.gam}. With an estimated scale (Gaussian) the statistic is an F
 #' value; otherwise a chi-square value.
-#' @param fit an regfit with smooth terms
+#' @param fit a model fitted by reg() with smooth terms
 #' @param part "cond" (the model for the mean), "zi" (zero-inflation or hurdle model) or "disp" (dispersion model)
 #' @return a data frame: term, edf, ref.df, statistic, p.value (attribute "statistic": "F" or "Chi.sq")
 #' @export

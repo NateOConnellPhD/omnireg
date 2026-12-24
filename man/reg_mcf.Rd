@@ -24,7 +24,7 @@ each subject at risk over its observation windows (counting-process rows \code{S
 subject, or one row \code{Surv(stop, event)} per event gap), for each group of the right-hand side, with the robust
 variance of Lawless and Nadeau (1995) (each subject's residual process summed over its rows), pointwise intervals on
 the log scale, and each group's difference from the first. It is Aalen's additive model with an intercept only,
-clustered by subject, computed by the same one-sweep engine as \code{\link[=aalen_reg]{aalen_reg()}}.
+clustered by subject, computed by the same one-sweep engine as \code{\link[=aalen]{aalen()}}.
 }
 \examples{
 set.seed(1)

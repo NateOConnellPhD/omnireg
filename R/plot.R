@@ -8,7 +8,7 @@ reg_theme <- function() ggplot2::theme_bw(base_size = 11) +
                  legend.position = "bottom")
 
 #' Conditional modes of the random effects with their conditional SDs
-#' @param fit an regfit
+#' @param fit a model fitted by reg()
 #' @export
 reg_ranef <- function(fit) {
   if (fit$nore) return(list())
@@ -31,7 +31,7 @@ reg_ranef <- function(fit) {
 
 #' Plot a fitted model
 #'
-#' @param x an regfit
+#' @param x a reg() fit
 #' @param type "forest" (fixed effects with CIs), "ranef" (caterpillar plot of random effects),
 #'   "diagnostics" (residuals vs fitted, normal QQ, scale-location, random-effects QQ),
 #'   "curve" (effect of one numeric predictor, e.g. a spline or smooth, with a CI band),
@@ -54,7 +54,7 @@ reg_ranef <- function(fit) {
 #' @param data for type = "curve": add the data (partial residuals for gaussian models, binned observed means
 #'   otherwise)
 #' @param ... passed to effects() for type = "effects"; for type = "smooths": term, residuals (add
-#'   partial residuals), n2, too.far, unconditional, rug, part ("cond", "zi", "disp"); for type = "derivatives": term, order,
+#'   partial residuals), n2, too_far, unconditional, rug, part ("cond", "zi", "disp"); for type = "derivatives": term, order,
 #'   interval ("pointwise" or "simultaneous"), nsim, seed
 #' @return a ggplot object (a list of them for diagnostics)
 #' @export
