@@ -791,43 +791,61 @@ law_moments <- function(M, prob) {
 # standard error of a partition's curve from its folds (weighted spread of the fold means over
 # K - 1), root mean square over partitions.
 # Ridge cross-validation for squared error (alpha = 0, an intercept, equal penalty factors, no limits or exclusions,
-# a dense design): with Z = U D V' the training set's centered, standardized and weighted design, the coefficients at
-# every penalty are V diag(d / (d^2 + n lambda / s_y)) U'y. The engine, like glmnet, fits squared error on the
-# response divided by its SD s_y, so its ridge penalty lambda acts as lambda / s_y on the response's own scale. A
-# fold's whole path then costs one eigendecomposition instead of a coordinate-descent fit per penalty.
+# a dense design with at most 500 columns and at least as many rows): every training set's whole path in closed form.
+# The weighted sums of each fold (counts, sums and cross-products of the predictors and the response, taken once
+# over the data after centering at the full-data means) give each training set's centered, standardized Gram matrix
+# Z'Z and Z'y by subtraction; with Z'Z = V diag(d^2) V' the coefficients at every penalty are
+# V diag(1 / (d^2 + n lambda / s_y)) V'Z'y. The engine, like glmnet, fits squared error on the response divided by its
+# SD s_y, so its ridge penalty lambda acts as lambda / s_y on the response's own scale. A fold then costs one
+# eigendecomposition of a p x p matrix instead of a coordinate-descent fit per penalty.
 ridge_svd_ok <- function(x, sp, off) {
-  isTRUE(getOption("omnireg.ridge_svd", TRUE)) && is.matrix(x) && sp$family == 0L && sp$penalty == 0L && sp$alpha == 0 &&
-    isTRUE(sp$intercept) && !any(sp$exclude) && all(is.infinite(sp$lower)) && all(is.infinite(sp$upper)) &&
-    length(off) == 0 && diff(range(sp$pf)) < 1e-12
+  isTRUE(getOption("omnireg.ridge_svd", TRUE)) && is.matrix(x) && ncol(x) <= 500 && nrow(x) >= 2 * ncol(x) &&
+    sp$family == 0L && sp$penalty == 0L && sp$alpha == 0 && isTRUE(sp$intercept) && !any(sp$exclude) &&
+    all(is.infinite(sp$lower)) && all(is.infinite(sp$upper)) && length(off) == 0 && diff(range(sp$pf)) < 1e-12
 }
 
 ridge_cv_svd <- function(x, y, w, sp, foldid, lambda) {
   n <- nrow(x); p <- ncol(x); K <- max(foldid); R <- ncol(foldid); L <- length(lambda)
+  mx <- colSums(x * w) / sum(w); my <- sum(w * y) / sum(w)
+  xc <- x - rep(mx, each = n); yc <- y - my                      # centered at the full-data means (less cancellation)
   FL <- array(0, c(L, K, R)); FW <- matrix(0, K, R)
-  for (r in seq_len(R)) for (k in seq_len(K)) {
-    te <- which(foldid[, r] == k); tr <- which(foldid[, r] != k)
-    wt <- w[tr]; wt <- wt / mean(wt); nt <- length(tr)
-    xt <- x[tr, , drop = FALSE]
-    xm <- colSums(xt * wt) / nt; ym <- sum(wt * y[tr]) / nt
-    Z <- xt - rep(xm, each = nt)
-    sd <- if (sp$standardize) sqrt(colSums(wt * Z^2) / nt) else rep(1, p)
-    use <- which(sd > 0)
-    sw <- sqrt(wt)
-    yc <- sw * (y[tr] - ym); sy <- sqrt(sum(yc^2) / nt)
-    b <- lava_basis((Z[, use, drop = FALSE] * sw) / rep(sd[use], each = nt), yc)
-    B <- matrix(0, p, L)
-    if (length(b$d)) B[use, ] <- (b$V %*% (outer(b$d * b$uy, rep(1, L)) / outer(b$d^2, nt * lambda / sy, "+"))) / sd[use]
-    a0 <- ym - drop(crossprod(xm, B))
-    pred <- x[te, , drop = FALSE] %*% B + rep(a0, each = length(te))
-    FL[, k, r] <- colSums(w[te] * (y[te] - pred)^2)
-    FW[k, r] <- sum(w[te])
+  for (r in seq_len(R)) {
+    f <- foldid[, r]
+    S <- lapply(seq_len(K), function(k) {
+      i <- which(f == k); wi <- w[i]; xi <- xc[i, , drop = FALSE]
+      list(W = sum(wi), Sx = colSums(xi * wi), Sxx = crossprod(xi * sqrt(wi)), Sxy = drop(crossprod(xi, wi * yc[i])),
+           Sy = sum(wi * yc[i]), Syy = sum(wi * yc[i]^2), n = length(i))
+    })
+    tot <- Reduce(function(a, b) Map(`+`, a, b), S)
+    for (k in seq_len(K)) {
+      te <- which(f == k)
+      W <- tot$W - S[[k]]$W; nt <- tot$n - S[[k]]$n
+      Sx <- tot$Sx - S[[k]]$Sx; Sy <- tot$Sy - S[[k]]$Sy
+      xm <- Sx / W; ym <- Sy / W
+      Cxx <- (tot$Sxx - S[[k]]$Sxx - tcrossprod(Sx) / W) * (nt / W)
+      Cxy <- (tot$Sxy - S[[k]]$Sxy - Sx * Sy / W) * (nt / W)
+      syy <- (tot$Syy - S[[k]]$Syy - Sy^2 / W) * (nt / W)
+      sd <- if (sp$standardize) sqrt(pmax(diag(Cxx), 0) / nt) else rep(1, p)
+      use <- which(sd > 1e-10 * pmax(1, abs(xm + mx)))
+      G <- Cxx[use, use, drop = FALSE] / tcrossprod(sd[use])
+      e <- eigen(G, symmetric = TRUE)
+      d2 <- pmax(e$values, 0); V <- e$vectors
+      vzy <- drop(crossprod(V, Cxy[use] / sd[use]))
+      sy <- sqrt(syy / nt)
+      B <- matrix(0, p, L)
+      B[use, ] <- (V %*% (outer(vzy, rep(1, L)) / outer(d2, nt * lambda / sy, "+"))) / sd[use]
+      a0 <- (ym + my) - drop(crossprod(xm + mx, B))
+      pred <- x[te, , drop = FALSE] %*% B + rep(a0, each = length(te))
+      FL[, k, r] <- colSums(w[te] * (y[te] - pred)^2)
+      FW[k, r] <- sum(w[te])
+    }
   }
   list(curves = t(apply(FL, c(1, 3), sum)) / colSums(FW), fold.loss = FL, fold.weight = FW)
 }
 
 pen_cvstd <- function(x, resp, w, sp, nfolds = 10, nrep = 1, rule = c("min", "1se"), lambda = NULL, nlambda = 100,
                       lambda.min.ratio = NULL, foldid = NULL, groups = NULL, stratify = FALSE, nthreads = NULL, vnames = NULL,
-                      fitter = NULL, ycls = NULL) {
+                      fitter = NULL, ycls = NULL, stop_after = 10) {
   rule <- match.arg(rule)
   n <- nrow(x); p <- ncol(x)
   vnames <- vnames %||% pen_colnames(x)
@@ -851,15 +869,33 @@ pen_cvstd <- function(x, resp, w, sp, nfolds = 10, nrep = 1, rule = c("min", "1s
                      nlambda, lambda.min.ratio, vnames = vnames)
     cv <- ridge_cv_svd(x, y, w, sp, foldid, full$lambda)
     cv$full <- full; cv$grid <- full$lambda; cv$maxit <- 0
-  } else if (is.null(lambda)) {
-    lmr <- lambda.min.ratio %||% (if (n < p) 0.01 else 1e-4)
-    cv <- pen_cv_default_cpp(x, y, w, sp, foldid, as.integer(nlambda), lmr, nthreads, off)
-    cv$full <- as_pen_path(cv$full, p, vnames, sw = sum(w))
   } else {
-    lambda <- sort(unique(as.numeric(lambda)), decreasing = TRUE)
-    cv <- pen_cv_curves_cpp(x, y, w, sp, foldid, lambda, nthreads, TRUE, off, numeric(0))
-    cv$grid <- lambda[seq_len(ncol(cv$curves))]
-    cv$full <- as_pen_path(cv$full, p, vnames, sw = sum(w))
+    # fold paths stop stop_after grid points past the minimum of each partition's curve (the C++ engine's
+    # task_data_stop); if the averaged curve's minimum then lies within stop_after points of where the partitions
+    # stopped, the curves are recomputed over the whole grid
+    run_cv <- function(stop) {
+      spc <- sp; spc$cv_stop <- as.integer(stop)
+      if (is.null(lambda)) {
+        lmr <- lambda.min.ratio %||% (if (n < p) 0.01 else 1e-4)
+        cv <- pen_cv_default_cpp(x, y, w, spc, foldid, as.integer(nlambda), lmr, nthreads, off)
+      } else {
+        lam <- sort(unique(as.numeric(lambda)), decreasing = TRUE)
+        cv <- pen_cv_curves_cpp(x, y, w, spc, foldid, lam, nthreads, TRUE, off, numeric(0))
+        cv$grid <- lam[seq_len(ncol(cv$curves))]
+      }
+      cv$full <- as_pen_path(cv$full, p, vnames, sw = sum(w))
+      cv
+    }
+    stop <- if (is.numeric(stop_after) && length(stop_after) == 1 && is.finite(stop_after) && stop_after >= 1) stop_after else 0
+    cv <- run_cv(stop)
+    if (stop > 0) {
+      Lc <- min(ncol(cv$curves), length(cv$full$lambda))
+      okc <- colSums(is.na(cv$curves[, seq_len(Lc), drop = FALSE])) == 0
+      if (any(okc) && !all(okc)) {
+        reach <- max(which(okc)); cm <- colMeans(cv$curves[, seq_len(reach), drop = FALSE])
+        if (reach - which.min(cm) < stop) cv <- run_cv(0)
+      }
+    }
   }
   if (sum(cv$maxit) > 0) warning("the fit did not converge within maxit passes in ", sum(cv$maxit), " fold fits; increase maxit", call. = FALSE)
   curves <- cv$curves

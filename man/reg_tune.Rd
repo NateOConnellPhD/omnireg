@@ -20,7 +20,8 @@ reg_tune(
   groups = NULL,
   stratify = FALSE,
   nsim = 5000,
-  nthreads = NULL
+  nthreads = NULL,
+  stop_after = 10
 )
 }
 \arguments{
@@ -59,6 +60,12 @@ that a rerun reports a competing minimum (O'Connell)}
 \item{nsim}{Monte Carlo draws for the grid law (O'Connell)}
 
 \item{nthreads}{number of threads (default \code{getOption("omnireg.threads")}, else the physical cores)}
+
+\item{stop_after}{cross-validation (\code{"cv"}, and lava's): the fold paths of a partition stop once the minimum of its
+curve lies this many grid points behind them, so the small-penalty end of the grid, where the fits are slowest, is
+fitted only when it can hold the minimum; if the averaged curve's minimum then falls within this many points of
+where the partitions stopped, the whole grid is fitted. \code{Inf} fits the whole grid. Not used by O'Connell's
+procedure, whose certification reads the whole grid.}
 }
 \value{
 a tuning specification (class \code{"reg_tune"})

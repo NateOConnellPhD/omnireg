@@ -36,6 +36,7 @@ inline pen::Settings read_settings(const List& s) {
   S.pmax = as<int>(s["pmax"]);
   S.covariance = as<bool>(s["covariance"]);
   if (s.containsElementNamed("polish")) S.polish = as<bool>(s["polish"]);
+  if (s.containsElementNamed("cv_stop")) S.cv_stop = as<int>(s["cv_stop"]);
   if (s.containsElementNamed("warm") && !Rf_isNull(s["warm"])) S.warm = as<std::vector<double>>(s["warm"]);
   S.pmin = as<double>(s["pmin"]);
   S.early_stop = as<bool>(s["early_stop"]);

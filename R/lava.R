@@ -31,10 +31,8 @@
 #'   Details)
 #' @param nlambda2 lava: number of values in the default grid of `lambda2`
 #' @param sigma lava with `tune = "sure"`: the error SD (default: estimated, see [reg_tune()])
-#' @param stop_after lava cross-validation: at each `lambda2` the fold paths stop once the minimum of the curve lies this
-#'   many grid points behind (`Inf` runs the whole grid)
 #' @export
-lava <- function(lambda2 = NULL, nlambda2 = 10, sigma = NULL, stop_after = 10, ...) {
+lava <- function(lambda2 = NULL, nlambda2 = 10, sigma = NULL, ...) {
   bad <- intersect(names(list(...)), c("lower.limits", "upper.limits", "dfmax", "pmax", "type.gaussian", "early.stop",
                                        "ranef", "ranef.factor", "pql", "exclude"))
   if (length(bad)) stop("not used by lava(): ", paste(bad, collapse = ", "))
@@ -44,8 +42,7 @@ lava <- function(lambda2 = NULL, nlambda2 = 10, sigma = NULL, stop_after = 10, .
   if (!is.null(sigma) && (!is.numeric(sigma) || length(sigma) != 1 || !(sigma > 0))) stop("sigma must be a positive number")
   pen <- new_penalty("lava", alpha = 1, ...)
   pen[["lambda2"]] <- if (is.null(lambda2)) NULL else sort(unique(as.numeric(lambda2)), decreasing = TRUE)
-  if (!is.numeric(stop_after) || length(stop_after) != 1 || !(stop_after >= 1)) stop("stop_after must be a number of grid points (at least 1, or Inf)")
-  pen$nlambda2 <- as.integer(nlambda2); pen$sigma <- sigma; pen$stop_after <- stop_after
+  pen$nlambda2 <- as.integer(nlambda2); pen$sigma <- sigma
   pen
 }
 
@@ -255,7 +252,7 @@ lava_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercept =
 # K-fold cross-validation over the grid (folds as in reg_tune: balanced random partitions, groups kept together,
 # repeated partitions averaged); the loss is the weighted squared prediction error of the held-out rows. At each
 # lambda2 the fold paths advance together in blocks of 10 penalties, each from its previous solution, and stop once
-# the curve's minimum lies pen$stop_after grid points behind (the small-penalty end, where coordinate descent is slowest,
+# the curve's minimum lies reg_tune(stop_after) grid points behind (the small-penalty end, where coordinate descent is slowest,
 # is not reached when it cannot be selected); the first partition sets where the others stop.
 lava_cv <- function(x, y, w, off, intercept, pen, l2, l1, tune, n, standardize) {
   if (inherits(x, "sparseMatrix")) x <- as.matrix(x)
@@ -267,7 +264,7 @@ lava_cv <- function(x, y, w, off, intercept, pen, l2, l1, tune, n, standardize) 
     fold_drawer(n, K, FALSE, NULL, tune$groups, FALSE)(tune$nrep %||% 1)
   }
   K <- max(foldid); R <- ncol(foldid); J <- length(l2); L <- max(lengths(l1))
-  stopk <- pen$stop_after %||% 10L; blk <- 10L
+  stopk <- tune$stop_after %||% 10; blk <- 10L
   loss <- array(NA_real_, c(L, J, K, R)); fw <- matrix(0, K, R)
   upto <- rep(NA_integer_, J)
   for (r in seq_len(R)) {
@@ -301,6 +298,12 @@ lava_cv <- function(x, y, w, off, intercept, pen, l2, l1, tune, n, standardize) 
   }
   curves <- apply(loss, c(1, 2, 4), sum) / rep(colSums(fw), each = L * J)      # L x J x R
   cvm <- apply(curves, c(1, 2), mean)
+  # with several partitions the first set where the others stopped; if the averaged curve's minimum lies within
+  # stop_after points of that, the whole grid is fitted
+  if (R > 1 && is.finite(stopk)) {
+    edge <- vapply(seq_len(J), function(j) upto[j] < length(l1[[j]]) && upto[j] - which.min(cvm[seq_len(upto[j]), j]) < stopk, NA)
+    if (any(edge)) { tune$stop_after <- Inf; tune$foldid <- foldid; return(lava_cv(x, y, w, off, intercept, pen, l2, l1, tune, n, standardize)) }
+  }
   # fold-level standard error, averaged over partitions
   v <- array(0, c(L, J, R))
   for (r in seq_len(R)) {

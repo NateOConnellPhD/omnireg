@@ -68,7 +68,7 @@ pen_settings <- function(p, fam, penalty = "lasso", alpha = 1, gamma = NULL, int
        fdev = if (any(lo == 0 | hi == 0)) 0 else fdev, devmax = devmax, mnlam = as.integer(mnlam),
        dfmax = as.integer(min(dfmax, .Machine$integer.max)), pmax = as.integer(min(pmax, .Machine$integer.max)),
        covariance = isTRUE(covariance), pmin = pmin, early_stop = isTRUE(early.stop),
-       nclass = as.integer(nclass), grouped = isTRUE(grouped))
+       nclass = as.integer(nclass), grouped = isTRUE(grouped), cv_stop = 0L)
 }
 
 # A path from the engine; lambda NULL gives the default sequence.

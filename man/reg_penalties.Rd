@@ -13,7 +13,7 @@
 \alias{adaptive_lasso}
 \title{Penalties for penalized regression}
 \usage{
-lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, stop_after = 10, ...)
+lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, ...)
 
 lasso(...)
 
@@ -51,9 +51,6 @@ Details)}
 \item{nlambda2}{lava: number of values in the default grid of \code{lambda2}}
 
 \item{sigma}{lava with \code{tune = "sure"}: the error SD (default: estimated, see \code{\link[=reg_tune]{reg_tune()}})}
-
-\item{stop_after}{lava cross-validation: at each \code{lambda2} the fold paths stop once the minimum of the curve lies this
-many grid points behind (\code{Inf} runs the whole grid)}
 
 \item{...}{shared penalty arguments listed above}
 

@@ -296,7 +296,9 @@ reg(y ~ x1 + x2 + x3 + (1 + x1 + x2 || id), d, family = poisson,          # fixe
 - **Engine:** coordinate descent on standardized predictors (Friedman, Hastie and Tibshirani 2010) with
   sequential strong rules (Tibshirani et al. 2012) and bound-based optimality checks, in C++, dense or
   sparse predictors without densifying. Squared error uses covariance updates whose cross-product columns
-  are computed only for predictors that move. GLMs use IRLS with step halving on the penalized objective
+  are computed only for predictors that move. Cross-validation stops each partition's fold paths a few grid points past the minimum of its curve
+  (`reg_tune(stop_after)`), and squared-error ridge cross-validation takes each training set's whole path in closed
+  form from fold-block sums and one eigendecomposition. GLMs use IRLS with step halving on the penalized objective
   and AVX2 kernels for the inner products and for exp and log1p. Cox models take Newton steps with the
   exact Hessian of the partial likelihood: rows are sorted by time once, a Hessian-vector product costs two
   passes over the data, and the Hessian is reused until the linear predictor moves; this cuts the outer

@@ -1177,6 +1177,9 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
   res.maxit_hits.assign(R, 0);
   std::vector<std::vector<int>> fold_nfit(R);
   std::vector<int> slope_fail(R, 0);
+  std::vector<char> stopped(R, 0);         // partitions whose fold paths stopped past the minimum (task_data_stop)
+  const bool stop_ok = S.cv_stop > 0 && NS == 0 && !S.polish &&
+                       (S.family == GAUSS || S.family == BINOM || S.family == POIS || S.family == GLM);
   std::atomic<int> Lstop(full_mode == 2 ? std::numeric_limits<int>::max() : L);
   std::atomic<int> next(0);
   std::atomic<bool> abort(false);
@@ -1676,6 +1679,143 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
     }
   };
 
+  // Cross-validation that stops past the minimum (S.cv_stop = M > 0; no slope points, coordinate descent). The
+  // folds of a partition are fitted in turn: the first until the minimum of its own validation loss lies M grid
+  // points behind, the others to the same point. Then, while the partition's curve has its minimum fewer than M
+  // points from the end of what was fitted, every fold continues from its last solution to 2 M points past the
+  // curve's current minimum. The small-penalty end of the grid, where the fits are slowest, is fitted only when it
+  // can hold the minimum; a path continued from its last solution agrees with an uninterrupted one to the
+  // convergence threshold.
+  auto task_data_stop = [&](int r, const Layout& Lo, double* cr, std::vector<int>& nfits, Scratch& sc) {
+    std::vector<double>& Xr = sc.Xr; std::vector<double>& yr = sc.yr; std::vector<double>& wr = sc.wr; std::vector<double>& orr = sc.orr;
+    yr.resize(n); wr.resize(n); orr.resize(off ? n : 0);
+    for (int t = 0; t < n; ++t) { yr[t] = y[Lo.order[t]]; wr[t] = w[Lo.order[t]]; if (off) orr[t] = off[Lo.order[t]]; }
+    if (!in.sparse) {
+      Xr.resize(static_cast<size_t>(n) * p);
+      for (int j = 0; j < p; ++j) {
+        const double* xj = in.x + static_cast<size_t>(j) * n;
+        double* dst = Xr.data() + static_cast<size_t>(j) * n;
+        for (int t = 0; t < n; ++t) dst[t] = xj[Lo.order[t]];
+      }
+    }
+    const int K = Lo.K, M = S.cv_stop;
+    std::vector<std::vector<double>> lastb(K);
+    std::vector<double> lastb0(K, 0.0);
+    std::vector<int> reach(K, 0);
+    std::vector<double> beta(p), prev, eta, ytr, wtr, otr, vx, lta, ltb;
+    std::vector<int> rowmap(n), vp(p + 1), vi;
+    // fold k on the grid points [m0, m1), from its last solution when m0 > 0; own: stop by the fold's own curve
+    auto fit_fold = [&](int k, int m0, int m1, bool own) {
+      const int v0 = Lo.start[k], nv = Lo.start[k + 1] - v0;
+      Prob Psp;
+      Prob& P = in.sparse ? Psp : sc.P;
+      if (!in.sparse) {
+        std::vector<Seg> seg;
+        if (v0 > 0) seg.push_back({0, v0});
+        if (v0 + nv < n) seg.push_back({v0 + nv, n - v0 - nv});
+        prepare_dense(Xr.data(), n, p, seg, yr.data(), 1, wr.data(), off ? orr.data() : nullptr, 1, S, P);
+      } else {
+        for (int i = 0; i < n; ++i) { const int t = Lo.pos[i]; rowmap[i] = t < v0 ? t : (t >= v0 + nv ? t - nv : -1); }
+        ytr.assign(yr.begin(), yr.begin() + v0); ytr.insert(ytr.end(), yr.begin() + v0 + nv, yr.end());
+        wtr.assign(wr.begin(), wr.begin() + v0); wtr.insert(wtr.end(), wr.begin() + v0 + nv, wr.end());
+        if (off) { otr.assign(orr.begin(), orr.begin() + v0); otr.insert(otr.end(), orr.begin() + v0 + nv, orr.end()); }
+        prepare_sparse(in.xp.begin(), in.xi.begin(), in.xx.begin(), p, rowmap, n - nv, ytr.data(), 1, wtr.data(),
+                       off ? otr.data() : nullptr, 1, S, P);
+        vi.clear(); vx.clear(); vp[0] = 0;
+        for (int j = 0; j < p; ++j) {
+          for (int e = in.xp[j]; e < in.xp[j + 1]; ++e) {
+            const int t = Lo.pos[in.xi[e]];
+            if (t >= v0 && t < v0 + nv) { vi.push_back(t - v0); vx.push_back(in.xx[e]); }
+          }
+          vp[j + 1] = static_cast<int>(vi.size());
+        }
+      }
+      if (m0 == 0) { double sw = 0.0; for (int t = v0; t < v0 + nv; ++t) sw += wr[t]; res.fw[static_cast<size_t>(r) * Kmax + k] = sw; }
+      eta.assign(nv, 0.0);
+      if (off) std::copy(orr.begin() + v0, orr.begin() + v0 + nv, eta.begin());
+      prev.assign(p, 0.0);
+      double pa0 = 0.0;
+      CovView cview;
+      const double ysc = S.family == GAUSS ? P.ys : 1.0;
+      auto axpy_col = [&](double* dst, double c, int j) {
+        if (!in.sparse) penk::axpy(dst, c, Xr.data() + static_cast<size_t>(j) * n + v0, nv);
+        else for (int e = vp[j]; e < vp[j + 1]; ++e) dst[vi[e]] += c * vx[e];
+      };
+      Start st;
+      const Start* stp = nullptr;
+      if (m0 > 0) {
+        // continue from the last solution; the validation predictions at it
+        st.b = lastb[k]; st.b0.assign(1, lastb0[k]); st.lam = mlam[m0 - 1] / ysc; stp = &st;
+        double a0;
+        to_original(P, S, st.b.data(), lastb0[k], P.ym, ysc, beta.data(), a0);
+        for (int j = 0; j < p; ++j) if (beta[j] != 0.0) { axpy_col(eta.data(), beta[j], j); prev[j] = beta[j]; }
+        if (a0 != 0.0) { for (int t = 0; t < nv; ++t) eta[t] += a0; pa0 = a0; }
+      } else if (S.warm.size() == static_cast<size_t>(p) + 1) {
+        st.b.assign(p, 0.0);
+        double c0 = S.warm[0];
+        for (int j = 0; j < p; ++j) if (P.use[j] && S.warm[j + 1] != 0.0) { st.b[j] = S.warm[j + 1] * P.s[j] / ysc; c0 += S.warm[j + 1] * P.c[j]; }
+        st.b0.assign(1, S.family == GAUSS ? 0.0 : c0);
+        st.lam = mlam[0] / ysc; stp = &st;
+      }
+      double best = std::numeric_limits<double>::infinity();
+      int ibest = -1;
+      auto cb = [&](int q, const std::vector<double>& b, double b0) {
+        const int m = m0 + q;
+        double a0;
+        to_original(P, S, b.data(), b0, P.ym, ysc, beta.data(), a0);
+        for (int j = 0; j < p; ++j) {
+          const double d = beta[j] - prev[j];
+          if (d == 0.0) continue;
+          axpy_col(eta.data(), d, j);
+          prev[j] = beta[j];
+        }
+        const double da = a0 - pa0;
+        if (da != 0.0) { for (int t = 0; t < nv; ++t) eta[t] += da; pa0 = a0; }
+        const double lv = loss(yr.data() + v0, wr.data() + v0, eta.data(), nv, lta, ltb);
+        cr[m] += lv;
+        res.fcur[(static_cast<size_t>(r) * Kmax + k) * L + m] = lv;
+        lastb[k] = b; lastb0[k] = b0; reach[k] = m + 1;
+        if (own) {
+          if (lv < best) { best = lv; ibest = m; }
+          if (m - ibest >= M) return false;
+        }
+        return full_mode != 2 || m + 1 < Lstop.load(std::memory_order_relaxed);
+      };
+      const std::vector<double> sub(mlam.begin() + m0, mlam.begin() + m1);
+      Path out;
+      penr::run_path(P, S, sub, static_cast<int>(sub.size()), 1.0, stp, false, out, cb, &cview);
+      if (out.err != 0) res.maxit_hits[r]++;
+    };
+    int first = -1;
+    for (int k = 0; k < K; ++k) {
+      if (Lo.start[k + 1] == Lo.start[k]) continue;
+      if (first < 0) { first = k; fit_fold(k, 0, ML, true); }
+      else fit_fold(k, 0, std::max(1, reach[first]), false);
+    }
+    if (first >= 0) {
+      for (;;) {
+        int common = ML;
+        for (int k = 0; k < K; ++k) if (Lo.start[k + 1] > Lo.start[k]) common = std::min(common, reach[k]);
+        if (common >= ML || common == 0) break;
+        double best = std::numeric_limits<double>::infinity();
+        int ib = 0;
+        for (int m = 0; m < common; ++m) if (cr[m] < best) { best = cr[m]; ib = m; }
+        if (common - 1 - ib >= M) break;
+        const int nxt = std::min(ML, ib + 1 + 2 * M);
+        bool moved = false;
+        for (int k = 0; k < K; ++k) {
+          if (Lo.start[k + 1] == Lo.start[k] || reach[k] >= nxt) continue;
+          const int before = reach[k];
+          fit_fold(k, reach[k], nxt, false);
+          if (reach[k] > before) moved = true;
+        }
+        if (!moved) break;
+      }
+    }
+    for (int k = 0; k < K; ++k) if (Lo.start[k + 1] > Lo.start[k]) nfits.push_back(reach[k]);
+    stopped[r] = 1;
+  };
+
   auto task = [&](int r, Scratch& sc) {
     Layout Lo;
     layout(fold.data() + static_cast<size_t>(r) * n, n, Lo);
@@ -1684,6 +1824,7 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
     double* sv = res.sval.data() + static_cast<size_t>(r) * NS;
     std::vector<int> nfits;
     if (block || block2) task_block(r, Lo, cr, sr, sv, nfits, sc.xa);
+    else if (stop_ok) task_data_stop(r, Lo, cr, nfits, sc);
     else task_data(r, Lo, cr, sr, sv, nfits, sc);
     fold_nfit[r] = nfits;
   };
@@ -1739,7 +1880,7 @@ inline void cv_run(const penr::XIn& in, const double* y, const double* w, const 
     int mn = ML;
     for (int nf : fold_nfit[r]) mn = std::min(mn, nf);
     const int gmn = grid_reached[mn];
-    for (int nf : fold_nfit[r]) if (grid_reached[nf] < res.L) res.short_paths[r]++;
+    if (!stopped[r]) for (int nf : fold_nfit[r]) if (grid_reached[nf] < res.L) res.short_paths[r]++;
     double* cr = res.cur.data() + static_cast<size_t>(r) * L;
     for (int m = 0; m < res.L; ++m) cr[m] = m < gmn ? cr[m] / wtot : NA_REAL;
     double* sr = res.slo.data() + static_cast<size_t>(r) * NS;

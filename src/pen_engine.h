@@ -58,6 +58,7 @@ struct Settings {
   int dfmax = std::numeric_limits<int>::max(), pmax = std::numeric_limits<int>::max();
   bool covariance = true;             // squared error: covariance updates
   bool polish = false;                // cross-validation: slope points solved exactly (Newton on the free set)
+  int cv_stop = 0;                    // cross-validation: stop fold paths this many grid points past the minimum (0: off)
   std::vector<double> warm;           // cross-validation: a start for every fold path (intercept, then coefficients, original scale)
   double pmin = 1e-9;                 // binomial: probabilities kept in [pmin, 1 - pmin]
   int nclass = 1;                     // multinomial: classes; mgaussian: responses

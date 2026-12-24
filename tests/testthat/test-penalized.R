@@ -297,3 +297,19 @@ test_that("ridge cross-validation in closed form equals the coordinate-descent f
   expect_equal(a$tune$cvsd, b$tune$cvsd, tolerance = 1e-6)
   expect_equal(a$lambda, b$lambda)
 })
+
+test_that("cross-validation that stops past the minimum gives the full grid's selection and curves", {
+  set.seed(3); n <- 400; p <- 300; x <- matrix(rnorm(n * p), n); b <- c(rnorm(10), rep(0, p - 10))
+  for (fam in c("gaussian", "binomial", "poisson")) {
+    eta <- drop(x %*% b) / 3
+    y <- switch(fam, gaussian = eta + rnorm(n), binomial = rbinom(n, 1, plogis(eta)), poisson = rpois(n, exp(eta / 2)))
+    fid <- sample(rep(1:5, length.out = n))
+    a <- reg_penalized(x, y, family = fam, penalty = lasso(), tune = reg_tune("cv", foldid = fid))
+    f <- reg_penalized(x, y, family = fam, penalty = lasso(), tune = reg_tune("cv", foldid = fid, stop_after = Inf))
+    ok <- !is.na(a$tune$cvm)
+    expect_true(all(!is.na(f$tune$cvm)))
+    expect_equal(a$tune$cvm[ok], f$tune$cvm[ok], tolerance = 1e-3)
+    expect_equal(a$lambda, f$lambda)
+    expect_gte(sum(ok) - a$tune$index[["min"]], 10)
+  }
+})

@@ -289,6 +289,11 @@ pen_label <- function(pen) sub("^Penalty: ", "", utils::capture.output(print.reg
 #' @param stratify `TRUE` to assign folds within outcome classes, or a vector of strata
 #' @param nsim Monte Carlo draws for the grid law (O'Connell)
 #' @param nthreads number of threads (default `getOption("omnireg.threads")`, else the physical cores)
+#' @param stop_after cross-validation (`"cv"`, and lava's): the fold paths of a partition stop once the minimum of its
+#'   curve lies this many grid points behind them, so the small-penalty end of the grid, where the fits are slowest, is
+#'   fitted only when it can hold the minimum; if the averaged curve's minimum then falls within this many points of
+#'   where the partitions stopped, the whole grid is fitted. `Inf` fits the whole grid. Not used by O'Connell's
+#'   procedure, whose certification reads the whole grid.
 #' @return a tuning specification (class `"reg_tune"`)
 #' @references O'Connell, N. The target and stability of cross-validated lasso. Bonett, D. G.
 #'   (2006). Approximate confidence interval for standard deviation of nonnormal distributions.
@@ -299,10 +304,12 @@ pen_label <- function(pen) sub("^Penalty: ", "", utils::capture.output(print.reg
 #' @export
 reg_tune <- function(method = c("auto", "oconnell", "cv", "none", "bic", "aic", "sure"), nfolds = NULL, nrep = NULL, certify = TRUE, eta = 0.1,
                      gamma = 0.05, budget = 640, rule = c("min", "1se"), vars = NULL, candidates = NULL, at = NULL,
-                     foldid = NULL, groups = NULL, stratify = FALSE, nsim = 5000, nthreads = NULL) {
+                     foldid = NULL, groups = NULL, stratify = FALSE, nsim = 5000, nthreads = NULL, stop_after = 10) {
+  if (!is.numeric(stop_after) || length(stop_after) != 1 || is.na(stop_after) || stop_after < 1)
+    stop("stop_after must be a number of grid points (at least 1, or Inf)")
   structure(list(method = match.arg(method), nfolds = nfolds, nrep = nrep, certify = certify, eta = eta, gamma = gamma,
                  budget = budget, rule = match.arg(rule), vars = vars, candidates = candidates, at = at, foldid = foldid,
-                 groups = groups, stratify = stratify, nsim = nsim, nthreads = nthreads), class = "reg_tune")
+                 groups = groups, stratify = stratify, nsim = nsim, nthreads = nthreads, stop_after = stop_after), class = "reg_tune")
 }
 
 as_reg_tune <- function(tune) {
@@ -470,7 +477,7 @@ pen_fit_core <- function(x, y, family, pen, tune, w = NULL, off = NULL, intercep
                       lambda = if (length(lam_fixed) > 1) lam_fixed else NULL, nlambda = pen$nlambda %||% 100,
                       lambda.min.ratio = pen$lambda.min.ratio, foldid = tune$foldid, groups = tune$groups,
                       stratify = if (fk$kind == "cox") FALSE else tune$stratify, nthreads = nth, vnames = vnames, fitter = fitter,
-                      ycls = if (fk$kind %in% c("binomial", "multinomial")) resp$y else NULL)
+                      ycls = if (fk$kind %in% c("binomial", "multinomial")) resp$y else NULL, stop_after = tune$stop_after %||% 10)
     path <- tres$fit
     sel <- tres$refit
     lam <- tres$lambda
