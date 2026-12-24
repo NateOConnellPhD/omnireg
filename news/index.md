@@ -154,14 +154,40 @@
   of the lava objective (1e-8), the lasso and ridge limits, the
   divergence of the fitted values (the degrees of freedom, 1e-4), the
   paper’s post-lava identity and refits of the cross-validation folds.
+  At each value of the ridge penalty the fold paths advance together in
+  blocks and stop past the minimum (`reg_tune(stop_after)`), and the
+  folds keep their coordinate-descent solutions while the reported fits
+  are solved exactly on their support; 10-fold CV over a 10 x 100 grid
+  with n = 250 and p = 314 takes about 2 s.
 
 ### Penalized regression
 
-- Cross-validation of ridge (squared error, an intercept, equal penalty
-  factors, no limits) computes each fold’s whole path in closed form
-  from one eigendecomposition of its training design, instead of a
-  coordinate-descent fit at every penalty; the curves equal the
-  coordinate-descent ones to 1e-7 (relative).
+- Cross-validation (`tune = "cv"`, all penalties fitted by the
+  single-response engine: lasso, elastic net, ridge, MCP, SCAD, adaptive
+  lasso; squared error and GLM families) stops each partition’s fold
+  paths once the minimum of its curve lies `reg_tune(stop_after = 10)`
+  grid points behind them. The first fold runs until its own validation
+  loss has passed its minimum by that margin, the other folds to the
+  same point, and all folds continue from their last solutions while the
+  partition’s curve has its minimum within the margin of the end. The
+  small-penalty end of the grid, where coordinate descent is slowest, is
+  then fitted only when it can hold the minimum. Where the averaged
+  curve of several partitions has its minimum within the margin of where
+  they stopped, the whole grid is fitted. 10-fold lasso CV took 1.4x to
+  3.0x less time in the problems timed (n = 1,000, p = 2,000 gaussian
+  and binomial; n = 5,000, p = 300 binomial and Poisson, dense and
+  sparse), with the same selected penalty and coefficients;
+  `stop_after = Inf` fits the whole grid. O’Connell’s procedure fits the
+  whole grid, because its certification compares the minimum with every
+  competing local minimum of the averaged curve, wherever it lies.
+- Squared-error ridge cross-validation with an intercept, equal penalty
+  factors, no limits and at least twice as many rows as columns (up
+  to 500) computes every training set’s whole path in closed form: one
+  pass over the data gives each fold’s sums and cross-products, each
+  training set’s standardized Gram matrix follows by subtraction, and
+  one eigendecomposition gives its coefficients at every penalty.
+  10-fold ridge CV with n = 5,000 and p = 300 went from 0.83 s to 0.38
+  s; the curves equal the coordinate-descent ones to 1e-7 (relative).
 - Fixed: a penalty given `lambda.min.ratio` but no `lambda` (for example
   `lasso(lambda.min.ratio = 0.01)`) read `lambda.min.ratio` as a fixed
   penalty, by R’s partial matching of `$`, and skipped the tuning. The

@@ -16,7 +16,7 @@ The penalty level is chosen as set by `tune` in
 ## Usage
 
 ``` r
-lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, stop_after = 10, ...)
+lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, ...)
 
 lasso(...)
 
@@ -63,12 +63,6 @@ adaptive_lasso(
 
   lava with `tune = "sure"`: the error SD (default: estimated, see
   [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md))
-
-- stop_after:
-
-  lava cross-validation: at each `lambda2` the fold paths stop once the
-  minimum of the curve lies this many grid points behind (`Inf` runs the
-  whole grid)
 
 - ...:
 

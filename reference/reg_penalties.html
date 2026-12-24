@@ -60,7 +60,7 @@ The penalty level is chosen as set by <code>tune</code> in <code><a href="reg.ht
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">lava</span><span class="op">(</span>lambda2 <span class="op">=</span> <span class="cn">NULL</span>, nlambda2 <span class="op">=</span> <span class="fl">10</span>, sigma <span class="op">=</span> <span class="cn">NULL</span>, stop_after <span class="op">=</span> <span class="fl">10</span>, <span class="va">...</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">lava</span><span class="op">(</span>lambda2 <span class="op">=</span> <span class="cn">NULL</span>, nlambda2 <span class="op">=</span> <span class="fl">10</span>, sigma <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">lasso</span><span class="op">(</span><span class="va">...</span><span class="op">)</span></span>
 <span></span>
@@ -107,11 +107,6 @@ Details)</p></dd>
 
 <dt id="arg-sigma">sigma<a class="anchor" aria-label="anchor" href="#arg-sigma"></a></dt>
 <dd><p>lava with <code>tune = "sure"</code>: the error SD (default: estimated, see <code><a href="reg_tune.html">reg_tune()</a></code>)</p></dd>
-
-
-<dt id="arg-stop-after">stop_after<a class="anchor" aria-label="anchor" href="#arg-stop-after"></a></dt>
-<dd><p>lava cross-validation: at each <code>lambda2</code> the fold paths stop once the minimum of the curve lies this
-many grid points behind (<code>Inf</code> runs the whole grid)</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

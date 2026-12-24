@@ -100,7 +100,8 @@ included), without coefficient limits.</p>
 <span>  groups <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  stratify <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  nsim <span class="op">=</span> <span class="fl">5000</span>,</span>
-<span>  nthreads <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  nthreads <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  stop_after <span class="op">=</span> <span class="fl">10</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -174,6 +175,14 @@ that a rerun reports a competing minimum (O'Connell)</p></dd>
 
 <dt id="arg-nthreads">nthreads<a class="anchor" aria-label="anchor" href="#arg-nthreads"></a></dt>
 <dd><p>number of threads (default <code>getOption("omnireg.threads")</code>, else the physical cores)</p></dd>
+
+
+<dt id="arg-stop-after">stop_after<a class="anchor" aria-label="anchor" href="#arg-stop-after"></a></dt>
+<dd><p>cross-validation (<code>"cv"</code>, and lava's): the fold paths of a partition stop once the minimum of its
+curve lies this many grid points behind them, so the small-penalty end of the grid, where the fits are slowest, is
+fitted only when it can hold the minimum; if the averaged curve's minimum then falls within this many points of
+where the partitions stopped, the whole grid is fitted. <code>Inf</code> fits the whole grid. Not used by O'Connell's
+procedure, whose certification reads the whole grid.</p></dd>
 
 </dl></div>
     <div class="section level2">

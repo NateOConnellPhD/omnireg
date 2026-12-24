@@ -1595,7 +1595,7 @@ alone.</p>
 <span><span class="va">pw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_power_sim.html">reg_power_sim</a></span><span class="op">(</span><span class="va">dgm</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, test <span class="op">=</span> <span class="st">"armtreatment"</span>,</span>
 <span>                    grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span>, icc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span>, nsim <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">pw</span></span>
-<span><span class="co">#&gt; Simulation power: 6 grid points x 100 replicates (0.9 s); 95% Clopper-Pearson intervals</span></span>
+<span><span class="co">#&gt; Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals</span></span>
 <span><span class="co">#&gt;   k  icc power conf.low conf.high n_ok failed</span></span>
 <span><span class="co">#&gt;  10 0.02  0.47    0.369     0.572  100      0</span></span>
 <span><span class="co">#&gt;  20 0.02  0.68    0.579     0.770  100      0</span></span>
@@ -3712,7 +3712,7 @@ by <code>tune</code> in <code><a href="../reference/reg.html">reg()</a></code> (
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-penalties-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_penalties.html">lava</a></span><span class="op">(</span>lambda2 <span class="op">=</span> <span class="cn">NULL</span>, nlambda2 <span class="op">=</span> <span class="fl">10</span>, sigma <span class="op">=</span> <span class="cn">NULL</span>, stop_after <span class="op">=</span> <span class="fl">10</span>, <span class="va">...</span><span class="op">)</span></span>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_penalties.html">lava</a></span><span class="op">(</span>lambda2 <span class="op">=</span> <span class="cn">NULL</span>, nlambda2 <span class="op">=</span> <span class="fl">10</span>, sigma <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/reg_penalties.html">lasso</a></span><span class="op">(</span><span class="va">...</span><span class="op">)</span></span>
 <span></span>
@@ -3776,18 +3776,6 @@ lava: number of values in the default grid of <code>lambda2</code>
 <p>
 lava with <code>tune = “sure”</code>: the error SD (default: estimated,
 see <code><a href="../reference/reg_tune.html">reg_tune()</a></code>)
-</p>
-</td>
-</tr>
-<tr>
-<td>
-<code id="stop_after">stop_after</code>
-</td>
-<td>
-<p>
-lava cross-validation: at each <code>lambda2</code> the fold paths stop
-once the minimum of the curve lies this many grid points behind
-(<code>Inf</code> runs the whole grid)
 </p>
 </td>
 </tr>
@@ -4197,7 +4185,8 @@ Usage
 <span>  groups <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  stratify <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  nsim <span class="op">=</span> <span class="fl">5000</span>,</span>
-<span>  nthreads <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  nthreads <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  stop_after <span class="op">=</span> <span class="fl">10</span></span>
 <span><span class="op">)</span></span></code></pre>
 <h5 id="reg-tune-3">
 Arguments
@@ -4373,6 +4362,23 @@ Monte Carlo draws for the grid law (O’Connell)
 <p>
 number of threads (default <code>getOption(“omnireg.threads”)</code>,
 else the physical cores)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="stop_after">stop_after</code>
+</td>
+<td>
+<p>
+cross-validation (<code>“cv”</code>, and lava’s): the fold paths of a
+partition stop once the minimum of its curve lies this many grid points
+behind them, so the small-penalty end of the grid, where the fits are
+slowest, is fitted only when it can hold the minimum; if the averaged
+curve’s minimum then falls within this many points of where the
+partitions stopped, the whole grid is fitted. <code>Inf</code> fits the
+whole grid. Not used by O’Connell’s procedure, whose certification reads
+the whole grid.
 </p>
 </td>
 </tr>

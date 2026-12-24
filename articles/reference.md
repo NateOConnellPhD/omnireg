@@ -584,7 +584,7 @@ dgm <- function(p) {
 pw <- reg_power_sim(dgm, y ~ arm + (1 | cluster), test = "armtreatment",
                     grid = list(k = c(10, 20, 30), icc = c(0.02, 0.1)), nsim = 100, seed = 1)
 pw
-#> Simulation power: 6 grid points x 100 replicates (0.9 s); 95% Clopper-Pearson intervals
+#> Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals
 #>   k  icc power conf.low conf.high n_ok failed
 #>  10 0.02  0.47    0.369     0.572  100      0
 #>  20 0.02  0.68    0.579     0.770  100      0
@@ -1548,7 +1548,7 @@ level is chosen as set by `tune` in
 ##### Usage
 
 ``` R
-lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, stop_after = 10, ...)
+lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, ...)
 
 lasso(...)
 
@@ -1587,7 +1587,6 @@ adaptive_lasso(
 | `lambda2` | lava: the ridge penalty of the dense part, a value or a grid (default: `nlambda2` values, see Details) |
 | `nlambda2` | lava: number of values in the default grid of `lambda2` |
 | `sigma` | lava with `tune = “sure”`: the error SD (default: estimated, see [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md)) |
-| `stop_after` | lava cross-validation: at each `lambda2` the fold paths stop once the minimum of the curve lies this many grid points behind (`Inf` runs the whole grid) |
 | `…` | shared penalty arguments listed above |
 | `alpha` | elastic-net mixing parameter (1 lasso, 0 ridge) |
 | `gamma` | concavity parameter of MCP (default 3) or SCAD (default 3.7) |
@@ -1838,7 +1837,8 @@ reg_tune(
   groups = NULL,
   stratify = FALSE,
   nsim = 5000,
-  nthreads = NULL
+  nthreads = NULL,
+  stop_after = 10
 )
 ```
 
@@ -1862,6 +1862,7 @@ reg_tune(
 | `stratify` | `TRUE` to assign folds within outcome classes, or a vector of strata |
 | `nsim` | Monte Carlo draws for the grid law (O’Connell) |
 | `nthreads` | number of threads (default `getOption(“omnireg.threads”)`, else the physical cores) |
+| `stop_after` | cross-validation (`“cv”`, and lava’s): the fold paths of a partition stop once the minimum of its curve lies this many grid points behind them, so the small-penalty end of the grid, where the fits are slowest, is fitted only when it can hold the minimum; if the averaged curve’s minimum then falls within this many points of where the partitions stopped, the whole grid is fitted. `Inf` fits the whole grid. Not used by O’Connell’s procedure, whose certification reads the whole grid. |
 
 ##### Details
 

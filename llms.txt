@@ -458,18 +458,22 @@ reg(y ~ x1 + x2 + x3 + (1 + x1 + x2 || id), d, family = poisson,          # fixe
   et al. 2012) and bound-based optimality checks, in C++, dense or
   sparse predictors without densifying. Squared error uses covariance
   updates whose cross-product columns are computed only for predictors
-  that move. GLMs use IRLS with step halving on the penalized objective
-  and AVX2 kernels for the inner products and for exp and log1p. Cox
-  models take Newton steps with the exact Hessian of the partial
-  likelihood: rows are sorted by time once, a Hessian-vector product
-  costs two passes over the data, and the Hessian is reused until the
-  linear predictor moves; this cuts the outer iterations of the diagonal
-  approximation 3 to 15 fold. Grouped multinomial fits use a per-class
-  diagonal bound of each row’s Hessian, which halves the outer
-  iterations of the shared bound. MCP and SCAD use the univariate closed
-  forms (Breheny and Huang 2011), groups the block closed forms (Breheny
-  and Huang 2015) and the sparse group lasso the composition of the two
-  thresholds (Simon et al. 2013).
+  that move. Cross-validation stops each partition’s fold paths a few
+  grid points past the minimum of its curve (`reg_tune(stop_after)`),
+  and squared-error ridge cross-validation takes each training set’s
+  whole path in closed form from fold-block sums and one
+  eigendecomposition. GLMs use IRLS with step halving on the penalized
+  objective and AVX2 kernels for the inner products and for exp and
+  log1p. Cox models take Newton steps with the exact Hessian of the
+  partial likelihood: rows are sorted by time once, a Hessian-vector
+  product costs two passes over the data, and the Hessian is reused
+  until the linear predictor moves; this cuts the outer iterations of
+  the diagonal approximation 3 to 15 fold. Grouped multinomial fits use
+  a per-class diagonal bound of each row’s Hessian, which halves the
+  outer iterations of the shared bound. MCP and SCAD use the univariate
+  closed forms (Breheny and Huang 2011), groups the block closed forms
+  (Breheny and Huang 2015) and the sparse group lasso the composition of
+  the two thresholds (Simon et al. 2013).
 - **Choosing the penalty:** by default the lasso and elastic net
   (gaussian, binomial, Poisson and other GLM families, without limits)
   use the procedure of my paper “The target and stability of
