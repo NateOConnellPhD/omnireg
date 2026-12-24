@@ -19,3 +19,10 @@ reg_bayes_r2(fit, re_form = TRUE)
 - re_form:
 
   include the random effects (TRUE, conditional R2) or not (marginal)
+
+## Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.

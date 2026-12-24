@@ -240,6 +240,15 @@ as for natural effects, and all interval types apply. Without
 confounders and with one mediator the interventional effects are the
 natural effects.
 
+## Lifecycle
+
+Natural effects are stable (validated against mediation's `mediate()`).
+The interventional effects (`estimand = "interventional"`) are
+experimental: validated against the natural effects where they coincide
+(no exposure-induced confounder) and against closed forms for linear
+models with an exposure-induced confounder and two mediators; their
+interface may change.
+
 ## References
 
 Imai, K., Keele, L. and Tingley, D. (2010). A general approach to causal

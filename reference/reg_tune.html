@@ -85,7 +85,7 @@ included), without coefficient limits.</p>
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">reg_tune</span><span class="op">(</span></span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"oconnell"</span>, <span class="st">"cv"</span>, <span class="st">"none"</span>, <span class="st">"bic"</span>, <span class="st">"aic"</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"oconnell"</span>, <span class="st">"cv"</span>, <span class="st">"none"</span>, <span class="st">"bic"</span>, <span class="st">"aic"</span>, <span class="st">"sure"</span><span class="op">)</span>,</span>
 <span>  nfolds <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nrep <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  certify <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -109,7 +109,7 @@ included), without coefficient limits.</p>
 
 
 <dl><dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>"auto", "oconnell", "cv" or "none"; for penalized mixed models also "bic" (what
+<dd><p>"auto", "oconnell", "cv", "none", or "sure" (<code><a href="reg_penalties.html">lava()</a></code>); for penalized mixed models also "bic" (what
 "auto" and "oconnell" mean there) and "aic"; mixed-model cross-validation leaves out whole blocks
 (default 5 folds)</p></dd>
 
@@ -191,6 +191,13 @@ multinomial deviance; the cross-validated partial likelihood of Verweij and van 
 MCP, SCAD, group penalties, adaptive lasso, multinomial, several responses and Cox models).
 <code>method = "none"</code> returns the whole path; coefficients and predictions are then requested at a
 penalty level.</p>
+<p><code>method = "sure"</code> (for <code><a href="reg_penalties.html">lava()</a></code> only) minimizes Stein's unbiased estimate of the prediction risk, \(RSS/n +
+2\sigma^2 df/n\), over the grid of both penalties, with the degrees of freedom of Chernozhukov, Hansen and Liao
+(2017, Theorem 3.2). \(\sigma\) is <code>lava(sigma = )</code> if given, else the least-squares residual SD when the design
+has full column rank and at least 10 residual degrees of freedom, else the residual SD of the cross-validated
+lasso with its number of nonzero coefficients as degrees of freedom (Reid, Tibshirani and Friedman 2016). For lava,
+<code>"auto"</code> means <code>"cv"</code>; the 1-SE rule takes the largest \(\lambda_1\) within one standard error of the minimum
+at the selected \(\lambda_2\).</p>
 <p>Partitions are drawn with R's random number generator (set a seed for reproducibility) and fold
 paths run in <code>nthreads</code> threads; results do not depend on the number of threads.</p>
     </div>
@@ -200,7 +207,8 @@ paths run in <code>nthreads</code> threads; results do not depend on the number 
 (2006). Approximate confidence interval for standard deviation of nonnormal distributions.
 Computational Statistics and Data Analysis 50, 775-782. Verweij, P. J. M. and van
 Houwelingen, H. C. (1993). Cross-validation in survival analysis. Statistics in Medicine 12,
-2305-2314.</p>
+2305-2314. Reid, S., Tibshirani, R. and Friedman, J. (2016). A study of error variance estimation in lasso
+regression. Statistica Sinica 26, 35-67.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

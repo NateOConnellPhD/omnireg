@@ -323,10 +323,11 @@ The S3 methods of a fit (`regfit`):
 [`deviance()`](https://rdrr.io/r/stats/deviance.html),
 [`df.residual()`](https://rdrr.io/r/stats/df.residual.html),
 [`drop1()`](https://rdrr.io/r/stats/add1.html),
-[`effects()`](https://rdrr.io/r/stats/effects.html),
+[`effects()`](https://rdrr.io/r/stats/effects.html), `emm_basis()`,
 [`fitted()`](https://rdrr.io/r/stats/fitted.values.html),
 [`fixef()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md),
-[`formula()`](https://rdrr.io/r/stats/formula.html), `glance()`,
+[`formula()`](https://rdrr.io/r/stats/formula.html), `get_coef()`,
+`get_predict()`, `get_vcov()`, `glance()`,
 [`logLik()`](https://rdrr.io/r/stats/logLik.html),
 [`model.matrix()`](https://rdrr.io/r/stats/model.matrix.html),
 [`nobs()`](https://rdrr.io/r/stats/nobs.html),
@@ -334,7 +335,8 @@ The S3 methods of a fit (`regfit`):
 [`predict()`](https://rdrr.io/r/stats/predict.html),
 [`print()`](https://rdrr.io/r/base/print.html),
 [`ranef()`](https://nateoconnellphd.github.io/omnireg/reference/fixef.md),
-[`residuals()`](https://rdrr.io/r/stats/residuals.html),
+`recover_data()`,
+[`residuals()`](https://rdrr.io/r/stats/residuals.html), `set_coef()`,
 [`sigma()`](https://rdrr.io/r/stats/sigma.html),
 [`simulate()`](https://rdrr.io/r/stats/simulate.html),
 [`summary()`](https://rdrr.io/r/base/summary.html), `tidy()`,
@@ -358,6 +360,7 @@ Methods for the other result classes:
 | reg_cif | plot, print |
 | reg_cohens_d | print |
 | reg_contrasts | plot, print |
+| reg_convergence | print |
 | reg_corspec | formula, print |
 | reg_drop1 | print |
 | reg_effects | plot, print, tidy |
@@ -372,6 +375,7 @@ Methods for the other result classes:
 | reg_jn | plot, print |
 | reg_joint | coef, logLik, print, vcov |
 | reg_jointfrailty | coef, logLik, nobs, print, summary, vcov |
+| reg_lava | coef, fitted, nobs, plot, predict, print, residuals, tidy |
 | reg_logrank | print |
 | reg_loo | print |
 | reg_mcf | plot, print |
@@ -580,7 +584,7 @@ dgm <- function(p) {
 pw <- reg_power_sim(dgm, y ~ arm + (1 | cluster), test = "armtreatment",
                     grid = list(k = c(10, 20, 30), icc = c(0.02, 0.1)), nsim = 100, seed = 1)
 pw
-#> Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals
+#> Simulation power: 6 grid points x 100 replicates (0.9 s); 95% Clopper-Pearson intervals
 #>   k  icc power conf.low conf.high n_ok failed
 #>  10 0.02  0.47    0.369     0.572  100      0
 #>  20 0.02  0.68    0.579     0.770  100      0
@@ -724,6 +728,15 @@ Every argument that is given acts on the fit: an argument the chosen
 kind of model cannot use is an error rather than silently ignored.
 Arguments at their defaults, and `start`, `control` and `factorization`,
 are always accepted.
+
+##### Lifecycle
+
+Stable, except these experimental parts (validated by simulation,
+internal consistency or against a reference for part of the model class;
+their interface and defaults may change): Bayesian fits
+(`method = “bayes”`), quantile regression with random effects, robust
+(DAS-tau) mixed models, survey-weighted mixed models, and penalized fits
+with random effects. See the README’s Maturity section.
 
 #### Count, continuous and bounded families beyond those in stats
 
@@ -1514,8 +1527,8 @@ cratio(link = "logit")
 
 #### Penalties for penalized regression
 
-Topics: `reg_penalties`, `lasso`, `elastic_net`, `ridge`, `mcp`, `scad`,
-`group_lasso`, `sparse_group_lasso`, `adaptive_lasso`
+Topics: `lava`, `reg_penalties`, `lasso`, `elastic_net`, `ridge`, `mcp`,
+`scad`, `group_lasso`, `sparse_group_lasso`, `adaptive_lasso`
 
 ##### Description
 
@@ -1535,6 +1548,8 @@ level is chosen as set by `tune` in
 ##### Usage
 
 ``` R
+lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, stop_after = 10, ...)
+
 lasso(...)
 
 elastic_net(alpha = 0.5, ...)
@@ -1569,6 +1584,10 @@ adaptive_lasso(
 
 |  |  |
 |----|----|
+| `lambda2` | lava: the ridge penalty of the dense part, a value or a grid (default: `nlambda2` values, see Details) |
+| `nlambda2` | lava: number of values in the default grid of `lambda2` |
+| `sigma` | lava with `tune = “sure”`: the error SD (default: estimated, see [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md)) |
+| `stop_after` | lava cross-validation: at each `lambda2` the fold paths stop once the minimum of the curve lies this many grid points behind (`Inf` runs the whole grid) |
 | `…` | shared penalty arguments listed above |
 | `alpha` | elastic-net mixing parameter (1 lasso, 0 ridge) |
 | `gamma` | concavity parameter of MCP (default 3) or SCAD (default 3.7) |
@@ -1614,6 +1633,37 @@ adaptive_lasso(
   (`init = “ridge”`), or the unpenalized fit (`init = “unpenalized”`),
   or `weights` given directly.
 
+- [`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md):
+  a dense plus a sparse signal (Chernozhukov, Hansen and Liao 2017): the
+  coefficients are `= + `, minimizing
+  `|y - - X(+ )|^2/(2n) + _2||^2/2 + _1_j f_j|_j|`, a ridge part and a
+  lasso part (squared error). `_1` is on the scale of
+  [`lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  so lava tends to `lasso(lambda = lambda1)` as `_2` grows, and to ridge
+  as `_1` grows. `_2` is the ridge penalty of the objective as written,
+  on the response’s own scale;
+  [`ridge()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  like glmnet’s `alpha = 0`, fits the response divided by its SD `s_y`,
+  so its `lambda` equals `s_y_2`. The paper’s `(_1, _2)` are `(2_1, _2)`
+  here. The dense part is profiled out exactly, which leaves a lasso on
+  transformed data with as many rows as the rank of `X` (the paper’s
+  Theorem 3.1), solved along a path in `_1` by the coordinate-descent
+  engine at each `_2` of a grid (`nlambda2` values of `n_2` from 10 to
+  `10^{-4}` times the largest squared singular value of the standardized
+  design, or `lambda2`). Both penalties are chosen by cross-validation
+  over the grid (`tune = “cv”`, the default) or by Stein’s unbiased risk
+  estimate (`tune = “sure”`) with the paper’s degrees of freedom
+  (Theorem 3.2). `coef(fit, part = “dense”)` and `part = “sparse”` give
+  the two parts; `which = “relaxed”` (or `relax = TRUE`) gives
+  post-lava, the least-squares refit of the sparse part on its support
+  with the dense part held (the paper’s Section 3.4).
+  [`coef()`](https://rdrr.io/r/stats/coef.html) and
+  [`predict()`](https://rdrr.io/r/stats/predict.html) also take
+  `lambda1` and `lambda2`, refitted exactly. Shared arguments used by
+  lava: `penalty.factor` (of the sparse part), `standardize`, `thresh`,
+  `maxit`, `nlambda`, `lambda.min.ratio`, `lambda` (`_1`: a value or a
+  grid) and `relax`.
+
 Arguments shared by all penalties (passed through `…`): `penalty.factor`
 (relative penalty of each column, rescaled to sum to the number of
 columns as in glmnet; 0 leaves a column unpenalized, `Inf` excludes it),
@@ -1629,6 +1679,14 @@ also `ranef` and `ranef.factor` (random-effect selection, below).
 ##### Value
 
 a penalty specification (class `“reg_penalty”`)
+
+##### Lifecycle
+
+[`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+is experimental: it is checked against the optimality conditions of its
+objective, its lasso and ridge limits and the paper’s degrees of freedom
+and post-lava identity, but not yet against another implementation; its
+defaults (the grid of `lambda2`) may change.
 
 ##### Mixed models
 
@@ -1709,15 +1767,17 @@ penalized linear and logistic regression models with grouped predictors.
 Statistics and Computing 25, 173-187. Simon, N., Friedman, J., Hastie,
 T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
 Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101,
-1418-1429. Schelldorfer, J., Buhlmann, P. and van de Geer, S. (2011).
-Estimation for high-dimensional linear mixed-effects models using
-l1-penalization. Scandinavian Journal of Statistics 38, 197-214. Groll,
-A. and Tutz, G. (2014). Variable selection for generalized linear mixed
-models by L1-penalized estimation. Statistics and Computing 24, 137-154.
-Hui, F. K. C., Muller, S. and Welsh, A. H. (2017). Joint selection in
-mixed models using regularized PQL. JASA 112, 1323-1333. Breslow, N. E.
-and Clayton, D. G. (1993). Approximate inference in generalized linear
-mixed models. JASA 88, 9-25.
+1418-1429. Chernozhukov, V., Hansen, C. and Liao, Y. (2017). A lava
+attack on the recovery of sums of dense and sparse signals. Annals of
+Statistics 45, 39-76. Schelldorfer, J., Buhlmann, P. and van de Geer, S.
+(2011). Estimation for high-dimensional linear mixed-effects models
+using l1-penalization. Scandinavian Journal of Statistics 38, 197-214.
+Groll, A. and Tutz, G. (2014). Variable selection for generalized linear
+mixed models by L1-penalized estimation. Statistics and Computing 24,
+137-154. Hui, F. K. C., Muller, S. and Welsh, A. H. (2017). Joint
+selection in mixed models using regularized PQL. JASA 112, 1323-1333.
+Breslow, N. E. and Clayton, D. G. (1993). Approximate inference in
+generalized linear mixed models. JASA 88, 9-25.
 
 ##### Examples
 
@@ -1763,7 +1823,7 @@ limits.
 
 ``` R
 reg_tune(
-  method = c("auto", "oconnell", "cv", "none", "bic", "aic"),
+  method = c("auto", "oconnell", "cv", "none", "bic", "aic", "sure"),
   nfolds = NULL,
   nrep = NULL,
   certify = TRUE,
@@ -1786,7 +1846,7 @@ reg_tune(
 
 |  |  |
 |----|----|
-| `method` | "auto", "oconnell", "cv" or "none"; for penalized mixed models also "bic" (what "auto" and "oconnell" mean there) and "aic"; mixed-model cross-validation leaves out whole blocks (default 5 folds) |
+| `method` | "auto", "oconnell", "cv", "none", or "sure" ([`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)); for penalized mixed models also "bic" (what "auto" and "oconnell" mean there) and "aic"; mixed-model cross-validation leaves out whole blocks (default 5 folds) |
 | `nfolds` | number of folds K (default 2 for O’Connell’s procedure, 10 for cross-validation) |
 | `nrep` | partitions: the pilot of the certification, or the number used (default 20 for O’Connell’s procedure, 1 for cross-validation) |
 | `certify` | choose the number of partitions by the certification rule (O’Connell) |
@@ -1818,6 +1878,19 @@ multinomial, several responses and Cox models). `method = “none”`
 returns the whole path; coefficients and predictions are then requested
 at a penalty level.
 
+`method = “sure”` (for
+[`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+only) minimizes Stein’s unbiased estimate of the prediction risk,
+`RSS/n + 2^2 df/n`, over the grid of both penalties, with the degrees of
+freedom of Chernozhukov, Hansen and Liao (2017, Theorem 3.2). is
+`lava(sigma = )` if given, else the least-squares residual SD when the
+design has full column rank and at least 10 residual degrees of freedom,
+else the residual SD of the cross-validated lasso with its number of
+nonzero coefficients as degrees of freedom (Reid, Tibshirani and
+Friedman 2016). For lava, `“auto”` means `“cv”`; the 1-SE rule takes the
+largest `_1` within one standard error of the minimum at the selected
+`_2`.
+
 Partitions are drawn with R’s random number generator (set a seed for
 reproducibility) and fold paths run in `nthreads` threads; results do
 not depend on the number of threads.
@@ -1833,7 +1906,9 @@ D. G. (2006). Approximate confidence interval for standard deviation of
 nonnormal distributions. Computational Statistics and Data Analysis 50,
 775-782. Verweij, P. J. M. and van Houwelingen, H. C. (1993).
 Cross-validation in survival analysis. Statistics in Medicine 12,
-2305-2314.
+2305-2314. Reid, S., Tibshirani, R. and Friedman, J. (2016). A study of
+error variance estimation in lasso regression. Statistica Sinica 26,
+35-67.
 
 #### Penalized regression on a design matrix
 
@@ -2725,6 +2800,11 @@ coefficients, the cure model’s coefficients and log sigma;
 `reg_survfit(fit, newdata, times)` the population survival curve with
 delta-method intervals.
 
+##### Lifecycle
+
+Experimental: validated against direct maximization of the likelihood
+and by simulation; the interface and some defaults may change.
+
 #### Meta-analysis and meta-regression
 
 Topics: `meta_reg`
@@ -3331,6 +3411,13 @@ fixed is 0 or 1. Standard errors come from the profile likelihood
 an object of class `“reg_jointfrailty”` with `coef`, `vcov`, `theta`,
 `gamma`, the baseline cumulative hazards and the posterior frailty means
 
+##### Lifecycle
+
+Experimental: validated against limiting cases (no frailty effect on the
+terminal event: the gamma-frailty Andersen-Gill and Cox models; the
+shared gamma frailty), numerical profile derivatives and simulation
+(coverage); the interface and some defaults may change.
+
 #### Survival curves from a survival model
 
 Topics: `reg_survfit`
@@ -3675,6 +3762,12 @@ reg_joint(
 | `nGL` | Gauss-Legendre points per baseline interval |
 | `level` | confidence level |
 
+##### Lifecycle
+
+Experimental: validated against direct numerical integration of the
+likelihood and against JMbayes2 (approximate agreement only); the
+interface and some defaults may change.
+
 #### Survival curves from a Cox model
 
 Topics: `reg_plot_survival`
@@ -3939,6 +4032,11 @@ reg_aipw(
 | `level` | confidence level |
 | `B` | bootstrap samples (0: influence-function SEs only). With extreme weights or misspecified working models the influence-function SE can understate the variability; the bootstrap (percentile CIs, in parallel under future.apply) does not rely on either model being right. |
 
+##### Lifecycle
+
+Experimental: validated by simulation (influence-function SEs against
+Monte Carlo SDs); the interface and some defaults may change.
+
 #### E-values for unmeasured confounding
 
 Topics: `reg_evalue`
@@ -4141,6 +4239,15 @@ integrate over separate draws of those mediators. Integration is exact,
 as for natural effects, and all interval types apply. Without
 confounders and with one mediator the interventional effects are the
 natural effects.
+
+##### Lifecycle
+
+Natural effects are stable (validated against mediation’s `mediate()`).
+The interventional effects (`estimand = “interventional”`) are
+experimental: validated against the natural effects where they coincide
+(no exposure-induced confounder) and against closed forms for linear
+models with an exposure-induced confounder and two mediators; their
+interface may change.
 
 ##### References
 
@@ -5395,6 +5502,12 @@ reg_design(
 
 a data frame, one row per observation
 
+##### Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ##### Examples
 
 ``` R
@@ -5493,6 +5606,12 @@ survival); one number for a single term, or a named list.
 ##### Value
 
 `data` with the response column(s) added
+
+##### Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
 
 ##### Examples
 
@@ -5595,6 +5714,12 @@ an object of class "reg_power_sim" (and "reg_simstudy"): `power` (grid
 point, test, alpha, power, conf.low, conf.high, n_ok, failed), `results`
 and the settings
 
+##### Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ##### Examples
 
 ``` R
@@ -5678,6 +5803,12 @@ plot(x, type = c("power", "sample_size"), ...)
 
 an object of class "reg_sample_size": the solution, its interval, the
 simulated points, the fitted curve and the check
+
+##### Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
 
 ##### Examples
 
@@ -5788,6 +5919,12 @@ intervals’ coverage of the mean estimate), `rejection` (share of p \<=
 alpha) and `time` (seconds per replicate), each measure with its Monte
 Carlo SE (`⁠*_mcse⁠`) as given by Morris et al. (2019)
 
+##### Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ##### References
 
 Morris TP, White IR, Crowther MJ (2019). Using simulation studies to
@@ -5888,6 +6025,78 @@ reg_check(fit, nsim = 250, influence = FALSE, seed = 1)
 | `nsim` | simulations for the quantile residuals |
 | `influence` | compute leave-one-cluster-out influence for mixed models (refits) |
 | `seed` | random seed |
+
+#### Convergence diagnostics of a fit
+
+Topics: `reg_convergence`
+
+##### Description
+
+Checks that a fit of
+[`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md) is
+at an optimum of its objective (the REML criterion or -2
+log-likelihood), from the gradient and Hessian at the solution in the
+parameters the optimizer worked with: the variance parameters and
+residual SD of linear mixed models (the fixed effects are profiled out),
+all parameters of generalized linear and generalized linear mixed
+models.
+
+##### Usage
+
+``` R
+reg_convergence(fit, tol_grad = 0.001, tol_eigen = 1e-08)
+```
+
+##### Arguments
+
+|  |  |
+|----|----|
+| `fit` | a model fitted by reg() |
+| `tol_grad` | largest acceptable gradient in standard-error units (log-likelihood scale) |
+| `tol_eigen` | smallest acceptable eigenvalue of the scaled Hessian |
+
+##### Details
+
+For each parameter not on a bound, `grad_se` is the absolute derivative
+of the log-likelihood times the parameter’s standard error, which is
+about the change in log-likelihood that a step of one standard error
+would bring: values near zero mean the optimizer stopped where the
+log-likelihood is flat. Parameters on a bound (a standard deviation at
+zero) are listed as boundary estimates and left out of the gradient and
+Hessian checks. `min_eigen` is the smallest eigenvalue of the Hessian
+scaled to unit diagonal (a correlation-type matrix): positive at a
+minimum, near zero where some combination of parameters is barely
+determined, negative at a saddle. Random-effect covariance matrices that
+are singular (a standard deviation at zero, or a correlation at +/-1)
+are listed as boundary estimates (see
+[`reg_singular()`](https://nateoconnellphd.github.io/omnireg/reference/reg_singular.md)).
+
+The status is "converged" when the largest `grad_se` is below `tol_grad`
+and `min_eigen` above `tol_eigen`, "converged on the boundary" when that
+holds and some parameter is on its bound, and otherwise "check the fit"
+with the reason. For models fitted in closed form (linear models without
+random effects) the status is "closed form"; for model types without
+these pieces (Cox, GEE, quantile and others) only the optimizer’s own
+report is given.
+
+##### Value
+
+an object of class "reg_convergence": `status`, `optimizer` (its
+message), `evaluations` (objective and gradient), `max_grad_se`,
+`min_eigen`, `condition` (ratio of the largest to the smallest
+eigenvalue of the scaled Hessian), `boundary` (parameters and covariance
+terms on the boundary), and `parameters` (one row per optimizer
+parameter: name, estimate, gradient of the log-likelihood, SE, grad_se,
+on_bound)
+
+##### Examples
+
+``` R
+set.seed(1)
+d <- data.frame(g = factor(rep(1:20, each = 5)), x = rnorm(100))
+d$y <- d$x + rnorm(20, 0, 0.5)[d$g] + rnorm(100)
+reg_convergence(reg(y ~ x + (1 + x | g), d))
+```
 
 #### Is a mixed-model fit singular?
 
@@ -6214,6 +6423,13 @@ reg_ppcheck(fit, ndraws = 50, seed = NULL)
 | `fit`    | a Bayesian fit                 |
 | `ndraws` | number of replicated data sets |
 | `seed`   | random seed                    |
+
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
 
 ### Prediction, simulation and plots
 
@@ -6958,6 +7174,13 @@ reg_prior(
 
 a reg_prior object
 
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+
 #### Bayesian refit by NUTS for Cox, multinomial, quantile and nonlinear models
 
 Topics: `reg_bayes`
@@ -7002,6 +7225,13 @@ reg_bayes(
 | `dense_max` | largest dimension for a dense metric |
 | `.setup` | internal: return the log posterior and initial values instead of sampling |
 
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+
 #### Posterior draws
 
 Topics: `reg_draws`
@@ -7023,6 +7253,13 @@ reg_draws(fit, pars = NULL, format = c("matrix", "array"))
 | `fit` | a Bayesian fit from reg(…, method = "bayes") |
 | `pars` | optional parameter names (default all) |
 | `format` | "matrix" (draws by parameters, chains stacked) or "array" (iterations x chains x parameters) |
+
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
 
 #### Sampler plots for Bayesian fits
 
@@ -7046,6 +7283,13 @@ reg_mcmc_plot(fit, type = c("trace", "rank", "density"), pars = NULL)
 | `type` | "trace", "rank" (rank histograms by chain) or "density" |
 | `pars` | parameter names (default: all fixed effects and variance parameters, up to 12) |
 
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+
 #### Bayesian R2
 
 Topics: `reg_bayes_r2`
@@ -7068,6 +7312,13 @@ reg_bayes_r2(fit, re_form = TRUE)
 |----|----|
 | `fit` | a Bayesian fit |
 | `re_form` | include the random effects (TRUE, conditional R2) or not (marginal) |
+
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
 
 #### Leave-one-out cross-validation and WAIC for Bayesian fits
 
@@ -7099,6 +7350,13 @@ reg_waic(fit)
 |-------|----------------|
 | `fit` | a Bayesian fit |
 
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+
 #### Pointwise log-likelihood of a Bayesian fit
 
 Topics: `reg_loglik_draws`
@@ -7120,3 +7378,10 @@ reg_loglik_draws(fit)
 |       |                                   |
 |-------|-----------------------------------|
 | `fit` | a Bayesian fit (method = "bayes") |
+
+##### Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.

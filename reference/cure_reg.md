@@ -56,3 +56,8 @@ coefficients, the cure model's coefficients and log sigma;
 `type = "uncured"` its complement, and
 `reg_survfit(fit, newdata, times)` the population survival curve with
 delta-method intervals.
+
+## Lifecycle
+
+Experimental: validated against direct maximization of the likelihood
+and by simulation; the interface and some defaults may change.

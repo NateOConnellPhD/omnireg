@@ -349,3 +349,12 @@ Every argument that is given acts on the fit: an argument the chosen
 kind of model cannot use is an error rather than silently ignored.
 Arguments at their defaults, and `start`, `control` and `factorization`,
 are always accepted.
+
+## Lifecycle
+
+Stable, except these experimental parts (validated by simulation,
+internal consistency or against a reference for part of the model class;
+their interface and defaults may change): Bayesian fits
+(`method = "bayes"`), quantile regression with random effects, robust
+(DAS-tau) mixed models, survey-weighted mixed models, and penalized fits
+with random effects. See the README's Maturity section.

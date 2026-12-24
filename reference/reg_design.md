@@ -97,6 +97,12 @@ reg_design(
 
 a data frame, one row per observation
 
+## Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ## Examples
 
 ``` r

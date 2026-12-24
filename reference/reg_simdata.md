@@ -125,6 +125,12 @@ of tau^2 + residual variance), the residual variance being sigma^2
 (gaussian), pi^2 / 3 (logit), 1 (probit) or pi^2 / 6 (cloglog,
 survival); one number for a single term, or a named list.
 
+## Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ## Examples
 
 ``` r

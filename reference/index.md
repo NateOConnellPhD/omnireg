@@ -79,7 +79,8 @@
 
 ## Penalized regression
 
-- [`lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+- [`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+  [`lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
   [`elastic_net()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
   [`ridge()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
   [`mcp()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
@@ -300,6 +301,8 @@
 
 - [`reg_check()`](https://nateoconnellphd.github.io/omnireg/reference/reg_check.md)
   : One-page model check
+- [`reg_convergence()`](https://nateoconnellphd.github.io/omnireg/reference/reg_convergence.md)
+  : Convergence diagnostics of a fit
 - [`reg_singular()`](https://nateoconnellphd.github.io/omnireg/reference/reg_singular.md)
   : Is a mixed-model fit singular?
 - [`reg_simres()`](https://nateoconnellphd.github.io/omnireg/reference/reg_simres.md)

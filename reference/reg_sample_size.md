@@ -108,6 +108,12 @@ plot(x, type = c("power", "sample_size"), ...)
 an object of class "reg_sample_size": the solution, its interval, the
 simulated points, the fitted curve and the check
 
+## Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ## Examples
 
 ``` r

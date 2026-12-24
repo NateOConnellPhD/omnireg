@@ -261,6 +261,15 @@ Integration is exact, as for natural effects, and all interval types apply. With
 mediator the interventional effects are the natural effects.</p>
     </div>
     <div class="section level2">
+    <h2 id="lifecycle">Lifecycle<a class="anchor" aria-label="anchor" href="#lifecycle"></a></h2>
+
+
+<p>Natural effects are stable (validated against mediation's <code>mediate()</code>). The interventional effects
+(<code>estimand = "interventional"</code>) are experimental: validated against the natural effects where they coincide (no
+exposure-induced confounder) and against closed forms for linear models with an exposure-induced confounder and
+two mediators; their interface may change.</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Imai, K., Keele, L. and Tingley, D. (2010). A general approach to causal mediation analysis.
 Psychological Methods 15, 309-334. Imai, K., Keele, L. and Yamamoto, T. (2010). Identification, inference and

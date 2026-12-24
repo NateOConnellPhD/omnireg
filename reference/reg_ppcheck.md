@@ -23,3 +23,10 @@ reg_ppcheck(fit, ndraws = 50, seed = NULL)
 - seed:
 
   random seed
+
+## Lifecycle
+
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.

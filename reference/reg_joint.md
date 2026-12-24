@@ -85,3 +85,9 @@ reg_joint(
 - level:
 
   confidence level
+
+## Lifecycle
+
+Experimental: validated against direct numerical integration of the
+likelihood and against JMbayes2 (approximate agreement only); the
+interface and some defaults may change.

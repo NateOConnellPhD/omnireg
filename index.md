@@ -404,6 +404,8 @@ reg(Surv(time, status) ~ . + strata(site), d, penalty = lasso())       # Cox (Ef
 reg(cls ~ ., d, family = multinomial(), penalty = lasso())
 reg(cbind(y1, y2, y3) ~ ., d, penalty = lasso())                       # several gaussian responses, grouped
 reg_penalized(x, y, family = "binomial", penalty = lasso())           # matrix (or sparse dgCMatrix) interface
+fit_lava <- reg(y ~ ., d, penalty = lava())                             # dense + sparse signal (ridge + lasso parts)
+coef(fit_lava, part = "sparse"); coef(fit_lava, which = "relaxed")     # the sparse part; post-lava
 reg(y ~ . - id + (1 + time | id), d, penalty = lasso())                 # fixed effects of a linear mixed model
 reg(yb ~ x1 + x2 + x3 + (1 | id), d, family = binomial, penalty = scad())  # GLMM on the Laplace likelihood
 reg(y ~ x1 + x2 + x3 + (1 + x1 + x2 || id), d, family = poisson,          # fixed and random effects selected together
@@ -417,8 +419,15 @@ reg(y ~ x1 + x2 + x3 + (1 + x1 + x2 || id), d, family = poisson,          # fixe
   `mcp(gamma)`, `scad(gamma)` (with an optional ridge part),
   `group_lasso(groups, penalty = "lasso" / "mcp" / "scad")` on groups
   orthonormalized with respect to the weights,
-  `sparse_group_lasso(groups, mix)` and
-  [`adaptive_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md).
+  `sparse_group_lasso(groups, mix)`,
+  [`adaptive_lasso()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+  and
+  [`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md),
+  the sum of a ridge part and a lasso part (Chernozhukov, Hansen and
+  Liao 2017; squared error), with the dense part profiled out exactly so
+  each penalty pair is one lasso on as many rows as the rank of the
+  design, both penalties chosen by cross-validation over a grid or by
+  Stein’s unbiased risk estimate, and post-lava as the relaxed fit.
   Penalty factors, exclusion, coefficient limits, weights, offsets,
   standardization, fixed penalties or grids, and the relaxed fit
   (`coef(fit, which = "relaxed")`: the unpenalized refit on the selected
@@ -939,6 +948,11 @@ and
   effects, deletion of whole clusters for mixed models (lme4’s scaling).
   [`reg_vif()`](https://nateoconnellphd.github.io/omnireg/reference/reg_vif.md):
   (generalized) variance inflation factors.
+- `reg_convergence(fit)`: how the fit ended (the largest gradient
+  component in standard errors, the smallest eigenvalue of the scaled
+  Hessian, boundary parameters) with a one-line status;
+  [`summary()`](https://rdrr.io/r/base/summary.html) prints the same
+  line.
 - [`reg_binned()`](https://nateoconnellphd.github.io/omnireg/reference/reg_binned.md):
   binned residuals for binary models. `reg_performance(fit, B = 200)`: C
   statistic, Brier score, calibration intercept and slope (or R², RMSE,
@@ -1039,12 +1053,24 @@ Each part of the package is labeled by how it has been validated:
 | Linear quantile mixed models, robust mixed models, survey-weighted mixed models | experimental |
 | Penalized mixed models | experimental |
 | AIPW; interventional mediation effects | experimental |
+| Lava ([`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)) | experimental (new) |
+| emmeans and marginaleffects methods | experimental (new) |
+
+## Versioning
+
+omnireg follows semantic versioning. Within 1.x a stable function keeps
+its arguments and the meaning of its results; a change that would break
+code comes only after a deprecation warning that lasts at least one
+minor release. Experimental parts (above, and the Lifecycle section of
+their help pages) may change in a minor release, with a NEWS entry.
+Numerical results of stable functions change only when a bug is fixed or
+an optimum is found more accurately, and NEWS says so.
 
 ## Validation
 
-Every item below is checked in `tests/testthat` (1,010 expectations, all
-passing), except the simulation-based calibration, which was run
-separately.
+Every item below is checked in `tests/testthat` (all passing under
+`R CMD check --as-cran`), except the simulation-based calibration, which
+was run separately.
 
 `tools/validation/` (in the repository, not the built package) holds the
 full suite. Where omnireg and a reference disagree, each package’s
@@ -1066,6 +1092,7 @@ with `Rscript tools/validation/<script>.R`:
 | `optimizer.R` | 15 random starts per model reach the same maximum; identical results on 1 and 2 threads |
 | `output_consistency.R` | logLik, AIC, BIC, fixef, VarCorr, ranef, coef, conditional variances and residuals of each type against lm, glm and lme4 |
 | `sim_known_truth.R` | coverage, type I error and bias by simulation (Wald, Satterthwaite, Kenward-Roger, profile; chi-bar-square LRT) |
+| `random_sweep.R` | 1,000 random mixed models (designs, grouping, covariate scales, slopes, zero variances; gaussian, binomial, Poisson) against lme4, each package’s objective evaluated at both sets of estimates |
 | `fingerprint.R` | prints a fixed set of fits on one machine and compares two machines’ outputs |
 
 | What | Reference | Agreement |
@@ -1284,35 +1311,48 @@ chooses). R’s reference BLAS, the default on macOS and Windows, is
 several times slower than Eigen; with an optimized BLAS (Accelerate,
 OpenBLAS, MKL) the BLAS is used.
 
-Seconds for one call, median of up to 5 runs, single-threaded BLAS, same
-data generators and seed as the profiling suite. The reference times are
-from the earlier benchmark run on this machine.
+Seconds for one call with one thread for every package
+(`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`,
+`options(omnireg.threads = 1)`, `glmmTMBControl(parallel = 1)`), after
+one untimed small fit per package; median of 5 runs below 1 s, 3 below
+30 s, else 1. “Fit” is the fitting call alone; “+ table” adds the
+coefficient table with p values (Satterthwaite df from lmerTest for
+lme4; z tests for the GLMMs). Δcrit is omnireg’s REML criterion (LMMs)
+or -2 log-likelihood (GLMMs) minus the reference’s, each at its own
+estimates; negative means omnireg’s optimum is better.
+`tools/benchmarks/bench_fits.R full` (data generators and seed in the
+script); R 4.5.3, Ubuntu 24.04, a 2-core cloud machine; omnireg
+1.0.0.9000, lme4 2.0.6, lmerTest 3.2.1, glmmTMB 1.1.14; 2026-12-24.
 
 LMMs (REML) vs lme4:
 
-| scenario | n | lme4 | omnireg | speedup |
-|----|----|----|----|----|
-| L1 `(1 \| g)` | 1,000,000 | 6.32 | 0.403 | 15.7x |
-| L2 `(1 + x \| g)` | 1,000,000 | 13.1 | 0.659 | 19.9x |
-| L3 crossed `(1 \| subj) + (1 \| item)` | 1,000,000 | 31.3 | 2.17 | 14.4x |
-| L4 maximal `(1 + a*b \| subj) + (1 + a*b \| item)` | 64,000 | 125 | 3.40 | 36.7x |
-| L5 nested `(1 \| school/class)` | 1,000,000 | 20.1 | 0.507 | 39.6x |
+| scenario | n | lme4 fit | omnireg fit | speedup | lmerTest + table | omnireg + table | speedup | Δcrit |
+|----|----|----|----|----|----|----|----|----|
+| L1 `(1 \| g)` | 1,000,000 | 9.24 | 0.265 | 35x | 20.1 | 0.295 | 68x | 3e-7 |
+| L2 `(1 + x \| g)` | 1,000,000 | 19.1 | 0.703 | 27x | 46.8 | 1.21 | 39x | -2e-7 |
+| L3 crossed `(1 \| subj) + (1 \| item)` | 1,000,000 | 53.2 | 2.43 | 22x | 146 | 3.24 | 45x | 1e-7 |
+| L4 maximal `(1 + a*b \| subj) + (1 + a*b \| item)` | 64,000 | 216 | 2.40 | 90x | 542 | 5.24 | 103x | -8.9e-6 |
+| L5 nested `(1 \| school/class)` | 1,000,000 | 22.5 | 0.616 | 37x | 46.1 | 0.728 | 63x | -1.4e-5 |
 
 At n = 1,000 to 100,000 the speedups are 8x to 30x. The vector-valued
 block path stacks each level’s neighbour blocks and updates the Schur
 complement with BLAS rank-k updates where the neighbourhoods are dense,
 column by column where they are sparse. The covariance parameters are
 fitted by Newton’s method with the average-information matrix and the
-exact gradient (4 to 8 iterations). These tables are from 1.0.0; the
-development version is faster again (see NEWS).
+exact gradient (2 to 8 iterations).
 
 GLMMs (Laplace):
 
-| scenario                   | n       | glmer | glmmTMB | omnireg | vs glmer | vs glmmTMB |
-|----------------------------|---------|-------|---------|---------|----------|------------|
-| G1 binomial `(1 \| g)`     | 100,000 | 10.2  | 8.73    | 0.297   | 34.3x    | 29.4x      |
-| G2 binomial `(1 + x \| g)` | 100,000 | 34.4  | 12.2    | 0.535   | 64.3x    | 22.8x      |
-| G3 Poisson crossed         | 100,000 | 14.9  | 13.3    | 0.807   | 18.5x    | 16.5x      |
+| scenario | n | glmer fit | glmmTMB fit | omnireg fit | vs glmer | vs glmmTMB | glmer + table | glmmTMB + table | omnireg + table | Δcrit glmer | Δcrit glmmTMB |
+|----|----|----|----|----|----|----|----|----|----|----|----|
+| G1 binomial `(1 \| g)` | 100,000 | 19.1 | 13.6 | 0.402 | 48x | 34x | 20.0 | 11.9 | 0.563 | -0.089 | -1e-7 |
+| G2 binomial `(1 + x \| g)` | 100,000 | 62.6 | 15.5 | 0.936 | 67x | 17x | 57.9 | 18.2 | 0.777 | -0.48 | -1e-7 |
+| G3 Poisson crossed | 100,000 | 26.6 | 22.0 | 0.740 | 36x | 30x | 30.9 | 23.1 | 0.753 | -1.7e-5 | 0 |
+
+glmer stops short of the optimum that omnireg and glmmTMB reach in G1
+and G2 (-2 log-likelihood higher by 0.09 and 0.48;
+`tools/validation/DISCREPANCIES.md`). Repeated runs of the same call
+vary by about 20% on this machine.
 
 Many small models, as in power analyses and simulation studies
 (`tools/benchmarks/bench_simulation.R`, 500 cluster-randomized trials
@@ -1324,18 +1364,18 @@ intervals for glmmTMB and all binomial fits):
 
 | outcome | clusters x size | ICC | effect | omnireg ms | lme4 ms | glmmTMB ms | coverage omnireg / lme4 / glmmTMB |
 |----|----|----|----|----|----|----|----|
-| gaussian | 10 x 10 | 0.05 | 0 | 5.8 | 46 | 62 | 0.954 / 0.954 / 0.936 |
-| gaussian | 30 x 10 | 0.05 | 0 | 6.1 | 53 | 70 | 0.970 / 0.970 / 0.968 |
-| gaussian | 10 x 10 | 0.20 | 0 | 6.4 | 52 | 62 | 0.962 / 0.962 / 0.926 |
-| gaussian | 30 x 10 | 0.20 | 0 | 6.6 | 57 | 75 | 0.946 / 0.946 / 0.940 |
-| gaussian | 10 x 10 | 0.05 | 0.3 | 6.1 | 51 | 66 | 0.972 / 0.972 / 0.958 |
-| gaussian | 30 x 10 | 0.05 | 0.3 | 6.6 | 55 | 75 | 0.928 / 0.928 / 0.916 |
-| gaussian | 10 x 10 | 0.20 | 0.3 | 5.0 | 42 | 49 | 0.954 / 0.954 / 0.918 |
-| gaussian | 30 x 10 | 0.20 | 0.3 | 5.9 | 51 | 66 | 0.956 / 0.956 / 0.948 |
-| binomial | 10 x 20 | 0.10 | OR 1 | 6.2 | 60 | 55 | 0.884 / 0.884 / 0.884 |
-| binomial | 30 x 20 | 0.10 | OR 1 | 6.9 | 78 | 60 | 0.936 / 0.934 / 0.936 |
-| binomial | 10 x 20 | 0.10 | OR 1.5 | 6.7 | 62 | 59 | 0.908 / 0.908 / 0.908 |
-| binomial | 30 x 20 | 0.10 | OR 1.5 | 7.6 | 87 | 65 | 0.938 / 0.934 / 0.938 |
+| gaussian | 10 x 10 | 0.05 | 0 | 6.6 | 56 | 70 | 0.954 / 0.954 / 0.936 |
+| gaussian | 30 x 10 | 0.05 | 0 | 6.3 | 55 | 72 | 0.970 / 0.970 / 0.968 |
+| gaussian | 10 x 10 | 0.20 | 0 | 6.7 | 57 | 67 | 0.962 / 0.962 / 0.926 |
+| gaussian | 30 x 10 | 0.20 | 0 | 6.8 | 60 | 76 | 0.946 / 0.946 / 0.940 |
+| gaussian | 10 x 10 | 0.05 | 0.3 | 6.3 | 53 | 66 | 0.972 / 0.972 / 0.958 |
+| gaussian | 30 x 10 | 0.05 | 0.3 | 6.9 | 60 | 77 | 0.928 / 0.928 / 0.916 |
+| gaussian | 10 x 10 | 0.20 | 0.3 | 6.3 | 53 | 61 | 0.954 / 0.954 / 0.918 |
+| gaussian | 30 x 10 | 0.20 | 0.3 | 6.0 | 53 | 67 | 0.956 / 0.956 / 0.948 |
+| binomial | 10 x 20 | 0.10 | OR 1 | 7.0 | 67 | 59 | 0.884 / 0.884 / 0.884 |
+| binomial | 30 x 20 | 0.10 | OR 1 | 8.4 | 101 | 71 | 0.936 / 0.934 / 0.936 |
+| binomial | 10 x 20 | 0.10 | OR 1.5 | 6.6 | 66 | 58 | 0.908 / 0.908 / 0.908 |
+| binomial | 30 x 20 | 0.10 | OR 1.5 | 9.0 | 109 | 77 | 0.938 / 0.934 / 0.938 |
 
 No fit failed or warned in any package. omnireg and lme4 reach the same
 estimates: bias, empirical SE and coverage agree to the digits shown for

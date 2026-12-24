@@ -138,6 +138,12 @@ the condition returning one. Replicates run in chunks with their own
 seeds (in parallel under the current future::plan() when future.apply is
 installed), so the results depend on `seed` only.
 
+## Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ## References
 
 Morris TP, White IR, Crowther MJ (2019). Using simulation studies to

@@ -84,3 +84,10 @@ there), and closed forms when a subject has no terminal hazard or a
 fixed \\\gamma\\ is 0 or 1. Standard errors come from the profile
 likelihood (central differences of the profile score; Murphy and van der
 Vaart 2000).
+
+## Lifecycle
+
+Experimental: validated against limiting cases (no frailty effect on the
+terminal event: the gamma-frailty Andersen-Gill and Cox models; the
+shared gamma frailty), numerical profile derivatives and simulation
+(coverage); the interface and some defaults may change.

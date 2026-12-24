@@ -128,6 +128,12 @@ returning a fit. When replicates share their design (only the response
 is drawn anew), refits reuse the first replicate's model frame and
 design.
 
+## Lifecycle
+
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+
 ## Examples
 
 ``` r
@@ -139,7 +145,7 @@ pw <- reg_power_sim(dgm, y ~ arm + (1 | cluster), test = "armtreatment",
                     grid = list(k = c(10, 20, 30), m = 10, icc = c(0.02, 0.1), delta = 0.4),
                     nsim = 100, seed = 1)
 pw
-#> Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals
+#> Simulation power: 6 grid points x 100 replicates (0.9 s); 95% Clopper-Pearson intervals
 #>   k  m  icc delta power conf.low conf.high n_ok failed
 #>  10 10 0.02   0.4  0.47    0.369     0.572  100      0
 #>  20 10 0.02   0.4  0.68    0.579     0.770  100      0

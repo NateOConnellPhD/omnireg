@@ -48,6 +48,7 @@ summary(fit)                     # REML, Satterthwaite df
 #> day:trtactive   5.7120 1.896 28.0  3.012 0.00545   1.827   9.597
 #> 
 #> R-squared (Nakagawa): marginal 0.442, conditional 0.819; ICC subj 0.675
+#> Convergence: converged (largest gradient x SE 3e-06; smallest eigenvalue of the scaled Hessian 0.34)
 anova(fit, ddf = "Kenward-Roger")
 #> Type III tests of fixed effects (Kenward-Roger df)
 #>         NumDF DenDF        F       p
@@ -108,6 +109,7 @@ summary(g)
 #> Note: singular fit (boundary estimate): subj: the SD of (Intercept) is zero 
 #> 
 #> R-squared (Nakagawa): marginal 0.072, conditional 0.072; ICC subj 0.000
+#> Convergence: converged on the boundary (largest gradient x SE 3.3e-06; smallest eigenvalue of the scaled Hessian 0.14)
 reg_avg_comparisons(g, variables = "trt", comparison = "ratio")   # g-computation risk ratio
 #> Average comparisons (ratio; tests against 1) (response scale; delta-method SE) [omnireg]
 #>  term         contrast estimate std.error statistic p.value conf.low conf.high

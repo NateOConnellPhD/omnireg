@@ -299,13 +299,15 @@
 <span><span class="fu"><a href="reference/reg.html">reg</a></span><span class="op">(</span><span class="va">cls</span> <span class="op">~</span> <span class="va">.</span>, <span class="va">d</span>, family <span class="op">=</span> <span class="fu"><a href="reference/multinomial.html">multinomial</a></span><span class="op">(</span><span class="op">)</span>, penalty <span class="op">=</span> <span class="fu"><a href="reference/reg_penalties.html">lasso</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/reg.html">reg</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">y1</span>, <span class="va">y2</span>, <span class="va">y3</span><span class="op">)</span> <span class="op">~</span> <span class="va">.</span>, <span class="va">d</span>, penalty <span class="op">=</span> <span class="fu"><a href="reference/reg_penalties.html">lasso</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>                       <span class="co"># several gaussian responses, grouped</span></span>
 <span><span class="fu"><a href="reference/reg_penalized.html">reg_penalized</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, penalty <span class="op">=</span> <span class="fu"><a href="reference/reg_penalties.html">lasso</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>           <span class="co"># matrix (or sparse dgCMatrix) interface</span></span>
+<span><span class="va">fit_lava</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">.</span>, <span class="va">d</span>, penalty <span class="op">=</span> <span class="fu"><a href="reference/reg_penalties.html">lava</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>                             <span class="co"># dense + sparse signal (ridge + lasso parts)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit_lava</span>, part <span class="op">=</span> <span class="st">"sparse"</span><span class="op">)</span>; <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit_lava</span>, which <span class="op">=</span> <span class="st">"relaxed"</span><span class="op">)</span>     <span class="co"># the sparse part; post-lava</span></span>
 <span><span class="fu"><a href="reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">.</span> <span class="op">-</span> <span class="va">id</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="va">time</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>, <span class="va">d</span>, penalty <span class="op">=</span> <span class="fu"><a href="reference/reg_penalties.html">lasso</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>                 <span class="co"># fixed effects of a linear mixed model</span></span>
 <span><span class="fu"><a href="reference/reg.html">reg</a></span><span class="op">(</span><span class="va">yb</span> <span class="op">~</span> <span class="va">x1</span> <span class="op">+</span> <span class="va">x2</span> <span class="op">+</span> <span class="va">x3</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>, <span class="va">d</span>, family <span class="op">=</span> <span class="va">binomial</span>, penalty <span class="op">=</span> <span class="fu"><a href="reference/reg_penalties.html">scad</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>  <span class="co"># GLMM on the Laplace likelihood</span></span>
 <span><span class="fu"><a href="reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">x1</span> <span class="op">+</span> <span class="va">x2</span> <span class="op">+</span> <span class="va">x3</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="va">x1</span> <span class="op">+</span> <span class="va">x2</span> <span class="op">||</span> <span class="va">id</span><span class="op">)</span>, <span class="va">d</span>, family <span class="op">=</span> <span class="va">poisson</span>,          <span class="co"># fixed and random effects selected together</span></span>
 <span>    penalty <span class="op">=</span> <span class="fu"><a href="reference/reg_penalties.html">adaptive_lasso</a></span><span class="op">(</span>ranef <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <ul>
 <li>
-<strong>Penalties:</strong> <code><a href="reference/reg_penalties.html">lasso()</a></code>, <code>elastic_net(alpha)</code>, <code><a href="reference/reg_penalties.html">ridge()</a></code>, <code>mcp(gamma)</code>, <code>scad(gamma)</code> (with an optional ridge part), <code>group_lasso(groups, penalty = "lasso" / "mcp" / "scad")</code> on groups orthonormalized with respect to the weights, <code>sparse_group_lasso(groups, mix)</code> and <code><a href="reference/reg_penalties.html">adaptive_lasso()</a></code>. Penalty factors, exclusion, coefficient limits, weights, offsets, standardization, fixed penalties or grids, and the relaxed fit (<code>coef(fit, which = "relaxed")</code>: the unpenalized refit on the selected support).</li>
+<strong>Penalties:</strong> <code><a href="reference/reg_penalties.html">lasso()</a></code>, <code>elastic_net(alpha)</code>, <code><a href="reference/reg_penalties.html">ridge()</a></code>, <code>mcp(gamma)</code>, <code>scad(gamma)</code> (with an optional ridge part), <code>group_lasso(groups, penalty = "lasso" / "mcp" / "scad")</code> on groups orthonormalized with respect to the weights, <code>sparse_group_lasso(groups, mix)</code>, <code><a href="reference/reg_penalties.html">adaptive_lasso()</a></code> and <code><a href="reference/reg_penalties.html">lava()</a></code>, the sum of a ridge part and a lasso part (Chernozhukov, Hansen and Liao 2017; squared error), with the dense part profiled out exactly so each penalty pair is one lasso on as many rows as the rank of the design, both penalties chosen by cross-validation over a grid or by Stein’s unbiased risk estimate, and post-lava as the relaxed fit. Penalty factors, exclusion, coefficient limits, weights, offsets, standardization, fixed penalties or grids, and the relaxed fit (<code>coef(fit, which = "relaxed")</code>: the unpenalized refit on the selected support).</li>
 <li>
 <strong>Mixed models:</strong> with random-effects terms, the lasso, ridge, elastic net, adaptive lasso, MCP and SCAD penalize the fixed effects of linear mixed models (the penalized marginal likelihood, solved exactly) and generalized linear mixed models (the penalized Laplace likelihood by proximal Newton; <code>pql = TRUE</code> for penalized quasi-likelihood). For linear mixed models coordinate descent runs on the Gram matrix X’V^-1 X assembled block by block (nothing per observation in a sweep) and the covariance parameters take Newton steps on their profile, whose gradient is analytic. <code>ranef = TRUE</code> selects random effects too: an adaptive penalty on the variances of independent components, zero exactly when the one-sided score is below the penalty, with the penalty chosen by BIC on relaxed refits of paired fixed/random supports. The penalty is chosen by BIC, AIC or block-wise cross-validation. See <code><a href="reference/reg_penalties.html">?reg_penalties</a></code>.</li>
 <li>
@@ -530,6 +532,8 @@
 <li>
 <code><a href="reference/reg_influence.html">reg_influence()</a></code>: leverage, Cook’s distance, DFBETA(S): closed form without random effects, deletion of whole clusters for mixed models (lme4’s scaling). <code><a href="reference/reg_vif.html">reg_vif()</a></code>: (generalized) variance inflation factors.</li>
 <li>
+<code>reg_convergence(fit)</code>: how the fit ended (the largest gradient component in standard errors, the smallest eigenvalue of the scaled Hessian, boundary parameters) with a one-line status; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> prints the same line.</li>
+<li>
 <code><a href="reference/reg_binned.html">reg_binned()</a></code>: binned residuals for binary models. <code>reg_performance(fit, B = 200)</code>: C statistic, Brier score, calibration intercept and slope (or R², RMSE, MAE) with Harrell’s bootstrap optimism correction, as rms::validate.</li>
 <li>Bayesian fits: <code><a href="reference/reg_loo.html">reg_loo()</a></code>, <code><a href="reference/reg_loo.html">reg_waic()</a></code> (pointwise log-likelihood from the draws, random effects included), <code><a href="reference/reg_bayes_r2.html">reg_bayes_r2()</a></code>, <code><a href="reference/reg_ppcheck.html">reg_ppcheck()</a></code>.</li>
 </ul>
@@ -670,13 +674,26 @@
 <td>AIPW; interventional mediation effects</td>
 <td>experimental</td>
 </tr>
+<tr>
+<td>Lava (<code><a href="reference/reg_penalties.html">lava()</a></code>)</td>
+<td>experimental (new)</td>
+</tr>
+<tr>
+<td>emmeans and marginaleffects methods</td>
+<td>experimental (new)</td>
+</tr>
 </tbody>
 </table>
 </div>
 <div class="section level2">
+<h2 id="versioning">Versioning<a class="anchor" aria-label="anchor" href="#versioning"></a>
+</h2>
+<p>omnireg follows semantic versioning. Within 1.x a stable function keeps its arguments and the meaning of its results; a change that would break code comes only after a deprecation warning that lasts at least one minor release. Experimental parts (above, and the Lifecycle section of their help pages) may change in a minor release, with a NEWS entry. Numerical results of stable functions change only when a bug is fixed or an optimum is found more accurately, and NEWS says so.</p>
+</div>
+<div class="section level2">
 <h2 id="validation">Validation<a class="anchor" aria-label="anchor" href="#validation"></a>
 </h2>
-<p>Every item below is checked in <code>tests/testthat</code> (1,010 expectations, all passing), except the simulation-based calibration, which was run separately.</p>
+<p>Every item below is checked in <code>tests/testthat</code> (all passing under <code>R CMD check --as-cran</code>), except the simulation-based calibration, which was run separately.</p>
 <p><code>tools/validation/</code> (in the repository, not the built package) holds the full suite. Where omnireg and a reference disagree, each package’s likelihood is evaluated at both sets of estimates, and the projected gradient (in SE units) and the Hessian’s eigenvalues confirm that omnireg’s answer is a maximum. The scripts are run from the package root with <code>Rscript tools/validation/&lt;script&gt;.R</code>:</p>
 <table class="table">
 <colgroup>
@@ -731,6 +748,10 @@
 <tr>
 <td><code>sim_known_truth.R</code></td>
 <td>coverage, type I error and bias by simulation (Wald, Satterthwaite, Kenward-Roger, profile; chi-bar-square LRT)</td>
+</tr>
+<tr>
+<td><code>random_sweep.R</code></td>
+<td>1,000 random mixed models (designs, grouping, covariate scales, slopes, zero variances; gaussian, binomial, Poisson) against lme4, each package’s objective evaluated at both sets of estimates</td>
 </tr>
 <tr>
 <td><code>fingerprint.R</code></td>
@@ -1814,119 +1835,173 @@
 </h2>
 <p><code>options(omnireg.threads = k)</code> sets the threads for the C++ loops (default: the physical cores; 2 under <code>_R_CHECK_LIMIT_CORES_</code>). The per-observation work of generalized mixed models (weights, scores, deviance terms, the Laplace gradient’s third-derivative terms), the joint-model and quantile-mixed-model likelihoods, mediation integrals and the standardized-survival influence functions run in threads; sums are formed in row order after the parallel part, so results do not depend on the thread count. Bayesian chains run in threads, each with its own random stream. Refits (bootstrap, simulation power, cluster-deletion influence) run in parallel under a <code>future</code> plan.</p>
 <p>Dense linear algebra in the mixed-model engine uses the BLAS and LAPACK that R links or Eigen’s own kernels, whichever is faster on the machine (timed once per session; <code>options(omnireg.blas = "blas" | "eigen")</code> chooses). R’s reference BLAS, the default on macOS and Windows, is several times slower than Eigen; with an optimized BLAS (Accelerate, OpenBLAS, MKL) the BLAS is used.</p>
-<p>Seconds for one call, median of up to 5 runs, single-threaded BLAS, same data generators and seed as the profiling suite. The reference times are from the earlier benchmark run on this machine.</p>
+<p>Seconds for one call with one thread for every package (<code>OPENBLAS_NUM_THREADS=1</code>, <code>OMP_NUM_THREADS=1</code>, <code>options(omnireg.threads = 1)</code>, <code>glmmTMBControl(parallel = 1)</code>), after one untimed small fit per package; median of 5 runs below 1 s, 3 below 30 s, else 1. “Fit” is the fitting call alone; “+ table” adds the coefficient table with p values (Satterthwaite df from lmerTest for lme4; z tests for the GLMMs). Δcrit is omnireg’s REML criterion (LMMs) or -2 log-likelihood (GLMMs) minus the reference’s, each at its own estimates; negative means omnireg’s optimum is better. <code>tools/benchmarks/bench_fits.R full</code> (data generators and seed in the script); R 4.5.3, Ubuntu 24.04, a 2-core cloud machine; omnireg 1.0.0.9000, lme4 2.0.6, lmerTest 3.2.1, glmmTMB 1.1.14; 2026-12-24.</p>
 <p>LMMs (REML) vs lme4:</p>
-<table class="table">
+<table style="width:100%;" class="table">
 <colgroup>
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
 </colgroup>
 <thead><tr>
 <th>scenario</th>
 <th>n</th>
-<th>lme4</th>
-<th>omnireg</th>
+<th>lme4 fit</th>
+<th>omnireg fit</th>
 <th>speedup</th>
+<th>lmerTest + table</th>
+<th>omnireg + table</th>
+<th>speedup</th>
+<th>Δcrit</th>
 </tr></thead>
 <tbody>
 <tr>
 <td>L1 <code>(1 \| g)</code>
 </td>
 <td>1,000,000</td>
-<td>6.32</td>
-<td>0.403</td>
-<td>15.7x</td>
+<td>9.24</td>
+<td>0.265</td>
+<td>35x</td>
+<td>20.1</td>
+<td>0.295</td>
+<td>68x</td>
+<td>3e-7</td>
 </tr>
 <tr>
 <td>L2 <code>(1 + x \| g)</code>
 </td>
 <td>1,000,000</td>
-<td>13.1</td>
-<td>0.659</td>
-<td>19.9x</td>
+<td>19.1</td>
+<td>0.703</td>
+<td>27x</td>
+<td>46.8</td>
+<td>1.21</td>
+<td>39x</td>
+<td>-2e-7</td>
 </tr>
 <tr>
 <td>L3 crossed <code>(1 \| subj) + (1 \| item)</code>
 </td>
 <td>1,000,000</td>
-<td>31.3</td>
-<td>2.17</td>
-<td>14.4x</td>
+<td>53.2</td>
+<td>2.43</td>
+<td>22x</td>
+<td>146</td>
+<td>3.24</td>
+<td>45x</td>
+<td>1e-7</td>
 </tr>
 <tr>
 <td>L4 maximal <code>(1 + a*b \| subj) + (1 + a*b \| item)</code>
 </td>
 <td>64,000</td>
-<td>125</td>
-<td>3.40</td>
-<td>36.7x</td>
+<td>216</td>
+<td>2.40</td>
+<td>90x</td>
+<td>542</td>
+<td>5.24</td>
+<td>103x</td>
+<td>-8.9e-6</td>
 </tr>
 <tr>
 <td>L5 nested <code>(1 \| school/class)</code>
 </td>
 <td>1,000,000</td>
-<td>20.1</td>
-<td>0.507</td>
-<td>39.6x</td>
+<td>22.5</td>
+<td>0.616</td>
+<td>37x</td>
+<td>46.1</td>
+<td>0.728</td>
+<td>63x</td>
+<td>-1.4e-5</td>
 </tr>
 </tbody>
 </table>
-<p>At n = 1,000 to 100,000 the speedups are 8x to 30x. The vector-valued block path stacks each level’s neighbour blocks and updates the Schur complement with BLAS rank-k updates where the neighbourhoods are dense, column by column where they are sparse. The covariance parameters are fitted by Newton’s method with the average-information matrix and the exact gradient (4 to 8 iterations). These tables are from 1.0.0; the development version is faster again (see NEWS).</p>
+<p>At n = 1,000 to 100,000 the speedups are 8x to 30x. The vector-valued block path stacks each level’s neighbour blocks and updates the Schur complement with BLAS rank-k updates where the neighbourhoods are dense, column by column where they are sparse. The covariance parameters are fitted by Newton’s method with the average-information matrix and the exact gradient (2 to 8 iterations).</p>
 <p>GLMMs (Laplace):</p>
-<table style="width:100%;" class="table">
+<table class="table">
 <colgroup>
-<col width="14%">
-<col width="14%">
-<col width="14%">
-<col width="14%">
-<col width="14%">
-<col width="14%">
-<col width="14%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="8%">
 </colgroup>
 <thead><tr>
 <th>scenario</th>
 <th>n</th>
-<th>glmer</th>
-<th>glmmTMB</th>
-<th>omnireg</th>
+<th>glmer fit</th>
+<th>glmmTMB fit</th>
+<th>omnireg fit</th>
 <th>vs glmer</th>
 <th>vs glmmTMB</th>
+<th>glmer + table</th>
+<th>glmmTMB + table</th>
+<th>omnireg + table</th>
+<th>Δcrit glmer</th>
+<th>Δcrit glmmTMB</th>
 </tr></thead>
 <tbody>
 <tr>
 <td>G1 binomial <code>(1 \| g)</code>
 </td>
 <td>100,000</td>
-<td>10.2</td>
-<td>8.73</td>
-<td>0.297</td>
-<td>34.3x</td>
-<td>29.4x</td>
+<td>19.1</td>
+<td>13.6</td>
+<td>0.402</td>
+<td>48x</td>
+<td>34x</td>
+<td>20.0</td>
+<td>11.9</td>
+<td>0.563</td>
+<td>-0.089</td>
+<td>-1e-7</td>
 </tr>
 <tr>
 <td>G2 binomial <code>(1 + x \| g)</code>
 </td>
 <td>100,000</td>
-<td>34.4</td>
-<td>12.2</td>
-<td>0.535</td>
-<td>64.3x</td>
-<td>22.8x</td>
+<td>62.6</td>
+<td>15.5</td>
+<td>0.936</td>
+<td>67x</td>
+<td>17x</td>
+<td>57.9</td>
+<td>18.2</td>
+<td>0.777</td>
+<td>-0.48</td>
+<td>-1e-7</td>
 </tr>
 <tr>
 <td>G3 Poisson crossed</td>
 <td>100,000</td>
-<td>14.9</td>
-<td>13.3</td>
-<td>0.807</td>
-<td>18.5x</td>
-<td>16.5x</td>
+<td>26.6</td>
+<td>22.0</td>
+<td>0.740</td>
+<td>36x</td>
+<td>30x</td>
+<td>30.9</td>
+<td>23.1</td>
+<td>0.753</td>
+<td>-1.7e-5</td>
+<td>0</td>
 </tr>
 </tbody>
 </table>
+<p>glmer stops short of the optimum that omnireg and glmmTMB reach in G1 and G2 (-2 log-likelihood higher by 0.09 and 0.48; <code>tools/validation/DISCREPANCIES.md</code>). Repeated runs of the same call vary by about 20% on this machine.</p>
 <p>Many small models, as in power analyses and simulation studies (<code>tools/benchmarks/bench_simulation.R</code>, 500 cluster-randomized trials per condition, each fitted by all three packages; one thread; milliseconds per fit, including the coefficient table with p values; coverage of the 95% interval of the treatment effect, Monte Carlo SE about 0.01; Satterthwaite intervals for omnireg and lmerTest, z intervals for glmmTMB and all binomial fits):</p>
 <table class="table">
 <colgroup>
@@ -1955,9 +2030,9 @@
 <td>10 x 10</td>
 <td>0.05</td>
 <td>0</td>
-<td>5.8</td>
-<td>46</td>
-<td>62</td>
+<td>6.6</td>
+<td>56</td>
+<td>70</td>
 <td>0.954 / 0.954 / 0.936</td>
 </tr>
 <tr>
@@ -1965,9 +2040,9 @@
 <td>30 x 10</td>
 <td>0.05</td>
 <td>0</td>
-<td>6.1</td>
-<td>53</td>
-<td>70</td>
+<td>6.3</td>
+<td>55</td>
+<td>72</td>
 <td>0.970 / 0.970 / 0.968</td>
 </tr>
 <tr>
@@ -1975,9 +2050,9 @@
 <td>10 x 10</td>
 <td>0.20</td>
 <td>0</td>
-<td>6.4</td>
-<td>52</td>
-<td>62</td>
+<td>6.7</td>
+<td>57</td>
+<td>67</td>
 <td>0.962 / 0.962 / 0.926</td>
 </tr>
 <tr>
@@ -1985,9 +2060,9 @@
 <td>30 x 10</td>
 <td>0.20</td>
 <td>0</td>
-<td>6.6</td>
-<td>57</td>
-<td>75</td>
+<td>6.8</td>
+<td>60</td>
+<td>76</td>
 <td>0.946 / 0.946 / 0.940</td>
 </tr>
 <tr>
@@ -1995,8 +2070,8 @@
 <td>10 x 10</td>
 <td>0.05</td>
 <td>0.3</td>
-<td>6.1</td>
-<td>51</td>
+<td>6.3</td>
+<td>53</td>
 <td>66</td>
 <td>0.972 / 0.972 / 0.958</td>
 </tr>
@@ -2005,9 +2080,9 @@
 <td>30 x 10</td>
 <td>0.05</td>
 <td>0.3</td>
-<td>6.6</td>
-<td>55</td>
-<td>75</td>
+<td>6.9</td>
+<td>60</td>
+<td>77</td>
 <td>0.928 / 0.928 / 0.916</td>
 </tr>
 <tr>
@@ -2015,9 +2090,9 @@
 <td>10 x 10</td>
 <td>0.20</td>
 <td>0.3</td>
-<td>5.0</td>
-<td>42</td>
-<td>49</td>
+<td>6.3</td>
+<td>53</td>
+<td>61</td>
 <td>0.954 / 0.954 / 0.918</td>
 </tr>
 <tr>
@@ -2025,9 +2100,9 @@
 <td>30 x 10</td>
 <td>0.20</td>
 <td>0.3</td>
-<td>5.9</td>
-<td>51</td>
-<td>66</td>
+<td>6.0</td>
+<td>53</td>
+<td>67</td>
 <td>0.956 / 0.956 / 0.948</td>
 </tr>
 <tr>
@@ -2035,9 +2110,9 @@
 <td>10 x 20</td>
 <td>0.10</td>
 <td>OR 1</td>
-<td>6.2</td>
-<td>60</td>
-<td>55</td>
+<td>7.0</td>
+<td>67</td>
+<td>59</td>
 <td>0.884 / 0.884 / 0.884</td>
 </tr>
 <tr>
@@ -2045,9 +2120,9 @@
 <td>30 x 20</td>
 <td>0.10</td>
 <td>OR 1</td>
-<td>6.9</td>
-<td>78</td>
-<td>60</td>
+<td>8.4</td>
+<td>101</td>
+<td>71</td>
 <td>0.936 / 0.934 / 0.936</td>
 </tr>
 <tr>
@@ -2055,9 +2130,9 @@
 <td>10 x 20</td>
 <td>0.10</td>
 <td>OR 1.5</td>
-<td>6.7</td>
-<td>62</td>
-<td>59</td>
+<td>6.6</td>
+<td>66</td>
+<td>58</td>
 <td>0.908 / 0.908 / 0.908</td>
 </tr>
 <tr>
@@ -2065,9 +2140,9 @@
 <td>30 x 20</td>
 <td>0.10</td>
 <td>OR 1.5</td>
-<td>7.6</td>
-<td>87</td>
-<td>65</td>
+<td>9.0</td>
+<td>109</td>
+<td>77</td>
 <td>0.938 / 0.934 / 0.938</td>
 </tr>
 </tbody>

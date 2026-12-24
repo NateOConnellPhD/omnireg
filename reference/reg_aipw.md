@@ -58,3 +58,8 @@ reg_aipw(
   weights or misspecified working models the influence-function SE can
   understate the variability; the bootstrap (percentile CIs, in parallel
   under future.apply) does not rely on either model being right.
+
+## Lifecycle
+
+Experimental: validated by simulation (influence-function SEs against
+Monte Carlo SDs); the interface and some defaults may change.

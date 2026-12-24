@@ -16,6 +16,8 @@ The penalty level is chosen as set by `tune` in
 ## Usage
 
 ``` r
+lava(lambda2 = NULL, nlambda2 = 10, sigma = NULL, stop_after = 10, ...)
+
 lasso(...)
 
 elastic_net(alpha = 0.5, ...)
@@ -47,6 +49,26 @@ adaptive_lasso(
 ```
 
 ## Arguments
+
+- lambda2:
+
+  lava: the ridge penalty of the dense part, a value or a grid (default:
+  `nlambda2` values, see Details)
+
+- nlambda2:
+
+  lava: number of values in the default grid of `lambda2`
+
+- sigma:
+
+  lava with `tune = "sure"`: the error SD (default: estimated, see
+  [`reg_tune()`](https://nateoconnellphd.github.io/omnireg/reference/reg_tune.md))
+
+- stop_after:
+
+  lava cross-validation: at each `lambda2` the fold paths stop once the
+  minimum of the curve lies this many grid points behind (`Inf` runs the
+  whole grid)
 
 - ...:
 
@@ -128,6 +150,37 @@ a penalty specification (class `"reg_penalty"`)
   ridge fit tuned by cross-validation (`init = "ridge"`), or the
   unpenalized fit (`init = "unpenalized"`), or `weights` given directly.
 
+- `lava()`: a dense plus a sparse signal (Chernozhukov, Hansen and Liao
+  2017): the coefficients are \\\theta = \beta + \delta\\, minimizing
+  \\\\y - \alpha - X(\beta + \delta)\\^2/(2n) + \lambda_2\\\beta\\^2/2 +
+  \lambda_1\sum_j f_j\|\delta_j\|\\, a ridge part \\\beta\\ and a lasso
+  part \\\delta\\ (squared error). \\\lambda_1\\ is on the scale of
+  `lasso()`, so lava tends to `lasso(lambda = lambda1)` as \\\lambda_2\\
+  grows, and to ridge as \\\lambda_1\\ grows. \\\lambda_2\\ is the ridge
+  penalty of the objective as written, on the response's own scale;
+  `ridge()`, like glmnet's `alpha = 0`, fits the response divided by its
+  SD \\s_y\\, so its `lambda` equals \\s_y\lambda_2\\. The paper's
+  \\(\lambda_1, \lambda_2)\\ are \\(2\lambda_1, \lambda_2)\\ here. The
+  dense part is profiled out exactly, which leaves a lasso on
+  transformed data with as many rows as the rank of \\X\\ (the paper's
+  Theorem 3.1), solved along a path in \\\lambda_1\\ by the
+  coordinate-descent engine at each \\\lambda_2\\ of a grid (`nlambda2`
+  values of \\n\lambda_2\\ from 10 to \\10^{-4}\\ times the largest
+  squared singular value of the standardized design, or `lambda2`). Both
+  penalties are chosen by cross-validation over the grid (`tune = "cv"`,
+  the default) or by Stein's unbiased risk estimate (`tune = "sure"`)
+  with the paper's degrees of freedom (Theorem 3.2).
+  `coef(fit, part = "dense")` and `part = "sparse"` give the two parts;
+  `which = "relaxed"` (or `relax = TRUE`) gives post-lava, the
+  least-squares refit of the sparse part on its support with the dense
+  part held (the paper's Section 3.4).
+  [`coef()`](https://rdrr.io/r/stats/coef.html) and
+  [`predict()`](https://rdrr.io/r/stats/predict.html) also take
+  `lambda1` and `lambda2`, refitted exactly. Shared arguments used by
+  lava: `penalty.factor` (of the sparse part), `standardize`, `thresh`,
+  `maxit`, `nlambda`, `lambda.min.ratio`, `lambda` (\\\lambda_1\\: a
+  value or a grid) and `relax`.
+
 Arguments shared by all penalties (passed through `...`):
 `penalty.factor` (relative penalty of each column, rescaled to sum to
 the number of columns as in glmnet; 0 leaves a column unpenalized, `Inf`
@@ -139,6 +192,13 @@ level, which fixes the fit, or a grid), `type.gaussian` (`"covariance"`
 or `"naive"` updates for squared error) and `relax` (report the relaxed
 fit: the unpenalized refit on the selected support); for mixed models
 also `ranef` and `ranef.factor` (random-effect selection, below).
+
+## Lifecycle
+
+`lava()` is experimental: it is checked against the optimality
+conditions of its objective, its lasso and ridge limits and the paper's
+degrees of freedom and post-lava identity, but not yet against another
+implementation; its defaults (the grid of `lambda2`) may change.
 
 ## Mixed models
 
@@ -216,15 +276,17 @@ penalized linear and logistic regression models with grouped predictors.
 Statistics and Computing 25, 173-187. Simon, N., Friedman, J., Hastie,
 T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
 Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101,
-1418-1429. Schelldorfer, J., Buhlmann, P. and van de Geer, S. (2011).
-Estimation for high-dimensional linear mixed-effects models using
-l1-penalization. Scandinavian Journal of Statistics 38, 197-214. Groll,
-A. and Tutz, G. (2014). Variable selection for generalized linear mixed
-models by L1-penalized estimation. Statistics and Computing 24, 137-154.
-Hui, F. K. C., Muller, S. and Welsh, A. H. (2017). Joint selection in
-mixed models using regularized PQL. JASA 112, 1323-1333. Breslow, N. E.
-and Clayton, D. G. (1993). Approximate inference in generalized linear
-mixed models. JASA 88, 9-25.
+1418-1429. Chernozhukov, V., Hansen, C. and Liao, Y. (2017). A lava
+attack on the recovery of sums of dense and sparse signals. Annals of
+Statistics 45, 39-76. Schelldorfer, J., Buhlmann, P. and van de Geer, S.
+(2011). Estimation for high-dimensional linear mixed-effects models
+using l1-penalization. Scandinavian Journal of Statistics 38, 197-214.
+Groll, A. and Tutz, G. (2014). Variable selection for generalized linear
+mixed models by L1-penalized estimation. Statistics and Computing 24,
+137-154. Hui, F. K. C., Muller, S. and Welsh, A. H. (2017). Joint
+selection in mixed models using regularized PQL. JASA 112, 1323-1333.
+Breslow, N. E. and Clayton, D. G. (1993). Approximate inference in
+generalized linear mixed models. JASA 88, 9-25.
 
 ## Examples
 

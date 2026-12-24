@@ -90,7 +90,125 @@
   (`type`, `ci`, `cluster`, `statistic`) and works for GEE fits (cluster
   bootstrap over the id).
 
+### Convergence, optimization and identifiability
+
+- `reg_convergence(fit)` reports how a fit ended: the optimizer’s
+  message, the largest gradient component in units of its standard
+  error, the smallest eigenvalue of the unit-diagonal (scaled) Hessian,
+  and the covariance parameters on a boundary (left out of the two
+  checks). The status reads “converged”, “converged on the boundary”, or
+  names the problem (a gradient that is not flat, a Hessian that is not
+  positive definite, as at a saddle point or with separated data, or a
+  singular one). [`summary()`](https://rdrr.io/r/base/summary.html)
+  prints the same line for every model with an iterative fit.
+- Random slopes on covariates far from zero or on very large or small
+  scales, in unstructured terms, are now re-optimized with those
+  covariates centered and scaled (the model is invariant to that change,
+  so only the path of the optimizer differs), mapped back, and the
+  better of the two optima is kept. Fits whose covariance estimate has a
+  standard deviation at zero, among two or more covariance parameters,
+  are restarted from points away from that boundary (the deviance is
+  symmetric in a Cholesky diagonal at zero, so its gradient there is
+  zero and the optimizer can stop at a saddle). Both changes come from
+  `tools/validation/random_sweep.R` (below), where 51 of 1,000 random
+  models had stopped short of lme4’s optimum, by up to 82 deviance
+  units.
+- Linear mixed models with very large n: when the Newton decrement falls
+  below the resolution of the deviance (the deviance of 1,000,000 rows
+  is not known to more than about 1e-10 relative), the step is taken
+  without a line search. Before, steps of length zero were accepted
+  until the iteration limit and the fit went on to L-BFGS-B:
+  `y ~ x1 + x2 + (1 | g)` with 1,000,000 rows took 2.05 s on one thread
+  and now takes 0.27 s (2 Newton iterations; with the next change); a
+  crossed Poisson GLMM with 100,000 rows went from 2.97 s to 0.74 s.
+- The identifiability check of random-effect terms no longer computes a
+  QR decomposition of the fixed-effects matrix when the grouping factor
+  has more levels than the fixed effects have columns (0.15 s of a
+  1,000,000-row fit).
+- Gaussian models whose random effects have at least as many
+  coefficients as there are observations now warn that the random-effect
+  and residual variances are not separately identifiable (lme4 stops
+  with an error).
+
+### Lava
+
+- [`lava()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalties.md)
+  adds the lava estimator of Chernozhukov, Hansen and Liao (2017) to the
+  penalized-regression framework: coefficients that are the sum of a
+  dense part with a ridge penalty and a sparse part with a lasso
+  penalty, for squared-error regression with weights and offsets,
+  through `reg(y ~ ., d, penalty = lava())` or
+  [`reg_penalized()`](https://nateoconnellphd.github.io/omnireg/reference/reg_penalized.md).
+  The dense part is profiled out exactly (the paper’s Theorem 3.1),
+  which leaves one lasso per value of the ridge penalty on transformed
+  data with as many rows as the rank of the design, solved along a path
+  by the coordinate-descent engine. Both penalties are chosen by K-fold
+  cross-validation over the grid (repeated partitions, fixed folds and
+  grouped folds as for the other penalties) or by Stein’s unbiased risk
+  estimate with the paper’s degrees of freedom (Theorem 3.2;
+  `tune = "sure"`). [`coef()`](https://rdrr.io/r/stats/coef.html) gives
+  the total, dense or sparse part, `which = "relaxed"` gives post-lava,
+  and [`coef()`](https://rdrr.io/r/stats/coef.html) and
+  [`predict()`](https://rdrr.io/r/stats/predict.html) refit exactly at
+  any `lambda1` and `lambda2`. Checked against the optimality conditions
+  of the lava objective (1e-8), the lasso and ridge limits, the
+  divergence of the fitted values (the degrees of freedom, 1e-4), the
+  paper’s post-lava identity and refits of the cross-validation folds.
+
+### Penalized regression
+
+- Cross-validation of ridge (squared error, an intercept, equal penalty
+  factors, no limits) computes each fold’s whole path in closed form
+  from one eigendecomposition of its training design, instead of a
+  coordinate-descent fit at every penalty; the curves equal the
+  coordinate-descent ones to 1e-7 (relative).
+- Fixed: a penalty given `lambda.min.ratio` but no `lambda` (for example
+  `lasso(lambda.min.ratio = 0.01)`) read `lambda.min.ratio` as a fixed
+  penalty, by R’s partial matching of `$`, and skipped the tuning. The
+  same applied to penalized mixed models. A missing or negative `lambda`
+  is now an error.
+
+### Interoperability
+
+- emmeans and marginaleffects methods for omnireg fits
+  (`recover_data()`, `emm_basis()`; `get_coef()`, `set_coef()`,
+  `get_vcov()`, `get_predict()`), registered only when those packages
+  are loaded, so `emmeans()`, `contrast()`, `avg_slopes()`,
+  `avg_comparisons()` and the rest work on linear, generalized and mixed
+  models and GAMs fitted by
+  [`reg()`](https://nateoconnellphd.github.io/omnireg/reference/reg.md).
+  emmeans uses omnireg’s df method for each estimate
+  (`ddf = "kenward-roger"` and the like) and its cluster-robust
+  covariances (`vcov_type`, `cluster`). omnireg’s own
+  [`reg_means()`](https://nateoconnellphd.github.io/omnireg/reference/reg_means.md),
+  [`reg_contrasts()`](https://nateoconnellphd.github.io/omnireg/reference/reg_contrasts.md),
+  [`reg_slopes()`](https://nateoconnellphd.github.io/omnireg/reference/reg_slopes.md)
+  and [`effects()`](https://rdrr.io/r/stats/effects.html) do not depend
+  on them.
+
 ### Benchmarks, validation and documentation
+
+- `tools/validation/random_sweep.R` fits 1,000 random models (random
+  designs, crossed and nested grouping, covariates on different scales,
+  interactions, correlated and uncorrelated slopes, zero variances;
+  gaussian, binomial and Poisson) with omnireg and lme4 and evaluates
+  each package’s objective at both sets of estimates. It runs in the
+  weekly validation, and its results are in the validation article and
+  `tools/validation/DISCREPANCIES.md`.
+
+- A coverage workflow (`.github/workflows/coverage.yaml`, covr) reports
+  the share of lines of each R and C++ file run by the tests in its job
+  summary.
+
+- The README’s speed tables were rerun with one thread for every package
+  (the earlier tables ran omnireg with its default threads), with the
+  fit and the fit with its coefficient table and p values timed
+  separately and the criterion each package reached beside its time.
+
+- A Lifecycle section on the help page of each experimental function,
+  and a versioning and deprecation policy in the README and the
+  developer guide, which also maps each C++ file to the algorithm and
+  papers it implements and the tests that check it.
 
 - `tools/benchmarks`: `bench_fits.R` (single fits) and
   `bench_simulation.R` (many small cluster-randomized trials: time per
@@ -100,15 +218,19 @@
   output (the fit and its coefficient table with p values) and each
   fit’s log-likelihood printed beside its time. Results are in the
   README’s Speed section.
+
 - A weekly GitHub Actions run (`.github/workflows/validation.yaml`) of
   the validation scripts and benchmarks, reported in the job summary,
   and a log of known differences from reference packages with their
   causes (`tools/validation/DISCREPANCIES.md`).
+
 - Maturity labels (stable, experimental) for each part of the package in
   the README, with the criteria.
+
 - A validation report and a developer guide among the site’s articles;
   `inst/CITATION` and `CITATION.cff`; contributing guidelines and issue
   templates.
+
 - The vignettes that use the survival package’s data skip those chunks
   when it is not installed.
 

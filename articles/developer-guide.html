@@ -212,6 +212,254 @@ not the built package)</td>
 </table>
 </div>
 <div class="section level2">
+<h2 id="the-c-code-file-by-file">The C++ code, file by file<a class="anchor" aria-label="anchor" href="#the-c-code-file-by-file"></a>
+</h2>
+<p>Each file’s header comment states the method and the papers it
+follows; this table collects them. Every file was written from those
+sources (see the rules above), and the tests named in the last column
+compare it with a reference implementation, an exact result or finite
+differences.</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr class="header">
+<th>File</th>
+<th>What it computes</th>
+<th>Sources</th>
+<th>Checked by</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>lmm.cpp</code></td>
+<td>The mixed-model engine. Z’WZ in dense blocks between random-effect
+levels; a sparse Cholesky with a fixed AMD pattern, or block elimination
+of the largest factor with a dense Schur complement for crossed designs;
+the selected inverse of M (Takahashi recurrences) for every trace term
+of the gradients. Linear models: profiled ML/REML deviance, its exact
+gradient and the average-information Newton iterations. GLMMs: penalized
+IRLS for the modes, the Laplace deviance and its gradient (envelope
+theorem plus one adjoint solve), adaptive Gauss-Hermite quadrature (also
+over nested factors). Models without random effects by Newton’s method.
+The No-U-Turn sampler for Bayesian fits.</td>
+<td>Bates, Mächler, Bolker and Walker (2015) for the profiled criterion;
+Gilmour, Thompson and Cullis (1995) for average information; Takahashi,
+Fagan and Chin (1973); Pinheiro and Chao (2006) for nested quadrature;
+Hoffman and Gelman (2014) and Betancourt (2017) for NUTS; Lewandowski,
+Kurowicka and Joe (2009) for correlation matrices</td>
+<td>
+<code>test-lmm*.R</code>, <code>test-glmm*.R</code>,
+<code>test-agq*.R</code>, <code>test-bayes*.R</code>;
+<code>tools/validation</code>
+</td>
+</tr>
+<tr class="even">
+<td>
+<code>omni_la.h</code>, <code>omni_sp.h</code>
+</td>
+<td>Dense linear algebra by R’s BLAS/LAPACK or Eigen’s kernels,
+whichever is faster (timed once per session); sparse matrices as
+triplets</td>
+<td></td>
+<td>engine tests</td>
+</tr>
+<tr class="odd">
+<td><code>resid.cpp</code></td>
+<td>Block whitening for residual correlation structures (unstructured,
+Toeplitz/ARMA, spatial)</td>
+<td>Pinheiro and Bates (2000)</td>
+<td>
+<code>test-resid*.R</code>,
+<code>tools/validation/covstruct_nlme.R</code>
+</td>
+</tr>
+<tr class="even">
+<td>
+<code>krblock.cpp</code>, <code>inference.cpp</code>,
+<code>linalg_tests.cpp</code>
+</td>
+<td>Kenward-Roger and Satterthwaite pieces over blocks; the CR2
+(Bell-McCaffrey) covariance; pseudo-inverses, Type I factors, the rank-r
+Wald test of a smooth</td>
+<td>Kenward and Roger (1997); Bell and McCaffrey (2002); Wood
+(2013)</td>
+<td>
+<code>test-kr*.R</code>, <code>test-inference*.R</code>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<code>mvt.cpp</code>, <code>bvn.cpp</code>
+</td>
+<td>Multivariate normal and t probabilities (multiplicity adjustment);
+the bivariate normal</td>
+<td>Genz (1992); Genz and Bretz (2002); Drezner and Wesolowsky
+(1990)</td>
+<td><code>test-multiplicity.R</code></td>
+</tr>
+<tr class="even">
+<td>
+<code>cox.cpp</code>, <code>fg.cpp</code>,
+<code>survtools.cpp</code>, <code>survstd.cpp</code>,
+<code>multistate.cpp</code>, <code>mssim.cpp</code>
+</td>
+<td>Cox partial likelihood (Breslow, Efron ties, strata, counting
+process) with random effects by the Laplace approximation; Fine-Gray
+weights; standardized survival and RMST with influence functions;
+Aalen-Johansen transition probabilities and multi-state simulation</td>
+<td>Therneau and Grambsch (2000); Ripatti and Palmgren (2000); Fine and
+Gray (1999); Geskus (2011); Andersen, Borgan, Gill and Keiding (1993);
+Fiocco, Putter and van Houwelingen (2008)</td>
+<td>
+<code>test-cox*.R</code>, <code>test-finegray*.R</code>,
+<code>test-multistate.R</code>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<code>iccox.cpp</code>, <code>icfg.cpp</code>
+</td>
+<td>Proportional hazards and subdistribution hazards for
+interval-censored data, with the nonparametric baseline</td>
+<td>Groeneboom and Wellner (1992); Jongbloed (1998); Mao, Lin and Zeng
+(2017)</td>
+<td><code>test-iccox*.R</code></td>
+</tr>
+<tr class="even">
+<td>
+<code>cure.cpp</code>, <code>psurv.cpp</code>,
+<code>frailty_em.cpp</code>, <code>joint.cpp</code>
+</td>
+<td>Cure models; generalized gamma, generalized F and Gompertz
+likelihoods; posterior integrals of gamma-frailty models (joint frailty
+for recurrent and terminal events); joint longitudinal-survival
+likelihoods by adaptive Gauss-Hermite rules</td>
+<td>Farewell (1982); Yakovlev and Tsodikov (1996); Prentice (1974,
+1975); Rondeau et al. (2007); Rizopoulos (2012)</td>
+<td>
+<code>test-cure.R</code>, <code>test-psurv*.R</code>,
+<code>test-frailty*.R</code>, <code>test-joint*.R</code>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<code>gee.cpp</code>, <code>ordgee.cpp</code>
+</td>
+<td>GEE with working correlations; ordinal GEE</td>
+<td>Liang and Zeger (1986); Lipsitz, Kim and Zhao (1994)</td>
+<td><code>test-gee.R</code></td>
+</tr>
+<tr class="even">
+<td><code>mnl.cpp</code></td>
+<td>Multinomial and adjacent-category logits, with random effects by the
+Laplace approximation</td>
+<td>Agresti (2013); Hartzel, Agresti and Caffo (2001)</td>
+<td><code>test-multinomial*.R</code></td>
+</tr>
+<tr class="odd">
+<td><code>nlmm.cpp</code></td>
+<td>The penalized nonlinear least-squares step of nonlinear mixed
+models</td>
+<td>Lindstrom and Bates (1990)</td>
+<td><code>test-nlmm*.R</code></td>
+</tr>
+<tr class="even">
+<td>
+<code>lqmm.cpp</code>, <code>rq.cpp</code>, <code>robust.cpp</code>,
+<code>rlmm.cpp</code>
+</td>
+<td>Quantile mixed models (asymmetric Laplace); quantile regression by
+Frisch-Newton; M, MM and robust GLM estimation; robust mixed models
+(DAS-tau)</td>
+<td>Geraci and Bottai (2014); Koenker and Portnoy (1997); Yohai (1987);
+Salibian-Barrera and Yohai (2006); Cantoni and Ronchetti (2001); Koller
+(2016)</td>
+<td>
+<code>test-quantile*.R</code>, <code>test-robust*.R</code>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<code>pen*.cpp</code>, <code>pen_*.h</code>, <code>penmm.cpp</code>,
+<code>penglmm.cpp</code>
+</td>
+<td>Pathwise coordinate descent for the elastic net, MCP, SCAD and group
+penalties; repeated cross-validation; penalized mixed models (whitening,
+proximal Newton). Lava (<code>R/lava.R</code>) and closed-form ridge
+cross-validation (<code>R/pen_tune.R</code>) run in R on this engine and
+on eigendecompositions of the design</td>
+<td>Friedman, Hastie and Tibshirani (2010); Breheny and Huang (2011,
+2015); Yuan and Lin (2006); Simon et al. (2013); O’Connell
+(cross-validated lasso); Chernozhukov, Hansen and Liao (2017)</td>
+<td>
+<code>test-penalized*.R</code>, <code>test-lava.R</code>
+</td>
+</tr>
+<tr class="even">
+<td><code>smooth.cpp</code></td>
+<td>Thin plate regression splines, Duchon splines and Gaussian-process
+smooths</td>
+<td>Wood (2003); Miller and Wood (2014); Kammann and Wand (2003)</td>
+<td><code>test-gam*.R</code></td>
+</tr>
+<tr class="odd">
+<td><code>mediate.cpp</code></td>
+<td>Mean potential outcomes of the mediation formula, integrated
+exactly</td>
+<td>VanderWeele (2015); Imai, Keele and Tingley (2010)</td>
+<td><code>test-mediation.R</code></td>
+</tr>
+<tr class="even">
+<td><code>metastruct.cpp</code></td>
+<td>Multilevel and multivariate meta-analysis likelihoods and
+gradients</td>
+<td>Viechtbauer (2010)</td>
+<td><code>test-meta.R</code></td>
+</tr>
+<tr class="odd">
+<td>
+<code>survey.cpp</code>, <code>svymixed.cpp</code>
+</td>
+<td>Design-based variance of totals; survey-weighted mixed-model
+pseudo-likelihood</td>
+<td>Särndal, Swensson and Wretman (1992); Pfeffermann et al. (1998);
+Rabe-Hesketh and Skrondal (2006)</td>
+<td><code>test-survey*.R</code></td>
+</tr>
+<tr class="even">
+<td>
+<code>psis.cpp</code>, <code>nuts_r.cpp</code>
+</td>
+<td>Pareto-smoothed importance sampling LOO; NUTS for log densities
+given in R</td>
+<td>Vehtari, Gelman and Gabry (2017); Hoffman and Gelman (2014)</td>
+<td><code>test-bayes*.R</code></td>
+</tr>
+<tr class="odd">
+<td><code>utils.cpp</code></td>
+<td>Vectorized kernels for predictions, simulation and residuals</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level2">
+<h2 id="versioning">Versioning<a class="anchor" aria-label="anchor" href="#versioning"></a>
+</h2>
+<p>omnireg follows semantic versioning. Within 1.x, a stable function
+keeps its arguments and the meaning of its results; a change that would
+break code is made only after a deprecation that warns for at least one
+minor release. Experimental parts (the README’s Maturity table and the
+Lifecycle section of their help pages) may change in a minor release,
+with a NEWS entry. Numerical results of stable functions change only
+when a bug is fixed or an optimum is found more accurately, and NEWS
+says so.</p>
+</div>
+<div class="section level2">
 <h2 id="how-a-fit-runs">How a fit runs<a class="anchor" aria-label="anchor" href="#how-a-fit-runs"></a>
 </h2>
 <ol style="list-style-type: decimal">
@@ -235,7 +483,16 @@ and creates the C++ engine (<code>engine_new()</code>).</li>
 optimizes: Newton’s method with the average-information matrix and the
 exact gradient, with L-BFGS-B as the fallback; GLMMs run penalized
 iteratively reweighted least squares inside the Laplace or
-adaptive-quadrature likelihood.</li>
+adaptive-quadrature likelihood. Two checks follow. Random slopes on
+uncentered or badly scaled covariates in unstructured terms are
+re-optimized with those covariates centered and scaled (an affine change
+the model is invariant to), and the better fit is kept
+(<code>slope_transforms()</code>, <code>recentered_fit()</code>). A fit
+with a standard deviation at zero among several covariance parameters is
+restarted from points away from that boundary
+(<code>singular_restarts()</code>). Both were added after
+<code>tools/validation/random_sweep.R</code> found fits that stopped
+short of lme4’s optimum.</li>
 <li>
 <code>assemble_fit()</code> collects the estimates, covariances and
 random effects. The fit keeps its model frame and the resolved arguments

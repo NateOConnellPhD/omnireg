@@ -828,11 +828,14 @@ models).</p>
 <p><code><a href="https://rdrr.io/r/stats/anova.html" class="external-link">anova()</a></code>, <code>augment()</code>, <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code>,
 <code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code>, <code><a href="https://rdrr.io/r/stats/deviance.html" class="external-link">deviance()</a></code>,
 <code><a href="https://rdrr.io/r/stats/df.residual.html" class="external-link">df.residual()</a></code>, <code><a href="https://rdrr.io/r/stats/add1.html" class="external-link">drop1()</a></code>,
-<code><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects()</a></code>, <code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code>, <code><a href="../reference/fixef.html">fixef()</a></code>,
-<code><a href="https://rdrr.io/r/stats/formula.html" class="external-link">formula()</a></code>, <code>glance()</code>, <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code>,
+<code><a href="https://rdrr.io/r/stats/effects.html" class="external-link">effects()</a></code>, <code>emm_basis()</code>, <code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code>,
+<code><a href="../reference/fixef.html">fixef()</a></code>, <code><a href="https://rdrr.io/r/stats/formula.html" class="external-link">formula()</a></code>, <code>get_coef()</code>,
+<code>get_predict()</code>, <code>get_vcov()</code>,
+<code>glance()</code>, <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code>,
 <code><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix()</a></code>, <code><a href="https://rdrr.io/r/stats/nobs.html" class="external-link">nobs()</a></code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>,
 <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="../reference/fixef.html">ranef()</a></code>,
-<code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code>, <code><a href="https://rdrr.io/r/stats/sigma.html" class="external-link">sigma()</a></code>, <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code>,
+<code>recover_data()</code>, <code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code>,
+<code>set_coef()</code>, <code><a href="https://rdrr.io/r/stats/sigma.html" class="external-link">sigma()</a></code>, <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code>,
 <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code>tidy()</code>, <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>,
 <code><a href="../reference/fixef.html">VarCorr()</a></code>, <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code></p>
 <p>Methods for the other result classes:</p>
@@ -896,60 +899,69 @@ is.na, length, print</td>
 <td align="left">plot, print</td>
 </tr>
 <tr class="odd">
+<td align="left">reg_convergence</td>
+<td align="left">print</td>
+</tr>
+<tr class="even">
 <td align="left">reg_corspec</td>
 <td align="left">formula, print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_drop1</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_effects</td>
 <td align="left">plot, print, tidy</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_egger</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_equiv</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_eta2</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_evalue</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_grid_law</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_icfg</td>
 <td align="left">coef, logLik, nobs, predict, print, summary, vcov</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_influence</td>
 <td align="left">print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_ipw</td>
 <td align="left">print</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_jn</td>
 <td align="left">plot, print</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">reg_joint</td>
 <td align="left">coef, logLik, print, vcov</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">reg_jointfrailty</td>
 <td align="left">coef, logLik, nobs, print, summary, vcov</td>
+</tr>
+<tr class="even">
+<td align="left">reg_lava</td>
+<td align="left">coef, fitted, nobs, plot, predict, print, residuals,
+tidy</td>
 </tr>
 <tr class="odd">
 <td align="left">reg_logrank</td>
@@ -1583,7 +1595,7 @@ alone.</p>
 <span><span class="va">pw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_power_sim.html">reg_power_sim</a></span><span class="op">(</span><span class="va">dgm</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">cluster</span><span class="op">)</span>, test <span class="op">=</span> <span class="st">"armtreatment"</span>,</span>
 <span>                    grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span>, icc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.02</span>, <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span>, nsim <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">pw</span></span>
-<span><span class="co">#&gt; Simulation power: 6 grid points x 100 replicates (1.3 s); 95% Clopper-Pearson intervals</span></span>
+<span><span class="co">#&gt; Simulation power: 6 grid points x 100 replicates (0.9 s); 95% Clopper-Pearson intervals</span></span>
 <span><span class="co">#&gt;   k  icc power conf.low conf.high n_ok failed</span></span>
 <span><span class="co">#&gt;  10 0.02  0.47    0.369     0.572  100      0</span></span>
 <span><span class="co">#&gt;  20 0.02  0.68    0.579     0.770  100      0</span></span>
@@ -2200,6 +2212,18 @@ kind of model cannot use is an error rather than silently ignored.
 Arguments at their defaults, and <code>start</code>,
 <code>control</code> and <code>factorization</code>, are always
 accepted.
+</p>
+<h5 id="reg-5">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-5"></a>
+</h5>
+<p>
+Stable, except these experimental parts (validated by simulation,
+internal consistency or against a reference for part of the model class;
+their interface and defaults may change): Bayesian fits (<code>method =
+“bayes”</code>), quantile regression with random effects, robust
+(DAS-tau) mixed models, survey-weighted mixed models, and penalized fits
+with random effects. See the README’s Maturity section.
 </p>
 </div>
 <div class="section level4">
@@ -3665,9 +3689,9 @@ Arguments
 <div class="section level4">
 <h4 id="reg-penalties">Penalties for penalized regression<a class="anchor" aria-label="anchor" href="#reg-penalties"></a>
 </h4>
-<p>Topics: <code>reg_penalties</code>, <code>lasso</code>,
-<code>elastic_net</code>, <code>ridge</code>, <code>mcp</code>,
-<code>scad</code>, <code>group_lasso</code>,
+<p>Topics: <code>lava</code>, <code>reg_penalties</code>,
+<code>lasso</code>, <code>elastic_net</code>, <code>ridge</code>,
+<code>mcp</code>, <code>scad</code>, <code>group_lasso</code>,
 <code>sparse_group_lasso</code>, <code>adaptive_lasso</code></p>
 <h5 id="reg-penalties-1">
 Description
@@ -3688,7 +3712,9 @@ by <code>tune</code> in <code><a href="../reference/reg.html">reg()</a></code> (
 Usage
 <a class="anchor" aria-label="anchor" href="#reg-penalties-2"></a>
 </h5>
-<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_penalties.html">lasso</a></span><span class="op">(</span><span class="va">...</span><span class="op">)</span></span>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_penalties.html">lava</a></span><span class="op">(</span>lambda2 <span class="op">=</span> <span class="cn">NULL</span>, nlambda2 <span class="op">=</span> <span class="fl">10</span>, sigma <span class="op">=</span> <span class="cn">NULL</span>, stop_after <span class="op">=</span> <span class="fl">10</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/reg_penalties.html">lasso</a></span><span class="op">(</span><span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/reg_penalties.html">elastic_net</a></span><span class="op">(</span>alpha <span class="op">=</span> <span class="fl">0.5</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
@@ -3721,6 +3747,50 @@ Arguments
 <a class="anchor" aria-label="anchor" href="#reg-penalties-3"></a>
 </h5>
 <table role="presentation" class="table">
+<tr>
+<td>
+<code id="lambda2">lambda2</code>
+</td>
+<td>
+<p>
+lava: the ridge penalty of the dense part, a value or a grid (default:
+<code>nlambda2</code> values, see Details)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="nlambda2">nlambda2</code>
+</td>
+<td>
+<p>
+lava: number of values in the default grid of <code>lambda2</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="sigma">sigma</code>
+</td>
+<td>
+<p>
+lava with <code>tune = “sure”</code>: the error SD (default: estimated,
+see <code><a href="../reference/reg_tune.html">reg_tune()</a></code>)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="stop_after">stop_after</code>
+</td>
+<td>
+<p>
+lava cross-validation: at each <code>lambda2</code> the fold paths stop
+once the minimum of the curve lies this many grid points behind
+(<code>Inf</code> runs the whole grid)
+</p>
+</td>
+</tr>
 <tr>
 <td>
 <code id="...">…</code>
@@ -3884,6 +3954,45 @@ groups that are themselves sparse.
 “unpenalized”</code>), or <code>weights</code> given directly.
 </p>
 </li>
+<li>
+<p>
+<code><a href="../reference/reg_penalties.html">lava()</a></code>: a dense plus a sparse signal (Chernozhukov, Hansen
+and Liao 2017): the coefficients are <code class="reqn">= + </code>,
+minimizing <code class="reqn">|y - - X(+ )|^2/(2n) + _2||^2/2 + _1_j
+f_j|_j|</code>, a ridge part <code class="reqn"></code> and a lasso part
+<code class="reqn"></code> (squared error). <code class="reqn">_1</code>
+is on the scale of <code><a href="../reference/reg_penalties.html">lasso()</a></code>, so lava tends to
+<code>lasso(lambda = lambda1)</code> as <code class="reqn">_2</code>
+grows, and to ridge as <code class="reqn">_1</code> grows.
+<code class="reqn">_2</code> is the ridge penalty of the objective as
+written, on the response’s own scale; <code><a href="../reference/reg_penalties.html">ridge()</a></code>, like
+glmnet’s <code>alpha = 0</code>, fits the response divided by its SD
+<code class="reqn">s_y</code>, so its <code>lambda</code> equals
+<code class="reqn">s_y_2</code>. The paper’s <code class="reqn">(_1,
+_2)</code> are <code class="reqn">(2_1, _2)</code> here. The dense part
+is profiled out exactly, which leaves a lasso on transformed data with
+as many rows as the rank of <code class="reqn">X</code> (the paper’s
+Theorem 3.1), solved along a path in <code class="reqn">_1</code> by the
+coordinate-descent engine at each <code class="reqn">_2</code> of a grid
+(<code>nlambda2</code> values of <code class="reqn">n_2</code> from 10
+to <code class="reqn">10^{-4}</code> times the largest squared singular
+value of the standardized design, or <code>lambda2</code>). Both
+penalties are chosen by cross-validation over the grid (<code>tune =
+“cv”</code>, the default) or by Stein’s unbiased risk estimate
+(<code>tune = “sure”</code>) with the paper’s degrees of freedom
+(Theorem 3.2). <code>coef(fit, part = “dense”)</code> and <code>part =
+“sparse”</code> give the two parts; <code>which = “relaxed”</code> (or
+<code>relax = TRUE</code>) gives post-lava, the least-squares refit of
+the sparse part on its support with the dense part held (the paper’s
+Section 3.4). <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code> and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> also take
+<code>lambda1</code> and <code>lambda2</code>, refitted exactly. Shared
+arguments used by lava: <code>penalty.factor</code> (of the sparse
+part), <code>standardize</code>, <code>thresh</code>,
+<code>maxit</code>, <code>nlambda</code>, <code>lambda.min.ratio</code>,
+<code>lambda</code> (<code class="reqn">_1</code>: a value or a grid)
+and <code>relax</code>.
+</p>
+</li>
 </ul>
 <p>
 Arguments shared by all penalties (passed through <code>…</code>):
@@ -3910,8 +4019,19 @@ Value
 a penalty specification (class <code>“reg_penalty”</code>)
 </p>
 <h5 id="reg-penalties-6">
-Mixed models
+Lifecycle
 <a class="anchor" aria-label="anchor" href="#reg-penalties-6"></a>
+</h5>
+<p>
+<code><a href="../reference/reg_penalties.html">lava()</a></code> is experimental: it is checked against the
+optimality conditions of its objective, its lasso and ridge limits and
+the paper’s degrees of freedom and post-lava identity, but not yet
+against another implementation; its defaults (the grid of
+<code>lambda2</code>) may change.
+</p>
+<h5 id="reg-penalties-7">
+Mixed models
+<a class="anchor" aria-label="anchor" href="#reg-penalties-7"></a>
 </h5>
 <p>
 With random-effects terms in the formula (<code>(1 + t | g)</code>,
@@ -3985,9 +4105,9 @@ population level; levels not in the fit get zero random effects),
 <code>ranef</code>, <code>VarCorr</code>, <code>plot</code> (the
 coefficient path).
 </p>
-<h5 id="reg-penalties-7">
+<h5 id="reg-penalties-8">
 References
-<a class="anchor" aria-label="anchor" href="#reg-penalties-7"></a>
+<a class="anchor" aria-label="anchor" href="#reg-penalties-8"></a>
 </h5>
 <p>
 Friedman, J., Hastie, T. and Tibshirani, R. (2010). Regularization paths
@@ -4001,19 +4121,21 @@ penalized linear and logistic regression models with grouped predictors.
 Statistics and Computing 25, 173-187. Simon, N., Friedman, J., Hastie,
 T. and Tibshirani, R. (2013). A sparse-group lasso. JCGS 22, 231-245.
 Zou, H. (2006). The adaptive lasso and its oracle properties. JASA 101,
-1418-1429. Schelldorfer, J., Buhlmann, P. and van de Geer, S. (2011).
-Estimation for high-dimensional linear mixed-effects models using
-l1-penalization. Scandinavian Journal of Statistics 38, 197-214. Groll,
-A. and Tutz, G. (2014). Variable selection for generalized linear mixed
-models by L1-penalized estimation. Statistics and Computing 24, 137-154.
-Hui, F. K. C., Muller, S. and Welsh, A. H. (2017). Joint selection in
-mixed models using regularized PQL. JASA 112, 1323-1333. Breslow, N. E.
-and Clayton, D. G. (1993). Approximate inference in generalized linear
-mixed models. JASA 88, 9-25.
+1418-1429. Chernozhukov, V., Hansen, C. and Liao, Y. (2017). A lava
+attack on the recovery of sums of dense and sparse signals. Annals of
+Statistics 45, 39-76. Schelldorfer, J., Buhlmann, P. and van de Geer, S.
+(2011). Estimation for high-dimensional linear mixed-effects models
+using l1-penalization. Scandinavian Journal of Statistics 38, 197-214.
+Groll, A. and Tutz, G. (2014). Variable selection for generalized linear
+mixed models by L1-penalized estimation. Statistics and Computing 24,
+137-154. Hui, F. K. C., Muller, S. and Welsh, A. H. (2017). Joint
+selection in mixed models using regularized PQL. JASA 112, 1323-1333.
+Breslow, N. E. and Clayton, D. G. (1993). Approximate inference in
+generalized linear mixed models. JASA 88, 9-25.
 </p>
-<h5 id="reg-penalties-8">
+<h5 id="reg-penalties-9">
 Examples
-<a class="anchor" aria-label="anchor" href="#reg-penalties-8"></a>
+<a class="anchor" aria-label="anchor" href="#reg-penalties-9"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">200</span> <span class="op">*</span> <span class="fl">10</span><span class="op">)</span>, <span class="fl">200</span><span class="op">)</span><span class="op">)</span></span>
@@ -4060,7 +4182,7 @@ Usage
 <a class="anchor" aria-label="anchor" href="#reg-tune-2"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_tune.html">reg_tune</a></span><span class="op">(</span></span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"oconnell"</span>, <span class="st">"cv"</span>, <span class="st">"none"</span>, <span class="st">"bic"</span>, <span class="st">"aic"</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"oconnell"</span>, <span class="st">"cv"</span>, <span class="st">"none"</span>, <span class="st">"bic"</span>, <span class="st">"aic"</span>, <span class="st">"sure"</span><span class="op">)</span>,</span>
 <span>  nfolds <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nrep <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  certify <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -4088,9 +4210,10 @@ Arguments
 </td>
 <td>
 <p>
-"auto", "oconnell", "cv" or "none"; for penalized mixed models also
-"bic" (what "auto" and "oconnell" mean there) and "aic"; mixed-model
-cross-validation leaves out whole blocks (default 5 folds)
+"auto", "oconnell", "cv", "none", or "sure" (<code><a href="../reference/reg_penalties.html">lava()</a></code>); for
+penalized mixed models also "bic" (what "auto" and "oconnell" mean
+there) and "aic"; mixed-model cross-validation leaves out whole blocks
+(default 5 folds)
 </p>
 </td>
 </tr>
@@ -4275,6 +4398,20 @@ models). <code>method = “none”</code> returns the whole path;
 coefficients and predictions are then requested at a penalty level.
 </p>
 <p>
+<code>method = “sure”</code> (for <code><a href="../reference/reg_penalties.html">lava()</a></code> only) minimizes
+Stein’s unbiased estimate of the prediction risk,
+<code class="reqn">RSS/n + 2^2 df/n</code>, over the grid of both
+penalties, with the degrees of freedom of Chernozhukov, Hansen and Liao
+(2017, Theorem 3.2). <code class="reqn"></code> is <code>lava(sigma =
+)</code> if given, else the least-squares residual SD when the design
+has full column rank and at least 10 residual degrees of freedom, else
+the residual SD of the cross-validated lasso with its number of nonzero
+coefficients as degrees of freedom (Reid, Tibshirani and Friedman 2016).
+For lava, <code>“auto”</code> means <code>“cv”</code>; the 1-SE rule
+takes the largest <code class="reqn">_1</code> within one standard error
+of the minimum at the selected <code class="reqn">_2</code>.
+</p>
+<p>
 Partitions are drawn with R’s random number generator (set a seed for
 reproducibility) and fold paths run in <code>nthreads</code> threads;
 results do not depend on the number of threads.
@@ -4296,7 +4433,9 @@ D. G. (2006). Approximate confidence interval for standard deviation of
 nonnormal distributions. Computational Statistics and Data Analysis 50,
 775-782. Verweij, P. J. M. and van Houwelingen, H. C. (1993).
 Cross-validation in survival analysis. Statistics in Medicine 12,
-2305-2314.
+2305-2314. Reid, S., Tibshirani, R. and Friedman, J. (2016). A study of
+error variance estimation in lasso regression. Statistica Sinica 26,
+35-67.
 </p>
 </div>
 <div class="section level4">
@@ -6070,6 +6209,14 @@ coefficients and log sigma; <code>predict(fit, newdata, type =
 its complement, and <code>reg_survfit(fit, newdata, times)</code> the
 population survival curve with delta-method intervals.
 </p>
+<h5 id="cure-reg-5">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#cure-reg-5"></a>
+</h5>
+<p>
+Experimental: validated against direct maximization of the likelihood
+and by simulation; the interface and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="meta-reg">Meta-analysis and meta-regression<a class="anchor" aria-label="anchor" href="#meta-reg"></a>
@@ -7445,6 +7592,16 @@ an object of class <code>“reg_jointfrailty”</code> with
 <code>gamma</code>, the baseline cumulative hazards and the posterior
 frailty means
 </p>
+<h5 id="reg-joint-frailty-6">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-joint-frailty-6"></a>
+</h5>
+<p>
+Experimental: validated against limiting cases (no frailty effect on the
+terminal event: the gamma-frailty Andersen-Gill and Cox models; the
+shared gamma frailty), numerical profile derivatives and simulation
+(coverage); the interface and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-survfit">Survival curves from a survival model<a class="anchor" aria-label="anchor" href="#reg-survfit"></a>
@@ -8268,6 +8425,15 @@ confidence level
 </td>
 </tr>
 </table>
+<h5 id="reg-joint-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-joint-4"></a>
+</h5>
+<p>
+Experimental: validated against direct numerical integration of the
+likelihood and against JMbayes2 (approximate agreement only); the
+interface and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-plot-survival">Survival curves from a Cox model<a class="anchor" aria-label="anchor" href="#reg-plot-survival"></a>
@@ -8984,6 +9150,14 @@ future.apply) does not rely on either model being right.
 </td>
 </tr>
 </table>
+<h5 id="reg-aipw-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-aipw-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation (influence-function SEs against
+Monte Carlo SDs); the interface and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-evalue">E-values for unmeasured confounding<a class="anchor" aria-label="anchor" href="#reg-evalue"></a>
@@ -9484,8 +9658,20 @@ apply. Without confounders and with one mediator the interventional
 effects are the natural effects.
 </p>
 <h5 id="reg-mediate-9">
-References
+Lifecycle
 <a class="anchor" aria-label="anchor" href="#reg-mediate-9"></a>
+</h5>
+<p>
+Natural effects are stable (validated against mediation’s
+<code>mediate()</code>). The interventional effects (<code>estimand =
+“interventional”</code>) are experimental: validated against the natural
+effects where they coincide (no exposure-induced confounder) and against
+closed forms for linear models with an exposure-induced confounder and
+two mediators; their interface may change.
+</p>
+<h5 id="reg-mediate-10">
+References
+<a class="anchor" aria-label="anchor" href="#reg-mediate-10"></a>
 </h5>
 <p>
 Imai, K., Keele, L. and Tingley, D. (2010). A general approach to causal
@@ -9500,9 +9686,9 @@ Vansteelandt, S. (2015). Causal mediation analysis with multiple
 mediators. Biometrics 71, 1-14. Tingley, D. et al. (2014). mediation: R
 package for causal mediation analysis. JSS 59(5).
 </p>
-<h5 id="reg-mediate-10">
+<h5 id="reg-mediate-11">
 Examples
-<a class="anchor" aria-label="anchor" href="#reg-mediate-10"></a>
+<a class="anchor" aria-label="anchor" href="#reg-mediate-11"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span>; <span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">400</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>, t <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
@@ -12528,8 +12714,17 @@ Value
 a data frame, one row per observation
 </p>
 <h5 id="reg-design-5">
-Examples
+Lifecycle
 <a class="anchor" aria-label="anchor" href="#reg-design-5"></a>
+</h5>
+<p>
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+</p>
+<h5 id="reg-design-6">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-design-6"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="co"># a cluster-randomized trial: 20 clinics of about 15 patients, randomized 1:1, baseline age</span></span>
@@ -12776,8 +12971,17 @@ Value
 <code>data</code> with the response column(s) added
 </p>
 <h5 id="reg-simdata-6">
-Examples
+Lifecycle
 <a class="anchor" aria-label="anchor" href="#reg-simdata-6"></a>
+</h5>
+<p>
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+</p>
+<h5 id="reg-simdata-7">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-simdata-7"></a>
 </h5>
 <pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="fl">20</span>, cluster_size <span class="op">=</span> <span class="fl">15</span>, arms <span class="op">=</span> <span class="fl">2</span>, allocation <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span>
@@ -13020,8 +13224,17 @@ an object of class "reg_power_sim" (and "reg_simstudy"):
 n_ok, failed), <code>results</code> and the settings
 </p>
 <h5 id="reg-power-sim-6">
-Examples
+Lifecycle
 <a class="anchor" aria-label="anchor" href="#reg-power-sim-6"></a>
+</h5>
+<p>
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+</p>
+<h5 id="reg-power-sim-7">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-power-sim-7"></a>
 </h5>
 <pre><code class="language-R"><span><span class="va">dgm</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">k</span>, cluster_size <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">m</span>, arms <span class="op">=</span> <span class="fl">2</span>, allocation <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span>
@@ -13245,8 +13458,17 @@ an object of class "reg_sample_size": the solution, its interval, the
 simulated points, the fitted curve and the check
 </p>
 <h5 id="reg-sample-size-5">
-Examples
+Lifecycle
 <a class="anchor" aria-label="anchor" href="#reg-sample-size-5"></a>
+</h5>
+<p>
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+</p>
+<h5 id="reg-sample-size-6">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-sample-size-6"></a>
 </h5>
 <pre><code class="language-R"><span><span class="va">dgm</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span> <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>n <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">n</span>, arms <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>; <span class="fu"><a href="../reference/reg_simdata.html">reg_simdata</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span>, coef <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span> <span class="op">}</span></span>
 <span><span class="va">ss</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_sample_size.html">reg_sample_size</a></span><span class="op">(</span><span class="va">dgm</span>, <span class="va">y</span> <span class="op">~</span> <span class="va">arm</span>, test <span class="op">=</span> <span class="st">"armtreatment"</span>, solve_for <span class="op">=</span> <span class="st">"n"</span>, range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">300</span><span class="op">)</span>,</span>
@@ -13500,16 +13722,25 @@ its Monte Carlo SE (<code style="white-space: pre;">⁠*_mcse⁠</code>) as
 given by Morris et al. (2019)
 </p>
 <h5 id="reg-simstudy-6">
-References
+Lifecycle
 <a class="anchor" aria-label="anchor" href="#reg-simstudy-6"></a>
+</h5>
+<p>
+Experimental: new in the development version; validated against exact
+results (the power of the t test, parameter recovery), and the interface
+may change.
+</p>
+<h5 id="reg-simstudy-7">
+References
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-7"></a>
 </h5>
 <p>
 Morris TP, White IR, Crowther MJ (2019). Using simulation studies to
 evaluate statistical methods. Statistics in Medicine 38, 2074-2102.
 </p>
-<h5 id="reg-simstudy-7">
+<h5 id="reg-simstudy-8">
 Examples
-<a class="anchor" aria-label="anchor" href="#reg-simstudy-7"></a>
+<a class="anchor" aria-label="anchor" href="#reg-simstudy-8"></a>
 </h5>
 <pre><code class="language-R"><span><span class="va">gen</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reg_design.html">reg_design</a></span><span class="op">(</span>clusters <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">k</span>, cluster_size <span class="op">=</span> <span class="fl">10</span>, arms <span class="op">=</span> <span class="fl">2</span>, allocation <span class="op">=</span> <span class="st">"cluster"</span><span class="op">)</span></span>
@@ -13751,6 +13982,115 @@ random seed
 </td>
 </tr>
 </table>
+</div>
+<div class="section level4">
+<h4 id="reg-convergence">Convergence diagnostics of a fit<a class="anchor" aria-label="anchor" href="#reg-convergence"></a>
+</h4>
+<p>Topics: <code>reg_convergence</code></p>
+<h5 id="reg-convergence-1">
+Description
+<a class="anchor" aria-label="anchor" href="#reg-convergence-1"></a>
+</h5>
+<p>
+Checks that a fit of <code><a href="../reference/reg.html">reg()</a></code> is at an optimum of its
+objective (the REML criterion or -2 log-likelihood), from the gradient
+and Hessian at the solution in the parameters the optimizer worked with:
+the variance parameters and residual SD of linear mixed models (the
+fixed effects are profiled out), all parameters of generalized linear
+and generalized linear mixed models.
+</p>
+<h5 id="reg-convergence-2">
+Usage
+<a class="anchor" aria-label="anchor" href="#reg-convergence-2"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="../reference/reg_convergence.html">reg_convergence</a></span><span class="op">(</span><span class="va">fit</span>, tol_grad <span class="op">=</span> <span class="fl">0.001</span>, tol_eigen <span class="op">=</span> <span class="fl">1e-08</span><span class="op">)</span></span></code></pre>
+<h5 id="reg-convergence-3">
+Arguments
+<a class="anchor" aria-label="anchor" href="#reg-convergence-3"></a>
+</h5>
+<table role="presentation" class="table">
+<tr>
+<td>
+<code id="fit">fit</code>
+</td>
+<td>
+<p>
+a model fitted by reg()
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="tol_grad">tol_grad</code>
+</td>
+<td>
+<p>
+largest acceptable gradient in standard-error units (log-likelihood
+scale)
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<code id="tol_eigen">tol_eigen</code>
+</td>
+<td>
+<p>
+smallest acceptable eigenvalue of the scaled Hessian
+</p>
+</td>
+</tr>
+</table>
+<h5 id="reg-convergence-4">
+Details
+<a class="anchor" aria-label="anchor" href="#reg-convergence-4"></a>
+</h5>
+<p>
+For each parameter not on a bound, <code>grad_se</code> is the absolute
+derivative of the log-likelihood times the parameter’s standard error,
+which is about the change in log-likelihood that a step of one standard
+error would bring: values near zero mean the optimizer stopped where the
+log-likelihood is flat. Parameters on a bound (a standard deviation at
+zero) are listed as boundary estimates and left out of the gradient and
+Hessian checks. <code>min_eigen</code> is the smallest eigenvalue of the
+Hessian scaled to unit diagonal (a correlation-type matrix): positive at
+a minimum, near zero where some combination of parameters is barely
+determined, negative at a saddle. Random-effect covariance matrices that
+are singular (a standard deviation at zero, or a correlation at +/-1)
+are listed as boundary estimates (see <code><a href="../reference/reg_singular.html">reg_singular()</a></code>).
+</p>
+<p>
+The status is "converged" when the largest <code>grad_se</code> is below
+<code>tol_grad</code> and <code>min_eigen</code> above
+<code>tol_eigen</code>, "converged on the boundary" when that holds and
+some parameter is on its bound, and otherwise "check the fit" with the
+reason. For models fitted in closed form (linear models without random
+effects) the status is "closed form"; for model types without these
+pieces (Cox, GEE, quantile and others) only the optimizer’s own report
+is given.
+</p>
+<h5 id="reg-convergence-5">
+Value
+<a class="anchor" aria-label="anchor" href="#reg-convergence-5"></a>
+</h5>
+<p>
+an object of class "reg_convergence": <code>status</code>,
+<code>optimizer</code> (its message), <code>evaluations</code>
+(objective and gradient), <code>max_grad_se</code>,
+<code>min_eigen</code>, <code>condition</code> (ratio of the largest to
+the smallest eigenvalue of the scaled Hessian), <code>boundary</code>
+(parameters and covariance terms on the boundary), and
+<code>parameters</code> (one row per optimizer parameter: name,
+estimate, gradient of the log-likelihood, SE, grad_se, on_bound)
+</p>
+<h5 id="reg-convergence-6">
+Examples
+<a class="anchor" aria-label="anchor" href="#reg-convergence-6"></a>
+</h5>
+<pre><code class="language-R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>g <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">20</span>, each <span class="op">=</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span>, x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">d</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">0</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">g</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/reg_convergence.html">reg_convergence</a></span><span class="op">(</span><span class="fu"><a href="../reference/reg.html">reg</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">x</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="va">x</span> <span class="op">|</span> <span class="va">g</span><span class="op">)</span>, <span class="va">d</span><span class="op">)</span><span class="op">)</span></span></code></pre>
 </div>
 <div class="section level4">
 <h4 id="reg-singular">Is a mixed-model fit singular?<a class="anchor" aria-label="anchor" href="#reg-singular"></a>
@@ -14425,6 +14765,16 @@ random seed
 </td>
 </tr>
 </table>
+<h5 id="reg-ppcheck-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-ppcheck-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 </div>
 <div class="section level3">
@@ -16413,6 +16763,16 @@ Value
 <p>
 a reg_prior object
 </p>
+<h5 id="reg-prior-5">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-prior-5"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-bayes">Bayesian refit by NUTS for Cox, multinomial, quantile and nonlinear
@@ -16514,6 +16874,16 @@ sampling
 </td>
 </tr>
 </table>
+<h5 id="reg-bayes-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-bayes-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-draws">Posterior draws<a class="anchor" aria-label="anchor" href="#reg-draws"></a>
@@ -16568,6 +16938,16 @@ chains x parameters)
 </td>
 </tr>
 </table>
+<h5 id="reg-draws-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-draws-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-mcmc-plot">Sampler plots for Bayesian fits<a class="anchor" aria-label="anchor" href="#reg-mcmc-plot"></a>
@@ -16622,6 +17002,16 @@ to 12)
 </td>
 </tr>
 </table>
+<h5 id="reg-mcmc-plot-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-mcmc-plot-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-bayes-r2">Bayesian R2<a class="anchor" aria-label="anchor" href="#reg-bayes-r2"></a>
@@ -16667,6 +17057,16 @@ include the random effects (TRUE, conditional R2) or not (marginal)
 </td>
 </tr>
 </table>
+<h5 id="reg-bayes-r2-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-bayes-r2-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-loo">Leave-one-out cross-validation and WAIC for Bayesian fits<a class="anchor" aria-label="anchor" href="#reg-loo"></a>
@@ -16707,6 +17107,16 @@ a Bayesian fit
 </p>
 </td>
 </tr></table>
+<h5 id="reg-loo-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-loo-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 <div class="section level4">
 <h4 id="reg-loglik-draws">Pointwise log-likelihood of a Bayesian fit<a class="anchor" aria-label="anchor" href="#reg-loglik-draws"></a>
@@ -16740,6 +17150,16 @@ a Bayesian fit (method = "bayes")
 </p>
 </td>
 </tr></table>
+<h5 id="reg-loglik-draws-4">
+Lifecycle
+<a class="anchor" aria-label="anchor" href="#reg-loglik-draws-4"></a>
+</h5>
+<p>
+Experimental: validated by simulation-based calibration,
+finite-difference gradients, exact posteriors and the likelihood fits,
+not against another Bayesian package; the interface (priors in
+particular) and some defaults may change.
+</p>
 </div>
 </div>
 </div>

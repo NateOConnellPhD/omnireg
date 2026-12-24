@@ -89,6 +89,12 @@ second derivatives in the cure and latency linear predictors and log sigma, in o
 iterations converge quadratically and the standard errors are the inverse information.</p>
 <p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> shows the latency coefficients, the cure model's coefficients and log sigma; <code>predict(fit, newdata, type = "cure")</code> gives the cure probability, <code>type = "uncured"</code> its complement, and <code>reg_survfit(fit, newdata, times)</code> the population survival curve with delta-method intervals.</p>
     </div>
+    <div class="section level2">
+    <h2 id="lifecycle">Lifecycle<a class="anchor" aria-label="anchor" href="#lifecycle"></a></h2>
+
+
+<p>Experimental: validated against direct maximization of the likelihood and by simulation; the interface and some defaults may change.</p>
+    </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
