@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use omnireg, please cite it as below."
+type: software
+title: "omnireg: One Package for Regression with or Without Random Effects"
+authors:
+  - family-names: "O'Connell"
+    given-names: "Nathaniel"
+    email: "noconnell@wakehealth.edu"
+    affiliation: "Department of Biostatistics and Data Science, Wake Forest University School of Medicine"
+version: "1.0.0.9000"
+license: GPL-2.0-or-later
+repository-code: "https://github.com/NateOConnellPhD/omnireg"
+url: "https://nateoconnellphd.github.io/omnireg/"
+keywords:
+  - R
+  - regression
+  - mixed models
+  - generalized linear mixed models
+  - survival analysis
+  - simulation

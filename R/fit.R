@@ -286,12 +286,7 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   fit0 <- fit_model(formula, data, family, REML, w_val, o_val, correlation, cov, match.arg(penalty), nAGQ, contrasts,
          control, factorization, start, cl, parent.frame(), ziformula = ziformula, dispformula = dispformula, pmap = map, select = select, discrete = discrete,
          pql = pql)
-  # nlminb's own end states at strict tolerances (X-, relative, absolute or singular convergence) are at the optimum
-  if (length(fit0$convergence) && !isTRUE(as.integer(fit0$convergence) == 0L) &&
-      !grepl("X-convergence|relative convergence|absolute function convergence|singular convergence", fit0$message %||% ""))
-    warning("the optimizer stopped before convergence (", fit0$message, "): the estimates may not be at the maximum; ",
-            "refit with other starting values (start =) or a larger control$maxit", call. = FALSE)
-  sep_check(fit0, match.arg(penalty))
+  fit_checks(fit0, match.arg(penalty))
   fit0$na.action <- na_info(na.action, fit0$frame$rows, nrow(data), row.names(data))
   # what a refit to a new response needs (refit_fast): the resolved arguments; the model frame is kept in the fit
   fit0$refit_args <- list(family = family, REML = REML, weights = if (inherits(w_val, "varFunc")) w_val else NULL, correlation = correlation, cov = cov,
@@ -300,6 +295,16 @@ reg <- function(formula, data, family = gaussian(), REML = NULL, weights = NULL,
   if (method == "likelihood") return(fit0)
   fit_bayes(fit0, prior, chains = chains, iter = iter, warmup = warmup, adapt_delta = adapt_delta, max_treedepth = max_treedepth,
             seed = seed, cl = cl)
+}
+
+# warnings of a finished fit: an optimizer stopped early, separation in a binomial model (reg() and its refits)
+fit_checks <- function(fit0, penalty) {
+  # nlminb's own end states at strict tolerances (X-, relative, absolute or singular convergence) are at the optimum
+  if (length(fit0$convergence) && !isTRUE(as.integer(fit0$convergence) == 0L) &&
+      !grepl("X-convergence|relative convergence|absolute function convergence|singular convergence", fit0$message %||% ""))
+    warning("the optimizer stopped before convergence (", fit0$message, "): the estimates may not be at the maximum; ",
+            "refit with other starting values (start =) or a larger control$maxit", call. = FALSE)
+  sep_check(fit0, penalty)
 }
 
 # A gaussian model of a factor response. An ordered factor is modeled on its level codes 1, ..., K, as a continuous
@@ -347,7 +352,10 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   }
   now <- function() as.numeric(Sys.time())
   t0 <- now()
-  fam <- family_info(family)
+  # pre: the design-only pieces of an earlier fit to the same design (refits skip recomputing them)
+  pre <- if (!is.null(frame)) frame$pre else NULL
+  fam <- if (!is.null(pre$fam)) pre$fam else family_info(family)
+  fam_raw <- fam
   ctrl <- utils::modifyList(list(factr = 1e5, pgtol = 0, maxit = 1000L, m = 5L), control)
   mode <- match(factorization, c("auto", "sparse", "block")) - 1L
   varfun <- NULL
@@ -364,7 +372,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
 
   # ---- response by family
   trials <- NULL; pw <- NULL; ylev <- NULL; cr <- NULL
-  has_zi <- !(is.null(ziformula) || (length(attr(stats::terms(ziformula), "term.labels")) == 0 && attr(stats::terms(ziformula), "intercept") == 0))
+  has_zi <- if (!is.null(pre$has_zi)) pre$has_zi else !(is.null(ziformula) || (length(attr(stats::terms(ziformula), "term.labels")) == 0 && attr(stats::terms(ziformula), "intercept") == 0))
   if (fam$code == 0) { y <- as.numeric(yr); if (!is.null(mf$weights)) pw <- mf$weights }
   else if (fam$trials) {
     if (is.matrix(yr)) { trials <- as.numeric(yr[, 1] + yr[, 2]); y <- as.numeric(yr[, 1]) }
@@ -435,7 +443,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   }
 
   # ---- zero-inflation and dispersion designs; their random-effects terms join the term list
-  aux <- aux_designs(ziformula, dispformula, fam, mf, discrete = discrete)
+  aux <- if (!is.null(pre$aux)) pre$aux else aux_designs(ziformula, dispformula, fam, mf, discrete = discrete)
   if (length(aux$re) || (fam$family == "gaussian" && !is.null(aux$Xd_user))) {
     if (fam$family == "cratio") stop("zero-inflation / dispersion models are not available for cratio")
     fam <- jetify(fam)
@@ -443,9 +451,11 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   }
   # ---- random-effects terms and covariance structures
   re <- c(mf$re, aux$re); nore <- length(re) == 0
-  re_identifiable(mf$re, X_fit, gauss_free_sigma = fam$code == 0 && is.null(correlation) && is.null(varfun) && is.null(pmap$disp) &&
-                    identical(deparse(dispformula), "~1") &&
-                    (is.null(mf$weights) || length(unique(mf$weights)) == 1L))
+  # (a refit to the same design was checked with the first fit; with a new fixed design the span check is redone)
+  if (is.null(pre) || (isTRUE(mf$x_changed) && any(vapply(mf$re, function(r) identical(r$kind, "term") && length(r$levels) <= ncol(X_fit), NA))))
+    re_identifiable(mf$re, X_fit, gauss_free_sigma = fam$code == 0 && is.null(correlation) && is.null(varfun) && is.null(pmap$disp) &&
+                      identical(deparse(dispformula), "~1") &&
+                      (is.null(mf$weights) || length(unique(mf$weights)) == 1L))
   reml_null <- is.null(REML)
   if (is.null(REML)) REML <- fam$code == 0
   reml_lap <- isTRUE(REML) && fam$code != 0
@@ -462,7 +472,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
     re <- list(list(kind = "dummy", group = "(none)", group_expr = NULL, structure = "us", args = list(),
                     codes = integer(n), levels = "(none)", Xt = matrix(0, n, 1, dimnames = list(NULL, "(Intercept)"))))
   }
-  structs <- lapply(re, function(r) {
+  structs <- if (!is.null(pre$structs)) pre$structs else lapply(re, function(r) {
     cu <- if (!is.null(cov) && !is.null(cov[[r$group]])) cov[[r$group]] else NULL
     st <- cov_struct(r$structure, ncol(r$Xt), colnames(r$Xt), r$args, custom = cu, env = mf$env, lhs_info = r$lhs_info)
     if (identical(st$type, "penalty")) {           # log-SD range: exp(-20) to exp(20) times the data-scaled smoothing parameter
@@ -471,7 +481,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
     }
     st
   })
-  map <- make_map(structs)
+  map <- if (!is.null(pre$map)) pre$map else make_map(structs)
   agq_d <- 1L; agq_nested <- NULL
   if (nAGQ > 1) {
     if (fam$code == 0) nAGQ <- 1L
@@ -593,6 +603,7 @@ fit_model <- function(formula, data, family, REML, weights, offset, correlation,
   res <- assemble_fit(obj, fitres, mf, fam, X, y, trials, pw, ylev, cr, structs, re, REML, cl, env)
   t4 <- now()
   res$time <- c(frontend = t1 - t0, setup = t2 - t1, optimize = t3 - t2, finish = t4 - t3, total = t4 - t0)
+  res$cache$pre <- list(fam = fam_raw, has_zi = has_zi, aux = aux, structs = structs, map = map)
   if (!is.null(fitres$pql)) res$pql <- fitres$pql[c("iterations", "converged")]
   if (obj$nAGQ > 1) res$agq <- list(d = obj$agq_d, gen = obj$agq_gen, nested = obj$agq_nested)
   res

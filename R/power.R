@@ -79,11 +79,11 @@ reg_power <- function(fit, test = NULL, nsim = 200, coef = NULL, along = NULL, n
     if (!fast && lhs$kind == "cbind") d$.mtrials <- base$trials
     # responses are simulated in chunks inside the workers (n x chunk in memory), each chunk from its own seed;
     # refits reuse the base fit's model frame and design (refit_fast)
-    nch <- if (use_future) max(1L, min(nsim, 4L * future::nbrOfWorkers())) else 1L
+    nch <- max(1L, ceiling(nsim / 25))    # chunks of fixed size: the results depend on the seed, not on the workers
     chunks <- split(seq_len(nsim), rep(seq_len(nch), length.out = nsim))
     seeds <- sample.int(.Machine$integer.max, length(chunks))
     run_chunk <- function(ci) {
-      set.seed(seeds[ci]); sims <- stats::simulate(simfit, length(chunks[[ci]]))
+      sim_seed(seeds[ci]); sims <- stats::simulate(simfit, length(chunks[[ci]]))
       vapply(seq_along(sims), function(j) tryCatch({
         f2 <- if (fast) refit_fast(base, sims[[j]]) else { dd <- d; dd$.ysim <- sims[[j]]; stats::update(fit, formula = sim_formula, data = dd) }
         as.numeric(tfun(f2)) }, error = function(e) NA_real_), 0)

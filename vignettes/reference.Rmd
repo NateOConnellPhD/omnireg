@@ -242,7 +242,48 @@ reg_plot_km(Surv(time, status) ~ arm, tr)
 plot(reg_subgroups(reg(resp ~ arm + age, tr, family = binomial()), "arm", c("sex", "stage")))
 ```
 
-## 11. Computation
+## 11. Bootstrap, simulation studies, power and sample size
+
+`reg_boot()` bootstraps any fit of `reg()` and any quantity computed from it: the default is the fixed effects, the
+random-effect SDs and correlations and the residual SD, and `statistic` takes any function of the refit (contrasts
+from `effects()`, predictions, an AUC, an ICC, survival at a time point). Given a data frame and a function of the
+data, it bootstraps a whole analysis. Rows are resampled for models without random effects and whole clusters for
+mixed models and GEE (`type = "cluster"`, with nested grouping variables relabeled); `type` also takes
+`"parametric"`, `"residual"` and `"wild"` (with `cluster`, the wild cluster bootstrap). The intervals are percentile,
+BCa, basic and normal, with a bootstrap p value for each statistic, and `confint(fit, method = "boot")` uses the same
+machinery.
+
+Power and sample size by simulation start from a data-generating function. `reg_design()` lays out a study
+(subjects, clusters of fixed or variable size, repeated measures with dropout, arms randomized by subject or by
+cluster in a given ratio, covariates at each level) and `reg_simdata()` draws an outcome from a model written as it
+is fitted, with the fixed effects named by their model-matrix columns, random effects given by SDs and correlations
+or by ICCs, and gaussian, binomial, Poisson, negative binomial, ordinal or Weibull survival outcomes. Any function
+that returns a data set can stand in for them. `reg_power_sim()` runs the generator and the model over a grid of
+parameters (numbers of clusters, cluster sizes, ICCs, effects) and reports power at each alpha with Monte Carlo
+intervals; a grid point without an effect gives the type I error. `reg_sample_size()` solves for the number of
+subjects or clusters, the cluster size or the detectable effect: it simulates a few values over a range, fits a
+probit curve of power to the rejections and puts further simulations where the curve crosses the target, then checks
+the answer by a final simulation. `reg_simstudy()` compares estimators over conditions with the performance measures
+of Morris, White and Crowther (2019): bias, empirical and model SEs, MSE, coverage and rejection rates, each with its
+Monte Carlo SE.
+
+Each replicate after the first in a chunk is refitted on the first one's design when only the response and the
+variables of the fixed effects change (re-randomized arms, freshly drawn covariates): the random-effects design,
+covariance structures and model frame are reused. Replicates run in chunks with their own seeds, in parallel under
+`future::plan()`, and the results depend on the seed alone.
+
+```{r simulation, fig.width = 7, fig.height = 4}
+dgm <- function(p) {
+  d <- reg_design(clusters = p$k, cluster_size = 10, arms = 2, allocation = "cluster")
+  reg_simdata(d, y ~ arm + (1 | cluster), coef = c("(Intercept)" = 0, armtreatment = 0.4), icc = p$icc)
+}
+pw <- reg_power_sim(dgm, y ~ arm + (1 | cluster), test = "armtreatment",
+                    grid = list(k = c(10, 20, 30), icc = c(0.02, 0.1)), nsim = 100, seed = 1)
+pw
+plot(pw)
+```
+
+## 12. Computation
 
 The engines are C++ (Rcpp, RcppEigen, OpenMP; `options(omnireg.threads =)` sets the threads). Mixed models solve the
 penalized least-squares problem by blockwise or sparse Cholesky factorization with analytic gradients; GLMMs use

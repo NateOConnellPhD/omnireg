@@ -7,3 +7,6 @@
 ^NEWS\.md\.bak$
 ^AUDIT\.md$
 ^tools$
+^CITATION\.cff$
+^vignettes/articles$
+^cran-comments\.md$

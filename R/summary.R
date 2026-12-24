@@ -336,18 +336,19 @@ reg_tidy <- function(x, effects = c("fixed", "random", "all"), ...) {
 #' @param parm optional subset of parameter names
 #' @param level confidence level
 #' @param method "Wald" (fixed effects, with the chosen df and covariance), "profile" (profile
-#'   likelihood for fixed effects and variance parameters) or "boot" (parametric bootstrap percentile)
+#'   likelihood for fixed effects and variance parameters) or "boot" (bootstrap intervals from [reg_boot()]: rows, or
+#'   clusters for mixed models and GEE, percentile unless `ci` is given)
 #' @param ddf,vcov,cluster settings for Wald intervals (see summary.regfit)
 #' @param nsim,seed bootstrap settings
-#' @param ... unused
+#' @param ... with method = "boot", further arguments to reg_boot() (type, ci, cluster, statistic)
 #' @export
 confint.regfit <- function(object, parm, level = 0.95, method = c("Wald", "profile", "boot"), ddf = NULL, vcov = NULL,
                           cluster = NULL, nsim = 500, seed = NULL, ...) {
   method <- match.arg(method)
   if (method != "Wald" && identical(object$type, "bayes")) stop("Bayesian fits: the intervals are posterior credible intervals (method = \"Wald\" returns them)")
-  if (method != "Wald" && identical(object$type, "gee")) stop("GEE fits have no likelihood: use method = \"Wald\"")
+  if (method == "profile" && identical(object$type, "gee")) stop("GEE fits have no likelihood: use method = \"Wald\" or \"boot\"")
   if (method != "Wald") {
-    tab <- if (method == "profile") reg_profile(object, level) else reg_boot(object, nsim, seed, level)$ci
+    tab <- if (method == "profile") reg_profile(object, level) else reg_boot(object, nsim, seed, level, ...)$ci
     out <- cbind(tab$conf.low, tab$conf.high); rownames(out) <- tab$term
     colnames(out) <- sprintf("%.1f %%", 100 * c((1 - level) / 2, 1 - (1 - level) / 2))
     if (!missing(parm)) out <- out[parm, , drop = FALSE]

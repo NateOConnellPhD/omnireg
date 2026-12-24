@@ -1,0 +1,42 @@
+---
+title: "Validation report"
+---
+
+```{r, include = FALSE}
+root <- normalizePath(file.path("..", ".."), mustWork = FALSE)
+section <- function(file, heading) {
+  x <- readLines(file.path(root, file), warn = FALSE)
+  a <- grep(paste0("^## ", heading, "$"), x)
+  if (!length(a)) return(character(0))
+  b <- grep("^## ", x); b <- b[b > a[1]]
+  x[(a[1] + 1):(if (length(b)) b[1] - 1 else length(x))]
+}
+show <- function(lines) cat(gsub("^### ", "#### ", gsub("^## ", "### ", lines)), sep = "\n")
+```
+
+omnireg is checked in three ways. The tests in `tests/testthat`, run by `R CMD check` on Linux, macOS and Windows at
+every push, compare results with reference packages, exact results and finite differences. The scripts in
+`tools/validation` go further, on reference data sets and simulations, and settle disagreements between packages by
+evaluating each package's likelihood at both sets of estimates. Those scripts and the benchmarks in
+`tools/benchmarks` run every week on GitHub Actions (`.github/workflows/validation.yaml`); each run's job summary
+lists every script's checks passed and failed, the simulation results with known truth, and the timings. A
+difference from a reference whose cause is known is recorded in the discrepancy log below.
+
+## Maturity
+
+```{r, echo = FALSE, results = "asis"}
+show(section("README.md", "Maturity"))
+```
+
+## Comparisons and tolerances
+
+```{r, echo = FALSE, results = "asis"}
+show(section("README.md", "Validation"))
+```
+
+## Discrepancy log
+
+```{r, echo = FALSE, results = "asis"}
+d <- readLines(file.path(root, "tools", "validation", "DISCREPANCIES.md"), warn = FALSE)
+show(d[-1])
+```

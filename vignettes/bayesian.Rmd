@@ -34,7 +34,7 @@ reg_mcmc_plot(b, "trace")
 Cox, multinomial and quantile models sample their own likelihoods with the random effects non-centred;
 `reg_bayes()` refits a likelihood fit of these types, nonlinear models from `reg_nl()` included.
 
-```{r}
+```{r, eval = requireNamespace("survival", quietly = TRUE)}
 lung <- na.omit(survival::lung[, c("time", "status", "age", "sex")])
 reg(Surv(time, status) ~ age + sex, lung, method = "bayes", chains = 2, iter = 1000, seed = 2)
 ```

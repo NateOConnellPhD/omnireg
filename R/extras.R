@@ -1,6 +1,6 @@
 # ---------------------------------------------------------------------------------------------
-# R-squared (Nakagawa-Schielzeth with Johnson's extension for random slopes), ICC, and a
-# parametric bootstrap that refits through the engine.
+# R-squared (Nakagawa-Schielzeth with Johnson's extension for random slopes), ICC, and refits to a new response
+# through the engine (refit_y, for the parametric bootstrap of reg_boot()).
 # ---------------------------------------------------------------------------------------------
 
 #' Marginal and conditional R-squared and intraclass correlations
@@ -84,61 +84,3 @@ refit_y <- function(fit, ynew, ctrl = list(factr = 1e5, pgtol = 0, maxit = 1000L
   out
 }
 
-#' Parametric bootstrap
-#'
-#' Simulates responses from the fitted model (new random effects each time), refits through the
-#' engine with the original design, and returns percentile intervals for the fixed effects,
-#' random-effect SDs and correlations, and the residual SD. Runs in parallel with future.apply
-#' when a future plan is set.
-#' @param fit an regfit
-#' @param nsim number of bootstrap samples
-#' @param seed random seed
-#' @param level interval level
-#' @param FUN optional function of a refit summary list(beta, sigma, varcor) returning a numeric vector
-#' @export
-reg_boot <- function(fit, nsim = 500, seed = NULL, level = 0.95, FUN = NULL) {
-  if (!is.null(seed)) set.seed(seed)
-  # responses are simulated in chunks inside the workers (memory n x chunk, not n x nsim), each chunk
-  # from its own seed drawn here; one engine per chunk is reused for every refit
-  nch <- if (requireNamespace("future.apply", quietly = TRUE)) max(1L, min(nsim, 4L * future::nbrOfWorkers())) else 1L
-  chunks <- split(seq_len(nsim), rep(seq_len(nch), length.out = nsim))
-  seeds <- sample.int(.Machine$integer.max, length(chunks))
-  summ <- function(rf) {
-    vc <- list(); k <- 0
-    for (i in seq_along(fit$re)) { r <- fit$re[[i]]; kk <- ncol(fit$re_Xt[[i]]); nt <- kk * (kk + 1) / 2
-      th <- rf$theta[fit$map$toff[i] + seq_len(nt)]
-      if (r$kind == "term") { Tm <- matrix(0, kk, kk); Tm[lower.tri(Tm, diag = TRUE)] <- th; vc[[r$group]] <- rf$sigma^2 * tcrossprod(Tm) } }
-    if (!is.null(FUN)) return(FUN(list(beta = rf$beta, sigma = rf$sigma, varcor = vc)))
-    out <- stats::setNames(rf$beta, names(fit$beta))
-    for (g in names(vc)) { S <- vc[[g]]; sd <- sqrt(pmax(diag(S), 0)); names(sd) <- paste0("sd(", g, ": ", colnames(fit$varcor[[g]]), ")")
-      out <- c(out, sd)
-      if (nrow(S) > 1) { R <- S / outer(pmax(sd, 1e-300), pmax(sd, 1e-300)); nm <- outer(colnames(fit$varcor[[g]]), colnames(fit$varcor[[g]]), function(a, b) paste(b, a, sep = ","))
-        cr <- R[lower.tri(R)]; names(cr) <- paste0("cor(", g, ": ", nm[lower.tri(nm)], ")"); out <- c(out, cr) } }
-    if (fit$family$code == 0) out <- c(out, sigma = rf$sigma)
-    out
-  }
-  run_chunk <- function(ci) {
-    set.seed(seeds[ci]); idx <- chunks[[ci]]
-    sims <- stats::simulate(fit, length(idx))
-    ptr <- if (is.null(fit$rs)) engine_new(fit$eng) else NULL
-    lapply(seq_along(idx), function(j) tryCatch(summ(refit_y(fit, sims[[j]], ptr = ptr)), error = function(e) NULL))
-  }
-  res <- if (nch > 1) unlist(future.apply::future_lapply(seq_along(chunks), run_chunk, future.seed = TRUE), recursive = FALSE)
-         else unlist(lapply(seq_along(chunks), run_chunk), recursive = FALSE)
-  ok <- !vapply(res, is.null, NA)
-  B <- do.call(rbind, res[ok])
-  est <- summ(list(beta = fit$beta, sigma = fit$sigma, theta = fit$theta))
-  a <- (1 - level) / 2
-  ci <- t(apply(B, 2, stats::quantile, probs = c(a, 1 - a), na.rm = TRUE))
-  structure(list(estimate = est, ci = data.frame(term = names(est), estimate = unname(est), boot.se = apply(B, 2, stats::sd),
-                                                 conf.low = ci[, 1], conf.high = ci[, 2], row.names = NULL),
-                 replicates = B, n_ok = sum(ok), nsim = nsim, level = level), class = "reg_boot")
-}
-
-#' @export
-print.reg_boot <- function(x, digits = 4, ...) {
-  cat(sprintf("Parametric bootstrap: %d of %d refits succeeded; %g%% percentile intervals\n", x$n_ok, x$nsim, 100 * x$level))
-  y <- x$ci; for (v in c("estimate", "boot.se", "conf.low", "conf.high")) y[[v]] <- signif(y[[v]], digits)
-  print(y, row.names = FALSE)
-  invisible(x)
-}

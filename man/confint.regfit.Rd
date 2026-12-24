@@ -25,13 +25,14 @@
 \item{level}{confidence level}
 
 \item{method}{"Wald" (fixed effects, with the chosen df and covariance), "profile" (profile
-likelihood for fixed effects and variance parameters) or "boot" (parametric bootstrap percentile)}
+likelihood for fixed effects and variance parameters) or "boot" (bootstrap intervals from \code{\link[=reg_boot]{reg_boot()}}: rows, or
+clusters for mixed models and GEE, percentile unless \code{ci} is given)}
 
 \item{ddf, vcov, cluster}{settings for Wald intervals (see summary.regfit)}
 
 \item{nsim, seed}{bootstrap settings}
 
-\item{...}{unused}
+\item{...}{with method = "boot", further arguments to reg_boot() (type, ci, cluster, statistic)}
 }
 \description{
 Confidence intervals

@@ -1,0 +1,12 @@
+year <- sub("-.*", "", if (!is.null(meta$`Date/Publication`)) meta$`Date/Publication` else if (!is.null(meta$Date)) meta$Date else format(Sys.Date()))
+note <- sprintf("R package version %s", meta$Version)
+bibentry(
+  bibtype = "Manual",
+  title = "omnireg: One Package for Regression with or Without Random Effects",
+  author = person("Nathaniel", "O'Connell", email = "noconnell@wakehealth.edu"),
+  year = year,
+  note = note,
+  url = "https://github.com/NateOConnellPhD/omnireg",
+  textVersion = paste0("O'Connell N (", year, "). omnireg: One Package for Regression with or Without Random Effects. ",
+                       note, ". https://github.com/NateOConnellPhD/omnireg")
+)

@@ -97,6 +97,7 @@ reference:
       - confint.regfit
       - reg_profile
       - reg_boot
+      - confint.reg_boot
       - reg_hypothesis
       - reg_equivalence
       - reg_qic
@@ -112,14 +113,21 @@ reference:
       - reg_smooths
       - reg_smooth_estimates
       - reg_vcov_smooth
-  - title: Effect sizes, power and imputation
+  - title: Effect sizes and imputation
     contents:
       - reg_eta2
       - reg_cohens_d
       - reg_std_coef
       - reg_r2
-      - reg_power
       - reg_mi
+  - title: Simulation studies, power and sample size
+    contents:
+      - reg_design
+      - reg_simdata
+      - reg_power_sim
+      - reg_sample_size
+      - reg_simstudy
+      - reg_power
   - title: Diagnostics and performance
     contents:
       - reg_check
