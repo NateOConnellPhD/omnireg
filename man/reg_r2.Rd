@@ -15,3 +15,6 @@ each random-effects term is averaged over the observations' design rows. Observa
 variance: residual variance (gaussian), pi^2/3 (logit), 1 (probit), pi^2/6 (cloglog),
 log(1 + 1/mu) (Poisson, lognormal approximation at the mean).
 }
+\seealso{
+\code{\link[=reg_icc]{reg_icc()}} for confidence intervals of the ICCs
+}

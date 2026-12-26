@@ -473,6 +473,18 @@ pmm_laplace <- function(ptr, beta) {
     .Call(`_omnireg_pmm_laplace`, ptr, beta)
 }
 
+ps_nodewise_cv_cpp <- function(X, folds, grid, nthreads, thresh, maxit) {
+    .Call(`_omnireg_ps_nodewise_cv_cpp`, X, folds, grid, nthreads, thresh, maxit)
+}
+
+ps_nodewise_cv_stop_cpp <- function(X, folds, grid, nthreads, thresh, maxit, stop_after) {
+    .Call(`_omnireg_ps_nodewise_cv_stop_cpp`, X, folds, grid, nthreads, thresh, maxit, stop_after)
+}
+
+ps_nodewise_cpp <- function(X, grid, sel, nthreads, thresh, maxit) {
+    .Call(`_omnireg_ps_nodewise_cpp`, X, grid, sel, nthreads, thresh, maxit)
+}
+
 psis_loo_cpp <- function(ll, nchains) {
     .Call(`_omnireg_psis_loo_cpp`, ll, nchains)
 }

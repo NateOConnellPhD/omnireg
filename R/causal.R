@@ -131,7 +131,8 @@ reg_aipw <- function(outcome, treatment, data, estimand = c("ATE", "ATT"), famil
     out$boot.se <- apply(Bm, 2, stats::sd, na.rm = TRUE)
     out$boot.low <- apply(Bm, 2, stats::quantile, a, na.rm = TRUE); out$boot.high <- apply(Bm, 2, stats::quantile, 1 - a, na.rm = TRUE)
   }
-  structure(list(effects = out, arms = est, estimand = estimand, n = n, ps = ps, IF = cbind(treated = IF1, control = IF0), level = level, B = B), class = "reg_aipw")
+  structure(list(effects = out, arms = est, estimand = estimand, n = n, ps = ps, IF = cbind(treated = IF1, control = IF0), level = level, B = B,
+                 ps_model = pm), class = "reg_aipw")
 }
 
 #' @export

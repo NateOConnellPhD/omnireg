@@ -1853,6 +1853,55 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// ps_nodewise_cv_cpp
+Rcpp::NumericVector ps_nodewise_cv_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Rcpp::IntegerVector folds, const Rcpp::NumericVector grid, int nthreads, double thresh, int maxit);
+RcppExport SEXP _omnireg_ps_nodewise_cv_cpp(SEXP XSEXP, SEXP foldsSEXP, SEXP gridSEXP, SEXP nthreadsSEXP, SEXP threshSEXP, SEXP maxitSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector >::type folds(foldsSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    Rcpp::traits::input_parameter< double >::type thresh(threshSEXP);
+    Rcpp::traits::input_parameter< int >::type maxit(maxitSEXP);
+    rcpp_result_gen = Rcpp::wrap(ps_nodewise_cv_cpp(X, folds, grid, nthreads, thresh, maxit));
+    return rcpp_result_gen;
+END_RCPP
+}
+// ps_nodewise_cv_stop_cpp
+Rcpp::List ps_nodewise_cv_stop_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Rcpp::IntegerVector folds, const Rcpp::NumericVector grid, int nthreads, double thresh, int maxit, int stop_after);
+RcppExport SEXP _omnireg_ps_nodewise_cv_stop_cpp(SEXP XSEXP, SEXP foldsSEXP, SEXP gridSEXP, SEXP nthreadsSEXP, SEXP threshSEXP, SEXP maxitSEXP, SEXP stop_afterSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector >::type folds(foldsSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    Rcpp::traits::input_parameter< double >::type thresh(threshSEXP);
+    Rcpp::traits::input_parameter< int >::type maxit(maxitSEXP);
+    Rcpp::traits::input_parameter< int >::type stop_after(stop_afterSEXP);
+    rcpp_result_gen = Rcpp::wrap(ps_nodewise_cv_stop_cpp(X, folds, grid, nthreads, thresh, maxit, stop_after));
+    return rcpp_result_gen;
+END_RCPP
+}
+// ps_nodewise_cpp
+Rcpp::List ps_nodewise_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Rcpp::NumericVector grid, const Rcpp::IntegerVector sel, int nthreads, double thresh, int maxit);
+RcppExport SEXP _omnireg_ps_nodewise_cpp(SEXP XSEXP, SEXP gridSEXP, SEXP selSEXP, SEXP nthreadsSEXP, SEXP threshSEXP, SEXP maxitSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector >::type sel(selSEXP);
+    Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
+    Rcpp::traits::input_parameter< double >::type thresh(threshSEXP);
+    Rcpp::traits::input_parameter< int >::type maxit(maxitSEXP);
+    rcpp_result_gen = Rcpp::wrap(ps_nodewise_cpp(X, grid, sel, nthreads, thresh, maxit));
+    return rcpp_result_gen;
+END_RCPP
+}
 // psis_loo_cpp
 List psis_loo_cpp(NumericMatrix ll, int nchains);
 RcppExport SEXP _omnireg_psis_loo_cpp(SEXP llSEXP, SEXP nchainsSEXP) {
@@ -2666,6 +2715,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"_omnireg_pmm_blup", (DL_FUNC) &_omnireg_pmm_blup, 4},
     {"_omnireg_pmm_xb", (DL_FUNC) &_omnireg_pmm_xb, 2},
     {"_omnireg_pmm_laplace", (DL_FUNC) &_omnireg_pmm_laplace, 2},
+    {"_omnireg_ps_nodewise_cv_cpp", (DL_FUNC) &_omnireg_ps_nodewise_cv_cpp, 6},
+    {"_omnireg_ps_nodewise_cv_stop_cpp", (DL_FUNC) &_omnireg_ps_nodewise_cv_stop_cpp, 7},
+    {"_omnireg_ps_nodewise_cpp", (DL_FUNC) &_omnireg_ps_nodewise_cpp, 6},
     {"_omnireg_psis_loo_cpp", (DL_FUNC) &_omnireg_psis_loo_cpp, 2},
     {"_omnireg_psurv_obs_cpp", (DL_FUNC) &_omnireg_psurv_obs_cpp, 7},
     {"_omnireg_psurv_S_cpp", (DL_FUNC) &_omnireg_psurv_S_cpp, 4},

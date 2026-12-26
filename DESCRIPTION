@@ -49,7 +49,7 @@ LinkingTo: Rcpp, RcppEigen
 Suggests: mgcv, survival, nlme, Matrix, mvtnorm, coxme, cmprsk, kableExtra, htmltools, officer, xml2, generics, broom, broom.mixed, tibble, lme4, lmerTest, pbkrtest, emmeans, estimability,
     glmmTMB, ordinal, gamm4, brglm2, betareg, future, future.apply, geepack, gee, GLMMadaptive, logistf, MASS,
     mmrm, quantreg, DHARMa, car, rms, loo, AER, VGAM, nnet, marginaleffects, effectsize, mice, pROC, sandwich, gsl, WeightIt, cobalt,
-    mediation, flexsurv, icenReg, riskRegression, robustbase, survey, glmnet, ncvreg, grpreg, mstate, timereg, metafor, metadat, knitr,
+    mediation, flexsurv, icenReg, riskRegression, robustbase, survey, glmnet, ncvreg, grpreg, mstate, timereg, metafor, metadat, psych, hdi, selectiveInference, scalreg, knitr,
     rmarkdown,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr

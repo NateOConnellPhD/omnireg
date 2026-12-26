@@ -10,6 +10,7 @@
 #' variance: residual variance (gaussian), pi^2/3 (logit), 1 (probit), pi^2/6 (cloglog),
 #' log(1 + 1/mu) (Poisson, lognormal approximation at the mean).
 #' @param fit a model fitted by reg()
+#' @seealso [reg_icc()] for confidence intervals of the ICCs
 #' @export
 reg_r2 <- function(fit) {
   fam <- fit$family

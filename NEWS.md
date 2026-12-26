@@ -44,6 +44,75 @@
 * `confint(fit, method = "boot")` passes further arguments to `reg_boot()` (`type`, `ci`, `cluster`, `statistic`)
   and works for GEE fits (cluster bootstrap over the id).
 
+## Inference after penalized regression
+
+* `reg_postselect()`: confidence intervals and p values after lasso, elastic-net and ridge fits, written from the
+  papers.
+  * `"debiased"` is the desparsified lasso (van de Geer, Buhlmann, Ritov and Dezeure 2014; Zhang and Zhang 2014)
+    for every coefficient, with the fit (lasso or elastic net) as the initial estimator. The nodewise penalties are
+    the cross-validated common penalty with Zhang and Zhang's variance-inflation rule (Dezeure et al. 2015), "cv"
+    or "theory". Robust (heteroscedastic) standard errors are optional. Logistic and Poisson fits are covered
+    through the working weights (van de Geer et al. 2014, Section 3).
+  * `"ridge_projection"` is Buhlmann's (2013) bias-corrected ridge projection with its bias bound; the default for
+    ridge fits.
+  * `"selective"` gives intervals for the selected variables conditional on the selected set and signs (the
+    polyhedral lemma of Lee, Sun, Sun and Taylor 2016), for the lasso and, from its optimality conditions, the
+    elastic net.
+  * The error SD comes from the scaled lasso (Sun and Zhang 2012, with the penalty level of Sun and Zhang 2013).
+    p values are adjusted by Holm, Bonferroni, BH, BY or Buhlmann's simulation from the joint law of the statistics,
+    which also gives simultaneous intervals.
+* The nodewise regressions run in C++ in covariance form, in parallel, with the cross-validation stopped 10 points
+  past its minimum: 0.3 s at n = 200, p = 150 and about 20 s at p = 1000 on two threads.
+* Benchmarks:
+  * Against `selectiveInference::fixedLassoInf()` (1.2.5): the statistics and truncation limits are equal to
+    1e-14, and the one-sided p values (`fixedLassoInf()` reports those) are equal to 1e-14. In double precision
+    `fixedLassoInf()` underflows when the statistic lies more than about 6 SDs out (p = 0 where ours is 0.041); with
+    its 200-bit arithmetic it agrees again. Our interval limits have exact 2.5% tails (1e-12); those of its grid
+    search were off by up to 0.02 in tail area, and infinite in 3 of 12 data sets.
+  * Against `hdi::lasso.proj()` (0.1-10): with the same nodewise residuals, initial estimate and error SD, equal
+    to 1e-16. Both choose one common cross-validated nodewise penalty; with each package's own folds and grid the
+    estimates differ by a median of 1% of an SE. For Z&Z, hdi takes one penalty for all columns with a 25% average
+    variance inflation, while reg_postselect() follows Dezeure et al. (2015, Appendix A.1), a penalty per column
+    with the inflation bound per column.
+  * Against `hdi::ridge.proj()`: with the same initial estimate and error SD, equal to 1e-15 (hdi's `lambda = 1`
+    is our 1/n on the standardized scale).
+  * The scaled lasso's error SD equals `scalreg::scalreg()`'s to 3e-5.
+* Checks:
+  * Exact nodewise residuals turn the one-step estimator into least squares (gaussian) and into one Newton step
+    (logistic and Poisson), to 1e-10.
+  * The nodewise solutions and cross-validation errors equal the engine's lasso to 1e-6.
+  * The selection polyhedron equals the set where refits keep the support and signs, to 1e-6 along the line
+    through y.
+  * Selective intervals covered 94.5% (lasso) and 95.4% (elastic net) of their targets in 1,500 simulated data
+    sets each.
+  * With n = 100, p = 200 and three separated signals (independent or Toeplitz 0.5 columns, 200 data sets) the
+    debiased intervals covered 92.7-94.3% for the signals and 96.2-96.3% for the zeros; the ridge projection
+    covered 98.5-98.8% (conservative by construction).
+  * With adjacent signals of opposite sign under Toeplitz 0.5, the debiased intervals for the signals covered 67%:
+    the method's finite-sample remainder term (hdm's partialling-out intervals covered 92% there).
+
+## Covariate balance and ICC intervals
+
+* `reg_balance()`: the balance table of a propensity-score weighting, from a `reg_ipw()` or `reg_aipw()` fit or from
+  `treat ~ covariates` with any weights (WeightIt's, matching weights). Per covariate the treated and control means
+  before and after weighting, the SMD with the unweighted sample's SD as denominator (treated SD for the ATT, control
+  for the ATC, pooled otherwise, or `sd_denom =`), variance ratios and weighted Kolmogorov-Smirnov statistics, with
+  the effective sample sizes; factors by level, optional squares, cubes and pairwise products. Every statistic equals
+  `cobalt::bal.tab()`'s to 1e-12 for the ATE, ATT, ATC and overlap weights, standardized and raw binary differences
+  and each choice of denominator. `plot()` draws the love plot (absolute or signed SMDs, KS statistics, or variance
+  ratios on a log scale). `reg_aipw()` results now keep the propensity model for this.
+* `reg_icc()`: confidence intervals for intraclass correlations (the ICCs of `reg_r2()`).
+  * `"profile"` inverts the likelihood-ratio test of ICC = rho, with the other variances free. Linear mixed models
+    use the fit's own criterion (REML or ML, residual variance profiled out); binomial and ordinal GLMMs use the
+    Laplace or quadrature ML deviance on the latent scale. The bounds equal brute-force profiles of lme4's REML and
+    ML criteria (single and crossed random intercepts) and of glmmTMB's Laplace objective to 1e-6. In simulation
+    (15 groups of 4, ICC 0.2, 1,000 data sets) the REML profile covered 95.2% and the ML profile 94.1%. It takes
+    about 2 ms per interval.
+  * `"F"` is the one-way ANOVA interval (exact for equal group sizes; equal to `psych::ICC()`'s ICC(1)).
+  * `"boot"` is the parametric bootstrap, for random slopes, Poisson and other families (94.3% coverage at 30 groups
+    of 8).
+  * The default, `"auto"`, uses the profile where it is available.
+
 ## Renamed arguments and functions
 
 Made before the first CRAN release, with no aliases: code written for 1.0.0 that uses the old names needs the new

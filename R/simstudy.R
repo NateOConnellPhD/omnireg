@@ -448,7 +448,7 @@ plot.reg_power_sim <- function(x, x_var = NULL, colour = NULL, facet = NULL, alp
 #' @examples
 #' dgm <- function(p) { d <- reg_design(n = p$n, arms = 2); reg_simdata(d, y ~ arm, coef = c(0, 0.5)) }
 #' ss <- reg_sample_size(dgm, y ~ arm, test = "armtreatment", solve_for = "n", range = c(20, 300),
-#'                       nsim = 1500, seed = 1)
+#'                       nsim = 600, seed = 1)
 #' ss                            # about 128 (two-sample t test, d = 0.5, power 0.80)
 #' plot(ss)
 #' @export

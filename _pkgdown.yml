@@ -35,6 +35,7 @@ reference:
       - reg_penalized
       - reg_grid_law
       - reg_sampling_law
+      - reg_postselect
       - plot.reg_pen
       - predict.reg_penmm
   - title: Survival
@@ -83,6 +84,7 @@ reference:
     contents:
       - reg_ipw
       - reg_ipw_gee
+      - reg_balance
       - reg_aipw
       - reg_evalue
       - reg_mediate
@@ -119,6 +121,7 @@ reference:
       - reg_cohens_d
       - reg_std_coef
       - reg_r2
+      - reg_icc
       - reg_mi
   - title: Simulation studies, power and sample size
     contents:
